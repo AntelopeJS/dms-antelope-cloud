@@ -19,7 +19,7 @@ src/
 ├── pages/navigation.ts      # the sidebar table: groups, pages, stub texts
 ├── pages/connection.ts      # the Connection page and its routes
 └── test/                    # backend tests, the mock cloud API, the test harness
-frontend-vue/                # the module's Vue frontend package, with no component yet
+frontend-vue/                # the module's Vue frontend package: no component yet, the English texts of the refusals
 playground/                  # the development project that runs the module
 e2e/                         # Playwright tests and their configuration
 scripts/check-leaks.mts      # the leak check
