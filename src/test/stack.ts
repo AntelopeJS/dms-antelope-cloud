@@ -18,3 +18,8 @@ export const TEST_DATABASE = "antelope-cloud-test";
 
 /** Names the environment variable the harness sets to the in-memory MongoDB's URL. */
 export const MONGO_URL_VARIABLE = "ANTELOPE_CLOUD_TEST_MONGO_URL";
+/**
+ * The variable through which the harness tells the tests where the module's
+ * repository lives. The tests rebuild that folder for each test.
+ */
+export const TEST_REPOSITORY_VARIABLE = "ANTELOPE_CLOUD_TEST_REPOSITORY";

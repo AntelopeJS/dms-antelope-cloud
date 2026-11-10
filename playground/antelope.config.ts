@@ -21,6 +21,9 @@ export default defineConfig({
       config: {
         apiUrl: process.env.ANTELOPE_CLOUD_API_URL || undefined,
         secretKey: process.env.ANTELOPE_CLOUD_SECRET_KEY || DEV_ONLY_SECRET_KEY,
+        repositoryPath:
+          process.env.ANTELOPE_CLOUD_REPOSITORY ||
+          resolve(__dirname, ".antelope/sandbox-repo"),
       },
     },
     dms: {

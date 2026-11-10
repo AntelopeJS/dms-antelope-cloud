@@ -13,6 +13,9 @@ export async function construct(
   configureCloudModule(config);
   await import("./pages/navigation");
   await import("./pages/connection");
+  await import("./pages/changes");
+  await import("./pages/versions");
+  await import("./pages/version");
 }
 
 export async function start(): Promise<void> {

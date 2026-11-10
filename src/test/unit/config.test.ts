@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { parseConfig } from "../../config";
 import { open, seal } from "../../connection/seal";
 
@@ -55,6 +56,23 @@ describe("secretKey option", () => {
         "default",
         sealed,
       ),
+    );
+  });
+});
+
+describe("repositoryPath option", () => {
+  it("defaults to the folder the process runs in", () => {
+    assert.equal(
+      parseConfig({ secretKey: SECRET_KEY }).repositoryPath,
+      process.cwd(),
+    );
+  });
+
+  it("resolves a relative path against the folder the process runs in", () => {
+    assert.equal(
+      parseConfig({ secretKey: SECRET_KEY, repositoryPath: "projects/shop" })
+        .repositoryPath,
+      join(process.cwd(), "projects", "shop"),
     );
   });
 });
