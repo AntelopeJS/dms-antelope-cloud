@@ -17,7 +17,7 @@ export default defineConfig({
         installCommand: ["pnpm build"],
         reloadCommand: ["pnpm exec tsc"],
       },
-      config: { apiUrl: process.env.ANTELOPE_CLOUD_API_URL },
+      config: { apiUrl: process.env.ANTELOPE_CLOUD_API_URL || undefined },
     },
     dms: {
       source: {

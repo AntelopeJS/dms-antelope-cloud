@@ -4,41 +4,47 @@ import { readModuleSidebar, type SidebarPage } from "../helpers/navigation";
 
 const MODULE_URL = "/modules/antelope-cloud";
 
-function page(label: string, slug: string): SidebarPage {
-  return { label, slug: `${MODULE_URL}/${slug}` };
+function page(label: string, icon: string, slug: string): SidebarPage {
+  return { label, icon: `i-ph-${icon}`, slug: `${MODULE_URL}/${slug}` };
 }
 
 describe("module navigation", () => {
-  it("lists the mockup's groups and pages in order under /modules/antelope-cloud", async () => {
+  it("lists the mockup's groups and pages in order, with their icons, under /modules/antelope-cloud", async () => {
     const sidebar = await readModuleSidebar(await ownerToken());
 
     assert.deepEqual(sidebar, [
       {
         label: "Release",
         pages: [
-          page("Overview", "overview"),
-          page("Unpublished changes", "changes"),
-          page("Versions", "versions"),
+          page("Overview", "squares-four", "overview"),
+          page("Unpublished changes", "file-code", "changes"),
+          page("Versions", "tag", "versions"),
         ],
       },
       {
         label: "Environments",
         pages: [
-          page("Environments", "environments"),
-          page("Deployments", "deployments"),
+          page("Environments", "stack", "environments"),
+          page("Deployments", "cloud-arrow-up", "deployments"),
         ],
       },
       {
         label: "Antelope Cloud",
         pages: [
-          page("Resources", "resources"),
-          page("Variables", "variables"),
-          page("Logs", "logs"),
-          page("Connection", "connection"),
+          page("Resources", "cube", "resources"),
+          page("Variables", "key", "variables"),
+          page("Logs", "terminal-window", "logs"),
+          page("Connection", "plugs-connected", "connection"),
         ],
       },
-      { label: "Onboarding", pages: [page("First-run setup", "setup")] },
-      { label: "Shell", pages: [page("Shell integrations", "integrations")] },
+      {
+        label: "Onboarding",
+        pages: [page("First-run setup", "flag-banner", "setup")],
+      },
+      {
+        label: "Shell",
+        pages: [page("Shell integrations", "plug", "integrations")],
+      },
     ]);
   });
 });

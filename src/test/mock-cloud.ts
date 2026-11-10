@@ -14,9 +14,15 @@ const healthAnswerSchema = z.discriminatedUnion("kind", [
     kind: z.literal("error"),
     status: z.number().int().min(400).max(599),
   }),
+  z.object({ kind: z.literal("body"), body: z.string() }),
+  z.object({ kind: z.literal("silent") }),
 ]);
 
-/** How the mock answers `GET /api/cloud/health`. */
+/**
+ * How the mock answers `GET /api/cloud/health`: a health answer (`ok`), an
+ * HTTP error (`error`), a 200 carrying `body` verbatim (`body`), or no answer
+ * at all (`silent`).
+ */
 export type HealthAnswer = z.infer<typeof healthAnswerSchema>;
 
 /**
@@ -54,6 +60,8 @@ interface MockState {
 interface Reply {
   status: number;
   body?: object;
+  /** Sent verbatim instead of `body`. */
+  text?: string;
 }
 
 /** The path below which the mock takes orders instead of acting as the cloud. */
@@ -69,7 +77,7 @@ const NOT_FOUND: Reply = { status: 404, body: { error: "not_found" } };
 const NO_CONTENT: Reply = { status: 204 };
 const BAD_REQUEST: Reply = { status: 400, body: { error: "bad_request" } };
 
-const CLOUD_ROUTES = new Map<string, (state: MockState) => Reply>([
+const CLOUD_ROUTES = new Map<string, (state: MockState) => Reply | null>([
   ["GET /api/cloud/health", ({ health }) => healthReply(health)],
 ]);
 
@@ -102,7 +110,9 @@ function resetState(state: MockState): void {
   state.requests = [];
 }
 
-function healthReply(health: HealthAnswer): Reply {
+function healthReply(health: HealthAnswer): Reply | null {
+  if (health.kind === "silent") return null;
+  if (health.kind === "body") return { status: 200, text: health.body };
   if (health.kind === "error") {
     return { status: health.status, body: { error: "unavailable" } };
   }
@@ -121,7 +131,7 @@ function isNetworkAddress(
 
 function send(response: ServerResponse, reply: Reply): void {
   response.writeHead(reply.status, { "content-type": "application/json" });
-  response.end(reply.body ? JSON.stringify(reply.body) : undefined);
+  response.end(reply.body ? JSON.stringify(reply.body) : reply.text);
 }
 
 async function control(
@@ -151,7 +161,9 @@ export async function startMockCloud(
       return;
     }
     state.requests.push(key);
-    send(response, CLOUD_ROUTES.get(key)?.(state) ?? NOT_FOUND);
+    const route = CLOUD_ROUTES.get(key);
+    const reply = route ? route(state) : NOT_FOUND;
+    if (reply) send(response, reply);
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

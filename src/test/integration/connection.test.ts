@@ -91,6 +91,46 @@ describe("Connection page status", () => {
     });
   });
 
+  it("reports the API unreachable when its health route answers something else", async () => {
+    const answers = [];
+    for (const body of [
+      '{"status":"degraded","revision":null}',
+      "<html>maintenance</html>",
+    ]) {
+      mock.setHealth({ kind: "body", body });
+      answers.push((await readStatus())[1]);
+    }
+
+    assert.deepEqual(answers, [
+      {
+        label: "Status",
+        value: "Unreachable",
+        tone: "error",
+        detail: "Not an Antelope Cloud health answer",
+      },
+      {
+        label: "Status",
+        value: "Unreachable",
+        tone: "error",
+        detail: "Not an Antelope Cloud health answer",
+      },
+    ]);
+  });
+
+  it("reports the API unreachable when it never answers", async function () {
+    this.timeout(10_000);
+    mock.setHealth({ kind: "silent" });
+
+    const items = await readStatus();
+
+    assert.deepEqual(items[1], {
+      label: "Status",
+      value: "Unreachable",
+      tone: "error",
+      detail: "No answer within 3 s",
+    });
+  });
+
   it("answers neither an anonymous caller nor a member, and asks nothing of the API", async () => {
     const statuses = [
       (await callApi(STATUS_PATH)).status,

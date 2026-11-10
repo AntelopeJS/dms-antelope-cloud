@@ -6,6 +6,7 @@ const MODULE_PATH = ["modules", "antelope-cloud"];
 const navigationNodeSchema = z.object({
   displayName: z.string(),
   fullSlug: z.string(),
+  icon: z.string().optional(),
   childrenOrders: z.array(z.string()),
   children: z
     .record(z.unknown())
@@ -17,6 +18,7 @@ type NavigationNode = z.infer<typeof navigationNodeSchema>;
 /** A page of the module's sidebar as the dashboard receives it. */
 export interface SidebarPage {
   label: string;
+  icon: string | undefined;
   slug: string;
 }
 
@@ -48,6 +50,7 @@ export async function readModuleSidebar(
     label: group.displayName,
     pages: orderedChildren(group).map((page) => ({
       label: page.displayName,
+      icon: page.icon,
       slug: page.fullSlug,
     })),
   }));
