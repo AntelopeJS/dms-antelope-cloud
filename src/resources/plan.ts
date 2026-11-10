@@ -5,6 +5,7 @@ import type {
   ConfirmDialogSerialized,
 } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { dependencies, monthlyCostText } from "./format";
+import { unknownEnvironmentTexts } from "./content";
 import { refusalMessageKey } from "./refusals";
 import type { ResourcesRead } from "./read";
 import { guardTexts } from "./guard";
@@ -68,6 +69,10 @@ function summaryOf(plan: ResourcePlan): string {
  * Free plan, shows its refusals and nothing to confirm.
  */
 export function planDialog(read: ResourcesRead): ConfirmDialogSerialized {
+  if (read.kind === "unknown_environment") {
+    const { title, description } = unknownEnvironmentTexts(read.requested);
+    return serializeConfirmDialog({ title, description, blocked: true });
+  }
   if (read.kind !== "ok") {
     const { title, description } = guardTexts(read.kind);
     return serializeConfirmDialog({ title, description, blocked: true });

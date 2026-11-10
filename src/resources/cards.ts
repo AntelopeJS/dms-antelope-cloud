@@ -22,6 +22,7 @@ type Environment = Extract<ResourcesRead, { kind: "ok" }>;
 export type ResourceCard =
   | { state: "running"; resource: EnvironmentResource }
   | { state: "planned"; planned: PlannedResource }
+  | { state: "refused"; planned: PlannedResource }
   | { state: "unprovided"; need: UnprovidedResource };
 
 interface CardPresentation {
@@ -33,6 +34,11 @@ interface CardPresentation {
 const CARD_STATES = {
   running: { label: "Running", tone: "success", icon: "i-ph-database" },
   planned: { label: "To create", tone: "warning", icon: "i-ph-plus-circle" },
+  refused: {
+    label: "Refused by your plan",
+    tone: "error",
+    icon: "i-ph-lock-simple",
+  },
   unprovided: {
     label: "Not available",
     tone: "error",
@@ -59,14 +65,20 @@ const MODE_TEXTS = { single: "single node", ha: "high availability" } as const;
 
 const VARIABLES_PAGE = `${MODULE_URL_PREFIX}/${MODULE_ID}/variables`;
 
-/** The cards of an environment: what runs, what the plan creates, what it cannot. */
+/**
+ * The cards of an environment: what runs, what the plan creates, or what it
+ * would create when Cloud refuses the plan, and what Cloud cannot provide.
+ */
 export function resourceCards(
   resources: readonly EnvironmentResource[],
   plan: ResourcePlan,
 ): ResourceCard[] {
   return [
     ...resources.map((resource) => ({ state: "running" as const, resource })),
-    ...plan.create.map((planned) => ({ state: "planned" as const, planned })),
+    ...plan.create.map((planned) => ({
+      state: plan.canApply ? ("planned" as const) : ("refused" as const),
+      planned,
+    })),
     ...plan.unprovided.map((need) => ({ state: "unprovided" as const, need })),
   ];
 }
@@ -102,10 +114,10 @@ function cardFigures(card: ResourceCard): CardFigures {
       details: figuresOf(card.resource),
     };
   }
-  if (card.state === "planned") {
+  if (card.state === "planned" || card.state === "refused") {
     return {
       title: card.planned.label,
-      state: CARD_STATES.planned.label,
+      state: CARD_STATES[card.state].label,
       details: figuresOf(card.planned),
     };
   }
@@ -155,10 +167,17 @@ function placementsOf(module: string, environment: Environment): Placement[] {
       })),
     ...plan.create
       .filter((planned) => planned.module === module)
-      .map(({ label, name }) => ({
-        text: `${label} to create as ${name}`,
-        tone: CARD_STATES.planned.tone,
-      })),
+      .map(({ label, name }) =>
+        plan.canApply
+          ? {
+              text: `${label} to create as ${name}`,
+              tone: CARD_STATES.planned.tone,
+            }
+          : {
+              text: `${label} refused by your plan`,
+              tone: CARD_STATES.refused.tone,
+            },
+      ),
     ...plan.unprovided
       .filter((need) => need.module === module)
       .map((need) => ({

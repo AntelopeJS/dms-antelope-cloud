@@ -7,7 +7,9 @@ import {
   writeProjectConfig,
 } from "../helpers/project";
 import {
+  readBannerRoute,
   readCards,
+  readEnvironments,
   readGuard,
   readRows,
   RUNNING_MONGODB,
@@ -139,10 +141,23 @@ describe("Resources page environment choice", () => {
     assert.equal(byId[0].value, "production");
   });
 
-  it("answers missing for an environment the project does not list, and for a project without any", async () => {
+  it("keeps the environments on screen for an environment the project does not list", async () => {
     await connectProject(cloud());
 
-    const unknown = await readGuard("staging");
+    const guard = await readGuard("staging");
+    const banner = await readBannerRoute("/banner", "staging");
+    const environments = await readEnvironments("staging");
+
+    assert.equal(guard.ready, true);
+    assert.equal(banner?.title, "No environment named staging");
+    assert.deepEqual(
+      environments.map(({ title }) => title),
+      ["preview", "production"],
+    );
+  });
+
+  it("answers missing for a project without any environment", async () => {
+    await connectProject(cloud());
     cloud().setProjects([
       {
         id: "prj-acme-shop",
@@ -152,15 +167,10 @@ describe("Resources page environment choice", () => {
         environments: [],
       },
     ]);
+
     const none = await readGuard();
 
-    assert.equal(
-      unknown.emptyState?.title,
-      "Antelope Cloud has no such environment",
-    );
-    assert.equal(
-      none.emptyState?.title,
-      "Antelope Cloud has no such environment",
-    );
+    assert.equal(none.ready, false);
+    assert.equal(none.emptyState?.title, "This project has no environment");
   });
 });

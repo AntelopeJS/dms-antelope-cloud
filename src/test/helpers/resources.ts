@@ -82,6 +82,19 @@ export async function readCards(environment?: string): Promise<CardAnswer[]> {
   return (await readResourcesRoute("/cards", cardsSchema, environment)).items;
 }
 
+const environmentsSchema = z.object({
+  items: z.array(z.object({ title: z.string(), to: z.string() })),
+});
+
+/** The environment cards of the page, each a link to the page for it. */
+export async function readEnvironments(
+  environment?: string,
+): Promise<z.infer<typeof environmentsSchema>["items"]> {
+  return (
+    await readResourcesRoute("/environments", environmentsSchema, environment)
+  ).items;
+}
+
 const rowsSchema = z.object({
   items: z.array(
     z.object({
@@ -108,15 +121,18 @@ const bannerSchema = z
   .object({
     title: z.string(),
     description: z.string(),
+    tone: z.string().optional(),
     size: z.string().optional(),
-    actions: z.array(
-      z.object({
-        label: z.string(),
-        to: z.string().optional(),
-        target: z.object({ url: z.string() }).optional(),
-        confirm: z.object({ from: z.string() }).optional(),
-      }),
-    ),
+    actions: z
+      .array(
+        z.object({
+          label: z.string(),
+          to: z.string().optional(),
+          target: z.object({ url: z.string() }).optional(),
+          confirm: z.object({ from: z.string() }).optional(),
+        }),
+      )
+      .optional(),
   })
   .nullable();
 

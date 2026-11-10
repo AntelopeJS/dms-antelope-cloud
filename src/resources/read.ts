@@ -25,6 +25,11 @@ export type ResourcesRead =
   | { kind: "unreachable" }
   | { kind: "missing" }
   | {
+      kind: "unknown_environment";
+      requested: string;
+      environments: EnvironmentRef[];
+    }
+  | {
       kind: "ok";
       environments: EnvironmentRef[];
       environment: EnvironmentRef;
@@ -33,10 +38,9 @@ export type ResourcesRead =
       plan: ResourcePlan;
     };
 
-type EnvironmentView = Omit<
-  Extract<ResourcesRead, { kind: "ok" }>,
-  "kind" | "modules"
->;
+type EnvironmentView =
+  | Omit<Extract<ResourcesRead, { kind: "ok" }>, "modules">
+  | Extract<ResourcesRead, { kind: "unknown_environment" | "missing" }>;
 
 /**
  * The environment a request names by name or id, the first of the project's
@@ -57,19 +61,23 @@ async function readEnvironment(
   projectId: string,
   requested: string | undefined,
   packages: readonly string[],
-): Promise<EnvironmentView | undefined> {
+): Promise<EnvironmentView> {
   const project = await api.readProject(projectId);
   const environments = project.environments.map(({ id, name }) => ({
     id,
     name,
   }));
   const environment = pickEnvironment(environments, requested);
-  if (!environment) return undefined;
+  if (!environment) {
+    return requested === undefined
+      ? { kind: "missing" }
+      : { kind: "unknown_environment", requested, environments };
+  }
   const [{ resources }, plan] = await Promise.all([
     api.environmentResources(projectId, environment.id),
     api.planResources(projectId, environment.id, packages),
   ]);
-  return { environments, environment, resources, plan };
+  return { kind: "ok", environments, environment, resources, plan };
 }
 
 /**
@@ -92,6 +100,6 @@ export async function readResources(
     readEnvironment(api, projectId, requested, modules.packages),
   );
   if (view.kind !== "ok") return { kind: view.kind };
-  if (!view.value) return { kind: "missing" };
-  return { kind: "ok", modules, ...view.value };
+  if (view.value.kind !== "ok") return view.value;
+  return { ...view.value, modules };
 }

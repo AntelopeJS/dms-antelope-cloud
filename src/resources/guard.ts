@@ -9,7 +9,7 @@ export interface ResourcesGuardAnswer {
   emptyState?: GuardFallback;
 }
 
-type Unavailable = Exclude<ResourcesRead["kind"], "ok">;
+type Unavailable = Exclude<ResourcesRead["kind"], "ok" | "unknown_environment">;
 
 interface GuardText {
   readonly title: string;
@@ -41,9 +41,9 @@ const GUARD_TEXTS = {
     icon: "i-ph-cloud-slash",
   },
   missing: {
-    title: "Antelope Cloud has no such environment",
+    title: "This project has no environment",
     description:
-      "The project or the environment is gone. Choose a project again.",
+      "Antelope Cloud lists no environment for the chosen project, or the project is gone. Choose a project again.",
     icon: "i-ph-magnifying-glass",
   },
 } as const satisfies Record<Unavailable, GuardText>;
@@ -53,9 +53,15 @@ export function guardTexts(kind: Unavailable): GuardText {
   return GUARD_TEXTS[kind];
 }
 
-/** The answer of the Guard route: ready, or the reason there is nothing to show with a link to the Connection page. */
+/**
+ * The answer of the Guard route: ready, or the reason there is nothing to
+ * show with a link to the Connection page. An environment the project does
+ * not list keeps the page, so the owner can choose another.
+ */
 export function guardAnswer(read: ResourcesRead): ResourcesGuardAnswer {
-  if (read.kind === "ok") return { ready: true };
+  if (read.kind === "ok" || read.kind === "unknown_environment") {
+    return { ready: true };
+  }
   return {
     ready: false,
     emptyState: {
