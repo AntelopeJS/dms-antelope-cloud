@@ -1,23 +1,36 @@
-# AntelopeJS DMS module
+# Antelope Cloud DMS module
 
-A reusable AntelopeJS DMS module built from the `template-module-dms` template. Every file here, this one included, is the starting point of a generated module; `antelopejs-dms-module`, the `example` module ID and `example-frontend-vue` are placeholders to rename (see the README's "Make it yours").
+`@antelopejs/dms-antelope-cloud` is the DMS module `antelope-cloud`, shown as "Antelope Cloud" in the sidebar. It connects a DMS project to Antelope Cloud and publishes it. Its frontend package is `@antelopejs/dms-antelope-cloud-frontend-vue`, with the component prefix `AntelopeCloud`. The package is private and nothing publishes it.
 
 ## Layout
 
-- `src/` is the backend module: `index.ts` holds the lifecycle, `pages/` the DMS pages, and `frontend-module.ts` the frontend registration that `dmsFrontend` in `package.json` names for `ajs dms`. Keep that file free of runtime imports beyond Node built-ins: `ajs dms` loads it without the backend. Register modules before importing their pages in `construct()`, and register the frontend in `start()` after DMS connects.
-- `frontend-vue/` is the Vue frontend, a pnpm workspace package with its own lockfile (`shared-workspace-lockfile=false`). ESLint, Prettier and Vitest own it, not oxlint and oxfmt. Keep `CustomComponent` names aligned with its `componentPrefix` and registration names, and its `engines` range on `@antelopejs/dms-frontend` including the root devDependency's version and capped below the next minor: the loader refuses the module outside it.
+- `src/` is the backend module: `index.ts` holds the lifecycle, `pages/` the DMS pages, and `frontend-module.ts` the frontend registration that `dmsFrontend` in `package.json` names for `ajs dms`. Keep that file free of runtime imports beyond Node built-ins: `ajs dms` loads it without the backend. Register the frontend in `start()` after DMS connects.
+- `src/pages/navigation.ts` registers the module and holds the sidebar as one table of groups and pages. A page not built yet is an entry with a `stub` text. To build it, remove the `stub`, add a page file that takes its options from `navigationEntry(id)`, and import that file in `construct()`.
+- `src/config.ts` parses the `apiUrl` option once, in `construct()`. Code after it reads `cloudSettings()` and does not validate again.
+- `src/test/` holds the backend tests that `pnpm test:backend` runs with `ajs module test`, their harness `harness.ts`, and the mock Antelope Cloud API `mock-cloud.ts`. `tsconfig.json` leaves `src/test/` out of the published build: `src/test/tsconfig.json` compiles it to `dist-test/`.
+- `e2e/` holds the Playwright tests that `pnpm e2e` runs on the playground.
+- `frontend-vue/` is the Vue frontend, a pnpm workspace package with its own lockfile (`shared-workspace-lockfile=false`). ESLint, Prettier and Vitest own it, not oxlint and oxfmt. Keep `CustomComponent` names aligned with its `componentPrefix` and registration names, and its `engines` range on `@antelopejs/dms-frontend` including the root devDependency's version and capped below the next minor: the loader refuses the module outside it. Use stock DMS blocks first: a custom component is for a block the DMS lacks, and it lands with its Vitest test.
 - `playground/` is the development host, not part of the published package. Keep DMS providers and development credentials there. The frontend scripts run from `playground/` so the loader finds the backend's `.antelope` discovery files.
 
 Module pages require platform-owner access.
+
+## Cloud access in tests
+
+No test and no CI job calls a real Antelope Cloud. Point the module at `src/test/mock-cloud.ts`, and give the mock a route when a page needs a new cloud endpoint.
+
+The repository will become public. Never write a non-production cloud host in code, tests, fixtures, docs or commit messages. `pnpm leaks` fails on a host with `staging` in its name, a Kubernetes in-cluster service host, and an `antelopejs.cloud` subdomain other than `api.antelopejs.cloud`. The word `staging` alone, as an environment name, is fine. A test that needs a forbidden host uses a made-up one under `example.test`.
 
 ## Checks
 
 Finish every change with `pnpm run checks`: typecheck, lint (oxlint and the frontend's ESLint and Prettier), format, knip, `pnpm test` (the frontend's Vitest suite), size, ratchet and sync, printing only what failed. `guardrails.ratchet.json` records accepted lint findings and oversize files; its numbers only go down, and a rule listed there is checked by the ratchet instead of `oxlint`. After you remove debt, run `pnpm run ratchet:update` and commit the lowered file. The pre-commit hook rejects new findings on the lines you add. `prepare` installs the hooks only inside a git work tree: in a new project, run `pnpm install` again after `git init`.
 
-`pnpm run checks` does not cover these; CI runs the first two after it:
+`pnpm run checks` does not cover these; CI runs all but the last:
 
 - `pnpm build`, which compiles the published module to `dist/`.
 - `pnpm frontend:verify`, which builds and type-checks the frontend against the installed DMS without a backend.
+- `pnpm test:backend`, the backend tests on an in-memory MongoDB.
+- `pnpm e2e`, the Playwright tests on the playground.
+- `pnpm leaks:test` and `pnpm leaks`, the leak check and its tests.
 - The running module: start `pnpm services:up`, `pnpm dev` and `pnpm frontend:dev`, then check the affected page in the browser.
 
 ## DMS guidance
