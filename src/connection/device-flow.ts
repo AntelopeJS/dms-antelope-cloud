@@ -26,10 +26,16 @@ interface Flow {
   readonly device: Sealed;
 }
 
+/**
+ * What a trade of the device code gave. `spent` is a code the cloud no longer
+ * trades, as when another poller traded it first: that poller records the
+ * result, and a sign-in nobody records reads as expired once its code is.
+ */
 type Exchange =
   | { kind: "approved"; token: DeviceToken }
   | { kind: "pending" }
   | { kind: "slow-down" }
+  | { kind: "spent" }
   | { kind: "refused"; reason: FailureReason };
 
 const PENDING: Exchange = { kind: "pending" };
@@ -40,7 +46,7 @@ const EXCHANGE_REFUSALS = new Map<string, Exchange>([
   ["slow_down", { kind: "slow-down" }],
   ["access_denied", { kind: "refused", reason: "denied" }],
   ["expired_token", EXPIRED],
-  ["invalid_grant", EXPIRED],
+  ["invalid_grant", { kind: "spent" }],
 ]);
 
 const followedFlows = new Map<string, NodeJS.Timeout | "polling">();
@@ -60,7 +66,7 @@ async function exchange(deviceCode: string): Promise<Exchange> {
 
 function settled(
   stored: PendingConnection,
-  result: Exclude<Exchange, { kind: "pending" | "slow-down" }>,
+  result: Extract<Exchange, { kind: "approved" | "refused" }>,
   now: Date,
 ): StoredConnection {
   if (result.kind === "refused") {
@@ -84,8 +90,8 @@ function settled(
 
 /**
  * One poll of a flow, from what is stored: the seconds to wait before the
- * next one, or `undefined` once the flow is over, settled here or by a
- * request that cancelled or replaced it.
+ * next one, or `undefined` once the flow is over, settled here, by a request
+ * that cancelled or replaced it, or by the poller that traded its code.
  */
 async function poll(flow: Flow): Promise<number | undefined> {
   const model = connections();
@@ -100,6 +106,7 @@ async function poll(flow: Flow): Promise<number | undefined> {
           open(cloudSettings().sealingKey, flow.tenantId, stored.device),
         );
   if (result.kind === "pending") return stored.intervalS;
+  if (result.kind === "spent") return undefined;
   if (result.kind === "slow-down") {
     const intervalS = stored.intervalS + SLOW_DOWN_S;
     await model.slowFlow(flow.tenantId, flow.device, intervalS);
