@@ -14,16 +14,20 @@ const HTTP_BAD_GATEWAY = 502;
 
 const projectChoiceSchema = z.object({ projectId: z.string().min(1) });
 
+/**
+ * A request the page refuses: its HTTP status and its `error` code, whose
+ * text the frontend's catalogs hold under `dms_antelope_cloud.errors`.
+ */
 interface Refusal {
   readonly status: number;
   readonly error: string;
-  readonly message: string;
 }
+
+const MESSAGE_KEY_PREFIX = "$dms_antelope_cloud.errors.";
 
 const CLOUD_UNREACHABLE: Refusal = {
   status: HTTP_BAD_GATEWAY,
   error: "cloud_unreachable",
-  message: "Antelope Cloud did not answer.",
 };
 
 const CLOUD_REFUSALS = new Map<CloudRead<unknown>["kind"], Refusal>([
@@ -32,7 +36,6 @@ const CLOUD_REFUSALS = new Map<CloudRead<unknown>["kind"], Refusal>([
     {
       status: HTTP_CONFLICT,
       error: "sign_in_revoked",
-      message: "Antelope Cloud refused the stored sign-in: sign in again.",
     },
   ],
   [
@@ -40,7 +43,6 @@ const CLOUD_REFUSALS = new Map<CloudRead<unknown>["kind"], Refusal>([
     {
       status: HTTP_UNPROCESSABLE,
       error: "unknown_project",
-      message: "Antelope Cloud has no such project in this workspace.",
     },
   ],
 ]);
@@ -48,23 +50,23 @@ const CLOUD_REFUSALS = new Map<CloudRead<unknown>["kind"], Refusal>([
 const NOT_CONNECTED: Refusal = {
   status: HTTP_CONFLICT,
   error: "not_connected",
-  message: "This workspace is not signed in to Antelope Cloud.",
 };
 
 const ALREADY_CONNECTED: Refusal = {
   status: HTTP_CONFLICT,
   error: "already_connected",
-  message: "This workspace is already signed in to Antelope Cloud.",
 };
 
 const NO_PROJECT_CHOSEN: Refusal = {
   status: HTTP_BAD_REQUEST,
-  error: "bad_request",
-  message: "Choose a project.",
+  error: "project_required",
 };
 
-function refuse({ status, error, message }: Refusal): HTTPResult {
-  return new HTTPResult(status, { error, message });
+function refuse({ status, error }: Refusal): HTTPResult {
+  return new HTTPResult(status, {
+    error,
+    message: `${MESSAGE_KEY_PREFIX}${error}`,
+  });
 }
 
 async function authorizeDevice(): Promise<DeviceAuthorization> {
