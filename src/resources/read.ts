@@ -69,7 +69,7 @@ async function readEnvironment(
   }));
   const environment = pickEnvironment(environments, requested);
   if (!environment) {
-    return requested === undefined
+    return requested === undefined || environments.length === 0
       ? { kind: "missing" }
       : { kind: "unknown_environment", requested, environments };
   }

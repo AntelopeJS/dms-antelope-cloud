@@ -156,7 +156,7 @@ describe("Resources page environment choice", () => {
     );
   });
 
-  it("answers missing for a project without any environment", async () => {
+  it("answers missing for a project without any environment, whatever the request names", async () => {
     await connectProject(cloud());
     cloud().setProjects([
       {
@@ -169,8 +169,12 @@ describe("Resources page environment choice", () => {
     ]);
 
     const none = await readGuard();
+    const named = await readGuard("production");
+    const banner = await readBannerRoute("/banner", "production");
 
     assert.equal(none.ready, false);
     assert.equal(none.emptyState?.title, "This project has no environment");
+    assert.equal(named.emptyState?.title, "This project has no environment");
+    assert.equal(banner, null);
   });
 });
