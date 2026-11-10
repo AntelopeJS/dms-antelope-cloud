@@ -125,7 +125,8 @@ export function parseProjectChoice(body: unknown): ProjectChoice | undefined {
 
 /**
  * Sets the project this DMS publishes, once Antelope Cloud confirms the
- * workspace has it.
+ * workspace has it. When Antelope Cloud refuses the token, the open pages
+ * read the connection again and show the sign-in as revoked.
  */
 export async function chooseProject(
   tenantId: string,
@@ -139,6 +140,7 @@ export async function chooseProject(
     api.readProject(choice.projectId),
   );
   if (project.kind !== "ok") {
+    if (project.kind === "revoked") await announce(tenantId);
     throw refuse(CLOUD_REFUSALS.get(project.kind) ?? CLOUD_UNREACHABLE);
   }
   await model.setProject(tenantId, project.value.id);

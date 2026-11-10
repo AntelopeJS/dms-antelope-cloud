@@ -222,6 +222,31 @@ test("the owner connects the workspace to Antelope Cloud, chooses its project, t
     await saveProof(page, "connection-disconnected");
   });
 
+  await test.step("a project refused for a revoked sign-in says why and offers to sign in again", async () => {
+    await page.getByRole("button", { name: "Choose project" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("combobox").click();
+    await page.getByRole("option", { name: "acme-shop" }).click();
+    const revoke = await request.post(`${MOCK_CLOUD_ORIGIN}/__mock/revoke`);
+    expect(revoke.ok()).toBe(true);
+    await dialog.getByRole("button", { name: "Use this project" }).click();
+    await expect(
+      page.getByText(
+        "Antelope Cloud refused the stored sign-in. Sign in again.",
+      ),
+    ).toBeVisible();
+    await saveProof(page, "connection-revoked-refusal");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByText("Your Antelope Cloud sign-in was revoked"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Sign in again" }),
+    ).toBeVisible();
+    await saveProof(page, "connection-revoked-banner");
+  });
+
   await test.step("Sign out returns to the not-connected state", async () => {
     await page.getByRole("button", { name: "Sign out" }).click();
     const dialog = page.getByRole("dialog");
