@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 import {
   API_ORIGIN,
   DASHBOARD_ORIGIN,
+  E2E_PROJECT,
   MOCK_CLOUD_ORIGIN,
   MONGO_PORT,
   SETUP_TOKEN,
@@ -49,6 +50,9 @@ export default defineConfig({
         MONGODB_URL: `mongodb://127.0.0.1:${MONGO_PORT}`,
         MONGODB_DATABASE: "antelope_cloud_e2e",
         ANTELOPE_CLOUD_API_URL: MOCK_CLOUD_ORIGIN,
+        ANTELOPE_CLOUD_REPOSITORY: E2E_PROJECT,
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
         DMS_SETUP_TOKEN: SETUP_TOKEN,
       },
     },

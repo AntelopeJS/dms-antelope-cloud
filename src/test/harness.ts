@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@antelopejs/interface-core/config";
@@ -11,6 +11,7 @@ import {
   SETUP_TOKEN,
   TEST_DATABASE,
   TEST_SECRET_KEY,
+  TEST_REPOSITORY_VARIABLE,
 } from "./stack";
 
 const API_PORT = Number(new URL(API_ORIGIN).port);
@@ -20,6 +21,7 @@ const UNUSED_SMTP_PORT = 2525;
 
 let mongod: MongoMemoryReplSet | undefined;
 let storageDir: string | undefined;
+let repositoryRoot: string | undefined;
 
 /**
  * The stack `ajs module test` runs the module in: the providers the
@@ -107,8 +109,16 @@ export default defineConfig({
       });
       process.env[MONGO_URL_VARIABLE] = mongod.getUri();
       storageDir = await mkdtemp(join(tmpdir(), "antelope-cloud-storage-"));
+      repositoryRoot = await mkdtemp(join(tmpdir(), "antelope-cloud-repo-"));
+      const repositoryPath = join(repositoryRoot, "project");
+      const gitConfig = join(repositoryRoot, "gitconfig");
+      await writeFile(gitConfig, "");
+      process.env[TEST_REPOSITORY_VARIABLE] = repositoryPath;
+      process.env.GIT_CONFIG_GLOBAL = gitConfig;
+      process.env.GIT_CONFIG_NOSYSTEM = "1";
       return {
         modules: {
+          local: { config: { repositoryPath } },
           mongodb: {
             config: { url: mongod.getUri(), database: TEST_DATABASE },
           },
@@ -125,6 +135,9 @@ export default defineConfig({
     async cleanup() {
       await mongod?.stop();
       if (storageDir) await rm(storageDir, { recursive: true, force: true });
+      if (repositoryRoot) {
+        await rm(repositoryRoot, { recursive: true, force: true });
+      }
     },
   },
 });

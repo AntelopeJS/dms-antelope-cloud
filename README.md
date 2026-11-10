@@ -2,7 +2,7 @@
 
 `@antelopejs/dms-antelope-cloud` is the DMS module that connects a DMS project to Antelope Cloud and publishes it. It adds an **Antelope Cloud** entry to the DMS sidebar, under `/modules/antelope-cloud`.
 
-The sidebar has every page of the Publishing design, grouped as Release, Environments, Antelope Cloud, Onboarding and Shell. The Connection page is the only working page. There the owner signs the DMS workspace in to Antelope Cloud with a device code, chooses the cloud project it publishes, sees the GitHub repository it builds from, and disconnects the project or signs out. The page also shows the Antelope Cloud API the module talks to and whether that API answers its health check. Every other page shows an empty state that says what it will hold.
+The sidebar has every page of the Publishing design, grouped as Release, Environments, Antelope Cloud, Onboarding and Shell. Four pages work. Unpublished changes, Versions and each version's page publish the project's git repository and list its versions, as [Publishing](#publishing) describes. On Connection the owner signs the DMS workspace in to Antelope Cloud with a device code, chooses the cloud project it publishes, sees the GitHub repository it builds from, and disconnects the project or signs out. Connection also shows the Antelope Cloud API the module talks to and whether that API answers its health check. Every other page shows an empty state that says what it will hold.
 
 The sign-in runs on the DMS backend: the browser only shows the code to confirm and the link to confirm it at. The backend keeps one Antelope Cloud token per DMS workspace, encrypted with the `secretKey` option in the module's MongoDB collection, and never sends it to the browser.
 
@@ -13,13 +13,17 @@ Module pages are for the platform owner only, like every DMS module page.
 ```text
 src/
 ├── index.ts                 # lifecycle: parses the options, registers pages and the frontend
-├── config.ts                # the apiUrl and secretKey options
+├── config.ts                # the apiUrl, secretKey and repositoryPath options
 ├── cloud-status.ts          # the health probe and the rows the Connection page shows
 ├── connection/              # the stored sign-in, its encryption, the device-flow poller, the page's content
+├── git/                     # the repository: changes, versions, environments and the publish
 ├── pages/navigation.ts      # the sidebar table: groups, pages, stub texts
 ├── pages/connection.ts      # the Connection page and its routes
+├── pages/changes.ts         # Unpublished changes and its summary and publish routes
+├── pages/versions.ts        # Versions and its list route
+├── pages/version.ts         # one version, hidden under Versions at version/:number
 └── test/                    # backend tests, the mock cloud API, the test harness
-frontend-vue/                # the module's Vue frontend package: no component yet, the English texts of the refusals
+frontend-vue/                # the module's Vue frontend package: the Publishing components, the navbar chip, the English texts
 playground/                  # the development project that runs the module
 e2e/                         # Playwright tests and their configuration
 scripts/check-leaks.mts      # the leak check
@@ -27,12 +31,13 @@ scripts/check-leaks.mts      # the leak check
 
 ## Configure the module
 
-The module reads two options from the project's `antelope.config.ts`.
+The module reads three options from the project's `antelope.config.ts`. [Publishing](#publishing) describes what `repositoryPath` is used for.
 
 | Option | Default | What it does |
 | --- | --- | --- |
 | `apiUrl` | `https://api.antelopejs.cloud` | Base URL of the Antelope Cloud API. The Connection page asks `GET <apiUrl>/api/cloud/health`, and the sign-in and project reads go there too. |
 | `secretKey` | none, required | The secret the stored Antelope Cloud tokens are encrypted with, at least 32 characters. The module derives an AES-256-GCM key from it with HKDF-SHA256. Changing it makes the stored tokens unreadable: each workspace then signs in again. |
+| `repositoryPath` | the folder the process runs in | Root of the project's git work tree, which Publishing commits, tags and pushes. A relative path resolves against the folder the process runs in. |
 
 `apiUrl` must be an absolute `http` or `https` URL, and `secretKey` a string of at least 32 characters. The module refuses to start otherwise, and the error names the option.
 
@@ -137,6 +142,47 @@ A host is the host of a URL, or a dotted name without a scheme under `antelopejs
 `navigationEntry` accepts only the ids of entries without a `stub`, so the compiler rejects a page file for an entry that is still a stub. The entry keeps the page's label, icon, group and position.
 
 ## Publishing
+
+Unpublished changes lists the files of the working copy that differ from the latest version: tracked and untracked files, without the ignored ones. It reads them through a copy of the user's index, so it never stages anything and git hashes only the files that changed. Its form publishes them as the next version. Versions lists every published version, and a version's page shows its release notes, its files and commits since the published version before it, and the environments it is on.
+
+A version counts as published once origin holds its `release/v<N>` tag, the same tag object as the local one. The latest version is the newest published one. A local release tag that origin lacks, such as the one a refused push leaves, is pending: its commits stay unpublished, and the Changes page and the navbar panel say that the tag is saved locally and has not reached origin. Versions does not list it, and its page answers 404, as for a version that does not exist. While origin does not answer, every local version counts as published.
+
+Publishing works on the git repository that one option names:
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `repositoryPath` | The folder the process runs in | Root of the project's git work tree. A relative path resolves against the process's folder. |
+
+The folder must be the root of a work tree, with an `origin` remote that answers, and HEAD must be on a branch other than an `env/*` one. Otherwise the page says why, and a publish is refused. The playground sets the option from `ANTELOPE_CLOUD_REPOSITORY`, else to `playground/.antelope/sandbox-repo`, which is no repository, so the playground never pushes to this module's origin.
+
+A publish checks the repository and reads origin's refs, then runs four steps:
+
+1. Commit: `git add --all`, then `git commit` as the signed-in DMS user. The step is skipped when the working copy has nothing to commit.
+2. Tag: an annotated `release/v<N>` tag, N one more than the highest release tag, local or on origin. The tag message is the version name, "Version <N>" when left empty, then the release notes. The step is skipped when the publish pushes a pending version again.
+3. Move: `git branch -f env/<name>` to the commit.
+4. Push: the branch, the tag and `env/<name>` to origin in one `git push --atomic`.
+
+Antelope Cloud builds what `env/<name>` points to. One publish runs at a time. Production is never a target: it only receives promoted versions.
+
+After a refused push, the next publish picks its version from where HEAD stands:
+
+- HEAD is the pending version's commit and the working copy is clean: the publish skips the commit and the tag, then moves `env/<name>` and pushes that version's existing tag. The request needs no commit message, and its version name and release notes are not used: the form asks only for the environment. Any other publish needs a commit message.
+- HEAD moved, for example after `git pull` merged origin's commits, or the working copy has edits: the publish commits them if any, then tags HEAD as a new version, numbered past every release tag, local or on origin. The pending tag stays in the local repository as it is and is never pushed, moved or deleted.
+
+The pending tag names a commit without the commits origin added, so pushing it as the version an environment runs would ship a commit that is not HEAD. A tag is never moved, so the pulled HEAD takes the next number.
+
+These rules hold:
+
+- Only an `env/*` branch moves past a non-fast-forward, through `--force-with-lease` against the commit origin held when the publish began. No refspec carries `+`, since git lets `+` override the lease.
+- A tag is never forced or replaced. The tag step fails when `release/v<N>` exists locally or on origin.
+- A refused push changes nothing on origin, since it is atomic. The publish then says, for each ref, whether origin holds what it pushed. The commit and the tag stay in the local repository.
+- When origin refuses the work branch because it holds commits this copy lacks, the failure says so: "origin has commits on develop that this copy does not have. Pull them, then publish again." Any other failure names the step and git's first error line, as in "The push failed: refs/heads/env/preview [rejected] (stale info)". The step's log keeps git's whole output.
+- The pages list origin's branches and release tags only, and reuse them for 30 s per repository. They list them again as soon as origin's URL changes. A publish lists them afresh before it starts and after a refused push, and the next page read after a publish lists them again.
+- Git runs with no shell and no terminal prompt. On Linux and macOS, git runs without the DMS's terminal, and ssh may not open a password dialog unless `SSH_ASKPASS_REQUIRE` says otherwise, so ssh fails rather than ask for a passphrase or a host key. The ssh the user configures (`core.sshCommand`, `GIT_SSH_COMMAND`, `~/.ssh/config`, an agent) still applies. A git call past its time limit is asked to stop, so it can remove its lock files, and killed 5 s later; git calls still running when the DMS exits are stopped too. A push may run for 15 minutes; any other git call is stopped after 60 s. Logs hide the user and password a URL carries.
+
+The backend tests publish to a working repository with a bare repository as its origin, both rebuilt for each test.
+
+## Package release
 
 The package is private (`"private": true`) and the repository has no release workflow, so nothing publishes it.
 

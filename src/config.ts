@@ -1,4 +1,5 @@
 import type { KeyObject } from "node:crypto";
+import { resolve } from "node:path";
 import { z } from "zod";
 import { deriveSealingKey } from "./connection/seal";
 
@@ -12,6 +13,12 @@ export interface AntelopeCloudConfig {
    * tokens unreadable, so every workspace signs in again.
    */
   secretKey?: string;
+  /**
+   * Root of the project's git work tree, the repository that Publishing
+   * commits, tags and pushes. A relative path resolves against the process's
+   * working directory, which is also the default.
+   */
+  repositoryPath?: string;
 }
 
 /** The module's options, parsed once at startup. */
@@ -20,6 +27,8 @@ export interface AntelopeCloudSettings {
   readonly apiUrl: URL;
   /** The AES key derived from `secretKey`. */
   readonly sealingKey: KeyObject;
+  /** Absolute path of the project's git work tree. */
+  readonly repositoryPath: string;
 }
 
 const DEFAULT_API_URL = "https://api.antelopejs.cloud";
@@ -61,6 +70,7 @@ export function parseConfig(
   return {
     apiUrl: parseApiUrl(config.apiUrl ?? DEFAULT_API_URL),
     sealingKey: parseSecretKey(config.secretKey),
+    repositoryPath: resolve(config.repositoryPath ?? "."),
   };
 }
 

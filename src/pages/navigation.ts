@@ -47,13 +47,11 @@ const NAVIGATION = [
         id: "changes",
         label: "Unpublished changes",
         icon: "i-ph-file-code",
-        stub: "The edits made in the DMS since the last published version, to review before you publish them as a new version.",
       },
       {
         id: "versions",
         label: "Versions",
         icon: "i-ph-tag",
-        stub: "Every published version of the project and the environments each one runs on.",
       },
     ],
   },
@@ -189,4 +187,13 @@ export function navigationEntry(id: BuiltPageId): MenuOptions {
 /** The full slug of a built page, such as `/modules/antelope-cloud/connection`. */
 export function modulePageSlug(id: BuiltPageId): string {
   return `${MODULE_URL_PREFIX}/${MODULE_ID}/${id}`;
+}
+
+/**
+ * The full slug of a page the sidebar does not list, such as
+ * `/modules/antelope-cloud/version/:number` for the URL slug
+ * `version/:number`. The sidebar groups add no URL segment.
+ */
+export function detailPageSlug(urlSlug: string): string {
+  return `${MODULE_URL_PREFIX}/${MODULE_ID}/${urlSlug}`;
 }

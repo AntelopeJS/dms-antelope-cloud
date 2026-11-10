@@ -75,8 +75,13 @@ export async function ownerTokenFor(tenantId: string): Promise<string> {
   return (await generateAccessToken(tenantId, owner)).token;
 }
 
-/** An access token of a new member of the default tenant, who holds no role. */
+/**
+ * An access token of a new member of the default tenant, who holds no role.
+ * Creates the platform owner first, since onboarding refuses to once the
+ * tenant has a user.
+ */
 export async function memberToken(): Promise<string> {
+  await ownerToken();
   const email = `member-${Date.now()}@test.local`;
   const invite = await createUserInviteToken({
     tenantId: DEFAULT_TENANT_ID,

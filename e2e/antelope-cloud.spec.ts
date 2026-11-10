@@ -1,13 +1,6 @@
-import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { API_ORIGIN, MOCK_CLOUD_ORIGIN, SETUP_TOKEN } from "./stack";
-
-const OWNER = {
-  firstName: "Test",
-  lastName: "Owner",
-  email: "owner@test.local",
-  password: "TestPassw0rd!",
-};
+import { ensureOwner, saveProof, signIn } from "./session";
+import { MOCK_CLOUD_ORIGIN } from "./stack";
 
 const SIDEBAR: [string, string[]][] = [
   ["Release", ["Overview", "Unpublished changes", "Versions"]],
@@ -21,24 +14,9 @@ const MOCK_HOST = new URL(MOCK_CLOUD_ORIGIN).host;
 
 test.beforeAll(async ({ playwright }) => {
   const request = await playwright.request.newContext();
-  const registration = await request.post(
-    `${API_ORIGIN}/api/onboarding/register`,
-    { data: { ...OWNER, setupToken: SETUP_TOKEN } },
-  );
-  expect(registration.ok()).toBe(true);
+  await ensureOwner(request);
   await request.dispose();
 });
-
-/** Saves a screenshot when `E2E_PROOF_DIR` names a folder for them. */
-async function saveProof(page: Page, name: string): Promise<void> {
-  const folder = process.env.E2E_PROOF_DIR;
-  if (folder) {
-    await page.screenshot({
-      path: join(folder, `${name}.png`),
-      fullPage: true,
-    });
-  }
-}
 
 /** The value a key-value row of the page shows for `label`. */
 function valueOf(page: Page, label: string): Locator {
@@ -46,16 +24,6 @@ function valueOf(page: Page, label: string): Locator {
     .getByRole("term")
     .filter({ hasText: new RegExp(`^${label}$`) })
     .locator("xpath=following-sibling::*[1]");
-}
-
-/** Signs the owner in through the dashboard, which lands on the module. */
-async function signInAsOwner(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.waitForLoadState("networkidle");
-  await page.getByRole("textbox", { name: "Email address" }).fill(OWNER.email);
-  await page.getByRole("textbox", { name: "Password" }).fill(OWNER.password);
-  await page.getByRole("button", { name: "Login" }).click();
-  await expect(page).toHaveURL(/\/modules\/antelope-cloud\/overview$/);
 }
 
 test("the owner browses the module and sees the cloud API status", async ({
@@ -69,7 +37,7 @@ test("the owner browses the module and sees the cloud API status", async ({
   });
 
   await test.step("sign in through the dashboard", async () => {
-    await signInAsOwner(page);
+    await signIn(page);
   });
 
   await test.step("the sidebar lists the module's groups and pages", async () => {
@@ -89,16 +57,16 @@ test("the owner browses the module and sees the cloud API status", async ({
   });
 
   await test.step("a page not built yet says what it will hold", async () => {
-    await page.getByRole("link", { name: "Versions" }).click();
+    await page.getByRole("link", { name: "Deployments" }).click();
     await expect(
-      page.getByRole("heading", { name: "Versions", level: 1 }),
+      page.getByRole("heading", { name: "Deployments", level: 1 }),
     ).toBeVisible();
     const emptyState = page.getByRole("status");
     await expect(emptyState).toContainText("Coming soon");
     await expect(emptyState).toContainText(
-      "Every published version of the project",
+      "Every time Antelope Cloud put a version on an environment",
     );
-    await saveProof(page, "stub-versions");
+    await saveProof(page, "stub-deployments");
   });
 
   await test.step("Connection shows the mock API online", async () => {
@@ -148,7 +116,7 @@ test("the owner connects the workspace to Antelope Cloud, chooses its project, t
     expect((await request.post(`${MOCK_CLOUD_ORIGIN}/__mock/reset`)).ok()).toBe(
       true,
     );
-    await signInAsOwner(page);
+    await signIn(page);
     await page.getByRole("link", { name: "Connection" }).click();
   });
 
