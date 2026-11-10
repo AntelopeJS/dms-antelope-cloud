@@ -2,13 +2,22 @@
 
 `@antelopejs/dms-antelope-cloud` is the DMS module that connects a DMS project to Antelope Cloud and publishes it. It adds an **Antelope Cloud** entry to the DMS sidebar, under `/modules/antelope-cloud`.
 
-The sidebar has every page of the Publishing design, grouped as Release, Environments, Antelope Cloud, Onboarding and Shell. Six pages work. Unpublished changes, Versions and each version's page publish the project's git repository and list its versions, as [Publishing](#publishing) describes. On Connection the owner signs the DMS workspace in to Antelope Cloud with a device code, chooses the cloud project it publishes, sees the GitHub repository it builds from, and disconnects the project or signs out. Connection also shows the Antelope Cloud API the module talks to and whether that API answers its health check. Variables lists and edits the variables of each environment.
+The sidebar has every page of the Publishing design, grouped as Release, Environments, Antelope Cloud, Onboarding and Shell. These pages work:
 
-On Resources the owner sees what Antelope Cloud runs for each environment of the chosen project, derived from the modules in the running project's `antelope.config.ts`: the databases that run, the ones the plan creates, and the needs Cloud cannot provide, each with the figures the Cloud API gives. A banner tells how many dependencies are not running yet, and **Review plan** opens the plan as Cloud computes it, with its cost, its limits and every refusal. The plan can be applied only when Cloud accepts it, and the backend applies it with the stored token. The page also answers, for an environment name, what the next version would add there, as a banner the publish form can show. Every other page shows an empty state that says what it will hold.
+- **Unpublished changes, Versions and each version's page.** They publish the project's git repository and list its versions, as [Publishing](#publishing) describes.
+- **Connection.** The owner signs the DMS workspace in to Antelope Cloud with a device code, chooses the cloud project it publishes, sees the GitHub repository it builds from, and disconnects the project or signs out. The page also shows the Antelope Cloud API the module talks to and whether that API answers its health check.
+- **Variables.** The owner lists and edits the variables of each environment, as described below.
+- **Resources.** The owner sees what Antelope Cloud runs for each environment of the chosen project, derived from the modules in the running project's `antelope.config.ts`: the databases that run, the ones the plan creates, and the needs Cloud cannot provide, each with the figures the Cloud API gives. A banner tells how many dependencies are not running yet, and **Review plan** opens the plan as Cloud computes it, with its cost, its limits and every refusal. The plan can be applied only when Cloud accepts it, and the backend applies it with the stored token. The page also answers, for an environment name, what the next version would add there, as a banner the publish form can show.
+- **Deployments.** Every deployment Antelope Cloud ran for the project, newest first: its environment, status, trigger, start and duration, with In progress, Failed and Rollbacks tabs. A deployment that still runs updates on screen without a reload. Opening one shows its route from Queued to Live, where a failed one stopped and what its environment still serves, and offers to roll the environment back to it.
+- **Logs.** What a service of an environment prints, streamed live, with a search and a level filter. The page says when the environment sleeps, and when the stream dropped and is resuming; it replays the lines it missed.
+
+Every other page shows an empty state that says what it will hold.
 
 The Variables page lists the variables of every environment of the chosen project, grouped by environment: those Antelope Cloud wires from a resource, those the owner set, and the `envOverrides` keys of `antelope.config.ts` that no service of the environment holds. A value the owner set on a service while a resource wires the same key on another service reads as overridden. The owner adds a variable to a service, sets a row's value, and removes a variable. Secret values are write-only: the browser sends a new value, and no answer, dialog or refusal carries one back. The page also names the secrets `antelope.config.ts` sets for every environment at once, a module config value named like a secret, written in the file, with no `envOverrides` entry, and the `envOverrides` lines that hand them to Antelope Cloud. It loads the running project's config with `ConfigLoader` from `@antelopejs/core`, a peer dependency, in a child process that sees no environment variable and no `.env` file, so a value the file reads from the environment is never named. A config file that throws when an environment variable is missing does not load there, and the page then names no hardcoded secret. It loads the config again after 30 seconds.
 
 The sign-in runs on the DMS backend: the browser only shows the code to confirm and the link to confirm it at. The backend keeps one Antelope Cloud token per DMS workspace, encrypted with the `secretKey` option in the module's MongoDB collection, and never sends it to the browser.
+
+Every call to Antelope Cloud runs on the DMS backend with that token, the log stream included: the browser reads the Logs page's own stream route, which relays the Cloud's. The Deployments list reads the Cloud's project deployments route; while the Cloud answers it with 404, the list is composed from each environment's serving and target deployments and its services' histories, and a deployment only those histories name shows `—` for its number.
 
 Module pages are for the platform owner only, like every DMS module page.
 
@@ -20,8 +29,10 @@ src/
 ├── config.ts                # the apiUrl, secretKey and repositoryPath options
 ├── cloud-status.ts          # the health probe and the rows the Connection page shows
 ├── connection/              # the stored sign-in, its encryption, the device-flow poller, the page's content
+├── deployments/             # the deployment lifecycle table, the Cloud reads, the follower, rollback, the blocks' content
 ├── variables/               # the Variables rows, the project config read, the page's content, dialogs and writes
 ├── git/                     # the repository: changes, versions, environments and the publish
+├── logs/relay.ts            # the Logs page's stream: one Cloud log stream relayed as server-sent events
 ├── pages/navigation.ts      # the sidebar table: groups, pages, stub texts
 ├── pages/connection.ts      # the Connection page and its routes
 ├── pages/changes.ts         # Unpublished changes and its summary and publish routes
@@ -30,8 +41,11 @@ src/
 ├── pages/resources.ts       # the Resources page and its routes
 ├── resources/               # the project's modules, the one read of an environment, the plan, the apply, the page's content
 ├── pages/variables.ts       # the Variables page and its routes
+├── pages/deployments.ts     # the Deployments page, its list and the publish-steps route
+├── pages/deployment.ts      # one deployment's page and its rollback route
+├── pages/logs.ts            # the Logs page and its stream route
 └── test/                    # backend tests, the mock cloud API, the test harness
-frontend-vue/                # the module's Vue frontend package: the Publishing components, the navbar chip, the English texts
+frontend-vue/                # the module's Vue frontend package: the Publishing components, the navbar chip, the log viewer, the English texts
 playground/                  # the development project that runs the module
 e2e/                         # Playwright tests and their configuration
 scripts/check-leaks.mts      # the leak check
@@ -88,7 +102,7 @@ To run the playground against the mock cloud API instead of the production API, 
 | Command | What it runs |
 | --- | --- |
 | `pnpm run checks` | Typecheck, lint, format, knip, `pnpm test`, size, suppression and sync checks |
-| `pnpm test` | The Vitest suite of `frontend-vue/`, which passes with no test file until the first component lands |
+| `pnpm test` | The Vitest suite of `frontend-vue/` |
 | `pnpm test:backend` | Builds the module and `src/test/`, then `ajs module test` boots the module with the playground's providers on an in-memory MongoDB |
 | `pnpm e2e` | Builds, then Playwright starts the mock cloud API, an in-memory MongoDB, the playground backend and the dashboard, and drives the dashboard in Chromium |
 | `pnpm leaks` | The leak check |
@@ -113,8 +127,19 @@ No test calls a real Antelope Cloud. The backend tests and the e2e run talk to a
 | `GET /api/cloud/projects/{id}/environments/{env}/variables` | Lists the variables of the environment's services. A secret's value is null, and so is the value of a variable that follows a published secret |
 | `PUT /api/cloud/projects/{id}/environments/{env}/services/{svc}/variables/{key}` | Sets `{ value, secret? }`: 400 `invalid_value` for an empty value, 409 `variable_wired` for a variable that follows a resource. A new key is a secret unless `secret` is `false`; a held key keeps its kind |
 | `DELETE /api/cloud/projects/{id}/environments/{env}/services/{svc}/variables/{key}` | Removes the variable, or answers 404 |
+| `GET /api/cloud/projects/{id}/deployments` | Lists the project's deployments, newest first, filtered by `environmentId` and `status`. Answers 404 after `setProjectRoute(false)`, as the Cloud does until it ships the route |
+| `GET /api/cloud/projects/{id}/environments` | Lists the project's environments, each with the deployment it serves and its latest one |
+| `GET /api/cloud/projects/{id}/environments/{environmentId}` | Answers one environment, or 404 |
+| `GET /api/cloud/projects/{id}/environments/{environmentId}/health` | Answers each service's runtime as `running`, or `sleeping` after `setSleeping` |
+| `GET /api/cloud/services/{id}/deployments` | Answers the service's active builds and revisions, each with its build's branch and commit |
+| `POST /api/cloud/services/{id}/deployments/{revisionId}/rollback` | Moves the service back to the revision. Once every service of the environment runs one earlier deployment's revisions, it records a `rollback` deployment that serves them. Answers 409 for a revision it cannot go back to |
+| `GET /api/cloud/services/{id}/logs` | Streams the service's lines as server-sent events from the line after `Last-Event-ID`, then each new one. Answers `not_deployed` for a service that runs no revision |
+| `GET /api/cloud/deployments/{id}` | Answers one deployment, its builds and why it failed |
+| `GET /api/cloud/deployments/{id}/progress` | Streams the deployment's status as server-sent events until it ends |
 
 At start, on `production`, the `web` service follows the `MONGO_URL` secret the `worker` service publishes as `MONGODB_URL`, and holds a plain `STRIPE_PUBLISHABLE_KEY` and a secret `STRIPE_SECRET_KEY`; `worker` holds a plain `MONGODB_URL` of its own. On `preview`, `web` holds a secret `STRIPE_SECRET_KEY`. The variables routes answer 401 to a token the mock did not issue, and 404 for a project, environment or service it does not have.
+
+Every deployment, environment and log answer comes from one story, `src/test/mock-cloud-story.ts`: on preview, #3 failed its build, #4 serves and #5 builds; on production, #2 served before #3, which serves, and #4 failed its health check.
 
 The backend tests drive it in process. The e2e run starts it as its own process, `src/test/mock-cloud-cli.ts`, and drives it over HTTP:
 
@@ -132,11 +157,20 @@ The backend tests drive it in process. The e2e run starts it as its own process,
 | `POST /__mock/apply-busy` | Makes the apply answer 503, as when another apply holds the lock: `{ "busy": true }` |
 | `GET /__mock/variables` | Answers `{ variables, published, revealSecrets }`, secret values included |
 | `POST /__mock/variables` | Replaces the variables state. `revealSecrets: true` makes the variables list answer secret values, as a cloud breaking its contract would |
-| `POST /__mock/reset` | Forgets the requests, codes and tokens, and restores the default health answer, projects, resources, tier, catalog, variables and answers |
+| `POST /__mock/reset` | Forgets the requests, codes and tokens, and restores the default health answer, projects, resources, tier, catalog, variables, deployments and answers |
+| `POST /__mock/deployments/advance` | Moves a deployment to a status: `{ "deploymentId": "dep-preview-5", "status": "succeeded" }` |
+| `POST /__mock/deployments/log` | Appends a line to a service's logs: `{ "serviceId": "svc-production-web", "level": "error", "message": "…" }` |
+| `POST /__mock/deployments/end-logs` | Ends a service's log streams for good: `{ "serviceId": "…" }` |
+| `POST /__mock/deployments/drop` | Ends every open stream as a network drop would; `{ "outage": true }` also answers 503 to log reads until `restore` |
+| `POST /__mock/deployments/restore` | Answers log reads again after an outage |
+| `POST /__mock/deployments/sleep` | Scales a service to zero or wakes it: `{ "serviceId": "…", "sleeping": true }` |
+| `POST /__mock/deployments/busy` | Answers the next log reads with 429: `{ "times": 1 }` |
+| `POST /__mock/deployments/fail-rollbacks` | Answers a service's next rollbacks with 500: `{ "serviceId": "…", "times": 1 }` |
+| `POST /__mock/deployments/project-route` | Serves the project deployments route, or answers it with 404: `{ "available": false }` |
 
 The backend tests of the Resources page need modules to plan for. `ajs module test` takes the module's folder as the project folder and reads the project's modules from the `antelope.config.ts` it finds there, so those suites write one before each test and remove it after (`src/test/helpers/project.ts`). The file is ignored by git. The e2e run reads the playground's own `antelope.config.ts`.
 
-The backend tests can also hold answers back in process, with `setLatency({ device, token })`: the device route's answer, and the answer that hands out a token, arrive that many milliseconds after the mock decided them. They read the variables the mock holds, secret values included, from its `variables` property.
+The backend tests can also hold answers back in process, with `setLatency({ device, token })`: the device route's answer, and the answer that hands out a token, arrive that many milliseconds after the mock decided them. They read the variables the mock holds, secret values included, from its `variables` property. In process, `deployments` holds the same controls as `/__mock/deployments/*`, plus `set(deployments)` to replace the story, and records `rollbacks`, `logReads` and the `openStreams`.
 
 ## Keep non-production hosts out
 
