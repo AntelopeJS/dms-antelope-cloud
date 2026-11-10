@@ -12,3 +12,4 @@ dist/
 .amp/
 .claude/skills/
 .agents/skills/
+dist-test/

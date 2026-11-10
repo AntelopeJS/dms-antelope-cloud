@@ -7,6 +7,10 @@ import {
 /** ESLint owns the Vue frontend. */
 export default defineConfig({
   extends: [antelopePreset({ importSorting: false })],
-  ignorePatterns: [...ANTELOPE_IGNORE_PATTERNS, "frontend-vue/**"],
+  ignorePatterns: [
+    ...ANTELOPE_IGNORE_PATTERNS,
+    "frontend-vue/**",
+    "dist-test/**",
+  ],
   options: { typeAware: true, maxWarnings: 0 },
 });

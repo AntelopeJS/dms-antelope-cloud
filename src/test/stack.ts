@@ -1,0 +1,5 @@
+/** Where the DMS API of the backend test run listens. */
+export const API_ORIGIN = "http://127.0.0.1:5119";
+
+/** The token that lets the tests register the first owner (`DMS_SETUP_TOKEN`). */
+export const SETUP_TOKEN = "antelope-cloud-test-setup-token";
