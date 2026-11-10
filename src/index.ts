@@ -18,6 +18,7 @@ export async function construct(
   await import("./pages/version");
   await import("./pages/resources");
   await import("./pages/variables");
+  await import("./pages/logs");
 }
 
 export async function start(): Promise<void> {

@@ -26,6 +26,10 @@
 		"publish_form": {
 			"name": "Publish form",
 			"description": "Publishes the working copy as a version: a commit message, an optional version name and release notes, and the environment to deploy to. It shows each step of the publish live."
+		},
+		"log_viewer": {
+			"name": "Log viewer",
+			"description": "The lines an environment's app prints, streamed live from Antelope Cloud, with a search and a level filter."
 		}
 	}
 }
