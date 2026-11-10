@@ -7,6 +7,12 @@ import {
   resourceControlSchemas,
 } from "./mock-cloud-resources";
 import { type VariablesState, variableRoutes } from "./mock-cloud-variables";
+import {
+  DEPLOYMENT_ROUTES,
+  type SignedInRoute,
+} from "./mock-cloud-deployment-routes";
+import type { MockDeploymentState } from "./mock-cloud-deployments";
+import type { MockEvent } from "./mock-cloud-feed";
 
 const healthAnswerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ok"), revision: z.string().nullable() }),
@@ -95,6 +101,7 @@ export interface MockState {
   slowDowns: number;
   resources: ResourcesState;
   variables: VariablesState;
+  deployments: MockDeploymentState;
 }
 
 /** What a route answers. */
@@ -107,13 +114,17 @@ export interface Reply {
   headers?: Record<string, string>;
   /** How many milliseconds the mock waits before it sends the answer. */
   delayMs?: number;
+  /** Sent as server-sent events until they end or the client leaves, which aborts `signal`. */
+  events?: (signal: AbortSignal) => AsyncIterable<MockEvent>;
 }
 
 /** A request as the cloud routes read it. */
 export interface MockRequest {
   path: string;
+  query: URLSearchParams;
   body: string;
   authorization: string | undefined;
+  lastEventId: string | undefined;
 }
 
 /** The health answer of a mock that nobody configured. */
@@ -338,6 +349,16 @@ const CLOUD_ROUTES: CloudRoute[] = [
   ...variableRoutes(signedIn),
 ];
 
+function signedInRoute(route: SignedInRoute): CloudRoute {
+  return {
+    ...route,
+    answer: (state, request, path) =>
+      signedIn(state, request, () => route.answer(state, request, path)),
+  };
+}
+
+const ROUTES = [...CLOUD_ROUTES, ...DEPLOYMENT_ROUTES.map(signedInRoute)];
+
 /**
  * How the mock Cloud API answers a request, `null` for no answer at all.
  * An unknown route answers 404.
@@ -347,7 +368,7 @@ export function cloudReply(
   method: string,
   request: MockRequest,
 ): Reply | null {
-  for (const route of CLOUD_ROUTES) {
+  for (const route of ROUTES) {
     const match = route.method === method && route.path.exec(request.path);
     if (match) return route.answer(state, request, match.slice(1));
   }
