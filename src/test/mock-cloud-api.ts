@@ -6,6 +6,7 @@ import {
   type ResourcesState,
   resourceControlSchemas,
 } from "./mock-cloud-resources";
+import { type VariablesState, variableRoutes } from "./mock-cloud-variables";
 
 const healthAnswerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ok"), revision: z.string().nullable() }),
@@ -93,6 +94,7 @@ export interface MockState {
   /** How many of the next token trades answer `slow_down`. */
   slowDowns: number;
   resources: ResourcesState;
+  variables: VariablesState;
 }
 
 /** What a route answers. */
@@ -333,6 +335,7 @@ const CLOUD_ROUTES: CloudRoute[] = [
       signedIn(state, request, () => projectReply(state, projectId)),
   },
   ...RESOURCE_ROUTES.map(resourceRoute),
+  ...variableRoutes(signedIn),
 ];
 
 /**

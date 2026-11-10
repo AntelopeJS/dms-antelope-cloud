@@ -21,7 +21,7 @@ let ownerSession: Promise<string> | undefined;
 export function callApi(
   path: string,
   token?: string,
-  body?: Record<string, string>,
+  body?: Record<string, string | boolean>,
 ): Promise<Response> {
   const headers = new Headers({ "x-antelopejs-namespace": "default" });
   if (token) headers.set("authorization", `Bearer ${token}`);
