@@ -41,7 +41,7 @@ modules: {
 }
 ```
 
-The playground sets `apiUrl` from the `ANTELOPE_CLOUD_API_URL` environment variable. Without the variable, the playground talks to the production API.
+The playground sets `apiUrl` from the `ANTELOPE_CLOUD_API_URL` environment variable. When the variable is unset or empty, the playground talks to the production API.
 
 ## Run the playground
 
@@ -90,8 +90,8 @@ No test calls a real Antelope Cloud. The backend tests and the e2e run talk to a
 
 The repository will become public. `pnpm leaks` fails when the working tree, the `pnpm pack` tarball, or any commit message or added line reachable from `HEAD` names one of these hosts:
 
-- a host with `staging` in its name, in a URL or as a bare dotted name ending in a known top-level domain;
-- a Kubernetes in-cluster service host, under the cluster-local domain;
+- a host with `staging` in its name, in a URL or as a bare dotted name that ends like a domain;
+- a Kubernetes in-cluster service host, ending in `.svc` or under the cluster-local domain;
 - an `antelopejs.cloud` subdomain other than `api.antelopejs.cloud`.
 
 The bare `antelopejs.cloud` passes, and so does the word `staging` alone, as in `env/staging`. The check prints one line per finding, with the file, the line and the host, and prints nothing when it passes. `scripts/check-leaks.mts` and its test name forbidden hosts on purpose, so the scan skips those two files and no other.

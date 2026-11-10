@@ -18,19 +18,46 @@ await test("a host with staging in its name fails, in a URL or bare", () => {
   );
 });
 
-await test("staging as an environment name passes", () => {
+await test("a bare staging host fails whatever its domain ending", () => {
   assert.deepEqual(
     leakedHosts(
-      "git push origin env/staging\nPreview → Staging → Production\nenvironments.staging.branch",
+      "curl api-staging.acme.sh/health\napi-staging.acme.com.br\nacme-staging.fr\ndms.staging.antelope.ovh",
+    ),
+    [
+      ["staging host", "api-staging.acme.sh"],
+      ["staging host", "api-staging.acme.com.br"],
+      ["staging host", "acme-staging.fr"],
+      ["staging host", "dms.staging.antelope.ovh"],
+    ],
+  );
+});
+
+await test("staging as an environment name or in code passes", () => {
+  assert.deepEqual(
+    leakedHosts(
+      [
+        "git push origin env/staging",
+        "Preview → Staging → Production",
+        "environments.staging.branch",
+        "return environments.staging.app;",
+        "stagingLogger.info(message)",
+        "stagingPattern.test(branch)",
+        "import config from './staging.ts'",
+        "deploy-staging.yml",
+      ].join("\n"),
     ),
     [],
   );
 });
 
-await test("a cluster.local host fails", () => {
-  assert.deepEqual(leakedHosts("redis://foo.svc.cluster.local:6379"), [
-    ["cluster.local host", "foo.svc.cluster.local"],
-  ]);
+await test("an in-cluster service host fails", () => {
+  assert.deepEqual(
+    leakedHosts("redis://foo.svc.cluster.local:6379\nmongo at db.foo.svc"),
+    [
+      ["cluster-internal host", "foo.svc.cluster.local"],
+      ["cluster-internal host", "db.foo.svc"],
+    ],
+  );
 });
 
 await test("an antelopejs.cloud subdomain other than the API fails", () => {
