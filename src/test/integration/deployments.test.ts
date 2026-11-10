@@ -1,0 +1,218 @@
+import assert from "node:assert/strict";
+import { z } from "zod";
+import { eventually, signIn, withMockCloud } from "../helpers/connection";
+import {
+  connectProject,
+  deploymentsPath,
+  read,
+  readAs,
+  readRows,
+  summaries,
+} from "../helpers/deployments";
+
+const ROUTE_LIST = [
+  "preview #5 Building",
+  "production #4 Failed",
+  "preview #4 Live",
+  "preview #3 Failed",
+  "production #3 Live",
+  "production #2 Superseded",
+];
+
+const publishStepsSchema = z.object({
+  state: z.string(),
+  deploymentId: z.string().nullable(),
+  steps: z.array(z.object({ id: z.string(), status: z.string() })),
+});
+
+function readPublishSteps(environment: string, commit: string) {
+  return readAs(
+    deploymentsPath(
+      "/publish-steps",
+      `?environment=${environment}&commit=${commit.repeat(40)}`,
+    ),
+    publishStepsSchema,
+  );
+}
+
+function stepStates(answer: z.infer<typeof publishStepsSchema>): string[] {
+  return answer.steps.map(({ id, status }) => `${id} ${status}`);
+}
+
+function progressStreams(streams: readonly string[]): number {
+  return streams.filter((name) => name === "progress dep-preview-5").length;
+}
+
+describe("Deployments list", () => {
+  const cloud = withMockCloud();
+
+  it("lists every deployment of the project from the Cloud project route, newest first, a succeeded one no longer served as Superseded", async () => {
+    await connectProject(cloud());
+
+    const rows = await readRows();
+
+    assert.deepEqual(summaries(rows), ROUTE_LIST);
+    const served = rows.find(({ id }) => id === "dep-production-3");
+    assert.deepEqual(
+      [served?.trigger, served?.durationSeconds, served?.source],
+      ["Promotion", 210, "env/production @ 3333333"],
+    );
+    assert.ok(
+      cloud().requests.includes(
+        "GET /api/cloud/projects/prj-acme-shop/deployments",
+      ),
+    );
+  });
+
+  it("composes the list from the environments and their histories while the project route answers 404, a history-only deployment included", async () => {
+    await connectProject(cloud());
+    cloud().deployments.setProjectRoute(false);
+
+    const rows = await readRows();
+
+    assert.deepEqual(summaries(rows), [
+      "preview #5 Building",
+      "production #4 Failed",
+      "preview #4 Live",
+      "production #3 Live",
+      "production — Superseded",
+    ]);
+    assert.deepEqual(
+      [rows[4].source, rows[4].startedAt, rows[4].trigger],
+      ["env/production @ 2222222", "2026-11-07T09:00:00.000Z", null],
+    );
+  });
+
+  it("reads an ended history-only deployment's status from the Cloud no more once it read it", async () => {
+    await connectProject(cloud());
+    cloud().deployments.setProjectRoute(false);
+    const reads = () =>
+      cloud().requests.filter(
+        (request) => request === "GET /api/cloud/deployments/dep-production-2",
+      ).length;
+
+    await readRows();
+    const afterFirst = reads();
+    await readRows();
+
+    assert.equal(reads(), afterFirst);
+  });
+
+  it("filters the rows on the stage, environment and trigger the table sends", async () => {
+    await connectProject(cloud());
+
+    const failed = await readRows("?filter_stage=is:failed");
+    const active = await readRows("?filter_stage=is:active");
+    const production = await readRows(
+      "?filter_environmentId=is:env-production",
+    );
+    const rollbacks = await readRows("?filter_triggerKind=is:rollback");
+
+    assert.deepEqual(summaries(failed), [
+      "production #4 Failed",
+      "preview #3 Failed",
+    ]);
+    assert.deepEqual(summaries(active), ["preview #5 Building"]);
+    assert.deepEqual(
+      summaries(production),
+      ROUTE_LIST.filter((row) => row.startsWith("production")),
+    );
+    assert.deepEqual(rollbacks, []);
+  });
+
+  it("follows a running deployment once however often the list is read, and lets it go once it is live", async () => {
+    await connectProject(cloud());
+
+    await readRows();
+    await readRows();
+    const following = await eventually(
+      async () => progressStreams(cloud().deployments.openStreams),
+      (count) => count > 0,
+    );
+    await readRows();
+    cloud().deployments.advance("dep-preview-5", "succeeded");
+    const after = await eventually(
+      async () => progressStreams(cloud().deployments.openStreams),
+      (count) => count === 0,
+    );
+
+    assert.equal(following, 1);
+    assert.equal(after, 0);
+    assert.deepEqual(summaries(await readRows()).slice(0, 3), [
+      "preview #5 Live",
+      "production #4 Failed",
+      "preview #4 Superseded",
+    ]);
+  });
+});
+
+describe("Deployments page gate and publish steps", () => {
+  const cloud = withMockCloud();
+
+  it("closes the page and reads nothing from the Cloud for a workspace without a project", async () => {
+    await signIn(cloud());
+
+    const gate = await read(deploymentsPath("/gate"));
+    const list = await read(deploymentsPath("/list"));
+
+    assert.deepEqual(gate.body, {
+      ready: false,
+      emptyState: {
+        title: "No project chosen",
+        description:
+          "Choose the Antelope Cloud project this DMS publishes on the Connection page.",
+        icon: "i-ph-folder-simple",
+        actions: [
+          {
+            label: "Open Connection",
+            to: "/modules/antelope-cloud/connection",
+          },
+        ],
+      },
+    });
+    assert.deepEqual(list.body, { results: [], total: 0 });
+    assert.deepEqual(
+      cloud().requests.filter((request) => request.includes("deployments")),
+      [],
+    );
+  });
+
+  it("answers a publish's Cloud steps: waiting until the Cloud picks its commit up, then each step as the deployment moves", async () => {
+    await connectProject(cloud());
+
+    const unknown = await readPublishSteps("env-preview", "f");
+    const building = await readPublishSteps("env-preview", "c");
+    cloud().deployments.advance("dep-preview-5", "checking");
+    const checking = await readPublishSteps("env-preview", "c");
+    const failedCheck = await readPublishSteps("env-production", "4");
+
+    assert.deepEqual(
+      [unknown.state, unknown.deploymentId, stepStates(unknown)],
+      [
+        "waiting",
+        null,
+        ["provision todo", "build todo", "health todo", "switch todo"],
+      ],
+    );
+    assert.deepEqual(
+      [building.state, building.deploymentId, stepStates(building)],
+      [
+        "following",
+        "dep-preview-5",
+        ["provision skipped", "build running", "health todo", "switch todo"],
+      ],
+    );
+    assert.deepEqual(stepStates(checking), [
+      "provision skipped",
+      "build done",
+      "health running",
+      "switch todo",
+    ]);
+    assert.deepEqual(stepStates(failedCheck), [
+      "provision skipped",
+      "build done",
+      "health failed",
+      "switch skipped",
+    ]);
+  });
+});

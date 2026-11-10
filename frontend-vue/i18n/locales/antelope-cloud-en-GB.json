@@ -13,6 +13,11 @@
 				"preview_environment": "A preview environment cannot run databases on the Free plan. Upgrade the plan or apply to another environment.",
 				"unknown_environment": "Antelope Cloud has no such environment in this project."
 			},
+			"rollback_in_progress": "A newer deployment is still rolling out on this environment. Wait until it ends.",
+			"rollback_missing_revision": "A service of this environment has no revision of this deployment to go back to.",
+			"rollback_not_found": "This project ran no such deployment.",
+			"rollback_partial": "Some services went back and others did not. Roll back again to finish.",
+			"rollback_serving": "This environment already runs this deployment.",
 			"sign_in_revoked": "Antelope Cloud refused the stored sign-in. Sign in again.",
 			"unknown_project": "Antelope Cloud has no such project in this workspace.",
 			"unknown_variable": "Antelope Cloud has no such variable on this project any more.",

@@ -70,7 +70,6 @@ const NAVIGATION = [
         id: "deployments",
         label: "Deployments",
         icon: "i-ph-cloud-arrow-up",
-        stub: "Every time Antelope Cloud put a version on an environment: what triggered it and how it ended.",
       },
     ],
   },

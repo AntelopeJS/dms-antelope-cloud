@@ -57,16 +57,14 @@ test("the owner browses the module and sees the cloud API status", async ({
   });
 
   await test.step("a page not built yet says what it will hold", async () => {
-    await page.getByRole("link", { name: "Deployments" }).click();
+    await page.getByRole("link", { name: "Overview", exact: true }).click();
     await expect(
-      page.getByRole("heading", { name: "Deployments", level: 1 }),
+      page.getByRole("heading", { name: "Overview", level: 1 }),
     ).toBeVisible();
     const emptyState = page.getByRole("status");
     await expect(emptyState).toContainText("Coming soon");
-    await expect(emptyState).toContainText(
-      "Every time Antelope Cloud put a version on an environment",
-    );
-    await saveProof(page, "stub-deployments");
+    await expect(emptyState).toContainText("What runs where on Antelope Cloud");
+    await saveProof(page, "stub-overview");
   });
 
   await test.step("Connection shows the mock API online", async () => {

@@ -1,0 +1,154 @@
+import assert from "node:assert/strict";
+import { eventually, withMockCloud } from "../helpers/connection";
+import {
+  connectProject,
+  deploymentPath,
+  read,
+  readBanner,
+  readItems,
+} from "../helpers/deployments";
+import type { MockDeployment } from "../mock-cloud-deployments";
+import { DEFAULT_DEPLOYMENTS } from "../mock-cloud-story";
+
+const BUILD_FAILURE = "pnpm install failed: the lockfile is out of date";
+
+function steps(id: string): Promise<string[]> {
+  return readItems(id, "/steps");
+}
+
+function failingBuildStory(): MockDeployment[] {
+  return DEFAULT_DEPLOYMENTS.map((deployment) =>
+    deployment.id === "dep-preview-5"
+      ? { ...deployment, buildFailure: "tsc found 3 errors" }
+      : deployment,
+  );
+}
+
+async function stepsOnceThey(
+  id: string,
+  holds: (shown: string[]) => boolean,
+): Promise<string[]> {
+  return eventually(() => steps(id), holds);
+}
+
+describe("Deployment page", () => {
+  const cloud = withMockCloud();
+
+  it("shows a failed build at Build image with its summary, the steps after it not attempted, and what the environment still serves", async () => {
+    await connectProject(cloud());
+
+    const route = await steps("dep-preview-3");
+    const failure = await readBanner("dep-preview-3", "/failure");
+
+    assert.deepEqual(route, [
+      "Queued: Done",
+      `Build image: Failed · ${BUILD_FAILURE}`,
+      "Health check: Not attempted",
+      "Switch traffic: Not attempted",
+      "Live: Not attempted",
+    ]);
+    assert.deepEqual(failure, {
+      tone: "error",
+      title: "Failed at Build image",
+      description: `${BUILD_FAILURE}. preview still serves #4.`,
+    });
+  });
+
+  it("shows a failed health check after a passing build", async () => {
+    await connectProject(cloud());
+
+    const route = await steps("dep-production-4");
+    const failure = await readBanner("dep-production-4", "/failure");
+
+    assert.deepEqual(route, [
+      "Queued: Done",
+      "Build image: Done",
+      "Health check: Failed",
+      "Switch traffic: Not attempted",
+      "Live: Not attempted",
+    ]);
+    assert.equal(failure?.description, "production still serves #3.");
+  });
+
+  it("follows a running deployment live to Live through its progress stream", async () => {
+    await connectProject(cloud());
+
+    const building = await steps("dep-preview-5");
+    await eventually(
+      async () => cloud().deployments.openStreams,
+      (streams) => streams.includes("progress dep-preview-5"),
+    );
+    cloud().deployments.advance("dep-preview-5", "checking");
+    const checking = await stepsOnceThey("dep-preview-5", (shown) =>
+      shown.includes("Health check: In progress"),
+    );
+    cloud().deployments.advance("dep-preview-5", "succeeded");
+    const live = await stepsOnceThey("dep-preview-5", (shown) =>
+      shown.includes("Live: Done"),
+    );
+
+    assert.deepEqual(building.slice(0, 3), [
+      "Queued: Done",
+      "Build image: In progress",
+      "Health check: Waiting",
+    ]);
+    assert.deepEqual(checking.slice(1, 3), [
+      "Build image: Done",
+      "Health check: In progress",
+    ]);
+    assert.ok(live.every((step) => step.endsWith(": Done")));
+    assert.deepEqual(
+      await eventually(
+        async () => cloud().deployments.openStreams,
+        (streams) => streams.length === 0,
+      ),
+      [],
+    );
+  });
+
+  it("follows a running deployment live to a failed build", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(failingBuildStory());
+
+    await steps("dep-preview-5");
+    cloud().deployments.advance("dep-preview-5", "failed");
+    const failed = await stepsOnceThey("dep-preview-5", (shown) =>
+      shown.some((step) => step.startsWith("Build image: Failed")),
+    );
+
+    assert.deepEqual(failed.slice(1, 3), [
+      "Build image: Failed · tsc found 3 errors",
+      "Health check: Not attempted",
+    ]);
+  });
+
+  it("follows a running deployment live to a failed health check", async () => {
+    await connectProject(cloud());
+
+    await steps("dep-preview-5");
+    cloud().deployments.advance("dep-preview-5", "checking");
+    cloud().deployments.advance("dep-preview-5", "failed");
+    const failed = await stepsOnceThey("dep-preview-5", (shown) =>
+      shown.includes("Health check: Failed"),
+    );
+
+    assert.deepEqual(failed.slice(1, 4), [
+      "Build image: Done",
+      "Health check: Failed",
+      "Switch traffic: Not attempted",
+    ]);
+  });
+
+  it("answers 404 for a deployment the project did not run, without reading it from the Cloud", async () => {
+    await connectProject(cloud());
+
+    const facts = await read(deploymentPath("dep-other-project", "/facts"));
+
+    assert.equal(facts.status, 404);
+    assert.ok(
+      !cloud().requests.includes(
+        "GET /api/cloud/deployments/dep-other-project",
+      ),
+    );
+  });
+});
