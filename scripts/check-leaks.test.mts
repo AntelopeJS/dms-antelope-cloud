@@ -6,70 +6,93 @@ function leakedHosts(content: string): [string, string][] {
   return findLeaks("example.md", content).map(({ rule, host }) => [rule, host]);
 }
 
-await test("a host with staging in its name fails, in a URL or bare", () => {
+await test("a URL whose host names staging fails, whatever its domain", () => {
   assert.deepEqual(
     leakedHosts(
-      "GET https://api-staging.example.test/health\nopen staging.example.com",
+      [
+        "GET https://api-staging.example.test/health",
+        "url=https://foo-staging.vercel.app",
+        "see <HTTPS://Staging.Acme.Dev/status>",
+      ].join("\n"),
     ),
     [
       ["staging host", "api-staging.example.test"],
-      ["staging host", "staging.example.com"],
+      ["staging host", "foo-staging.vercel.app"],
+      ["staging host", "staging.acme.dev"],
     ],
   );
 });
 
-await test("a bare staging host fails whatever its domain ending", () => {
+await test("a bare host under an Antelope domain fails when it names staging", () => {
   assert.deepEqual(
     leakedHosts(
-      "curl api-staging.acme.sh/health\napi-staging.acme.com.br\nacme-staging.fr\ndms.staging.antelope.ovh",
+      [
+        "deploy to made-up-staging.antelopejs.io",
+        "Made-Up.Staging.AntelopeJS.com is down",
+        "certificate for *.made-up-staging.antelopejs.io",
+      ].join("\n"),
     ),
     [
-      ["staging host", "api-staging.acme.sh"],
-      ["staging host", "api-staging.acme.com.br"],
-      ["staging host", "acme-staging.fr"],
-      ["staging host", "dms.staging.antelope.ovh"],
+      ["staging host", "made-up-staging.antelopejs.io"],
+      ["staging host", "made-up.staging.antelopejs.com"],
+      ["staging host", "*.made-up-staging.antelopejs.io"],
     ],
   );
 });
 
-await test("staging as an environment name or in code passes", () => {
+await test("staging as an environment name, in code or in a file name passes", () => {
   assert.deepEqual(
     leakedHosts(
       [
         "git push origin env/staging",
         "Preview → Staging → Production",
-        "environments.staging.branch",
         "return environments.staging.app;",
+        "matrix.staging.os, environments.staging.id",
         "stagingLogger.info(message)",
-        "stagingPattern.test(branch)",
-        "import config from './staging.ts'",
-        "deploy-staging.yml",
+        "import config from './vite.config.staging.ts'",
+        "staging.test.ts deploy-staging.tf staging.module.ts",
+        "this.svc.call()",
       ].join("\n"),
     ),
     [],
   );
 });
 
-await test("an in-cluster service host fails", () => {
+await test("an in-cluster service host fails, bare or in a URL", () => {
   assert.deepEqual(
-    leakedHosts("redis://foo.svc.cluster.local:6379\nmongo at db.foo.svc"),
+    leakedHosts(
+      [
+        "redis://foo.svc.cluster.local:6379",
+        "mongo at db.foo.svc",
+        "clusterDomain: cluster.local",
+        "*.svc.cluster.local",
+      ].join("\n"),
+    ),
     [
       ["cluster-internal host", "foo.svc.cluster.local"],
       ["cluster-internal host", "db.foo.svc"],
+      ["cluster-internal host", "cluster.local"],
+      ["cluster-internal host", "*.svc.cluster.local"],
     ],
   );
 });
 
 await test("an antelopejs.cloud subdomain other than the API fails", () => {
-  assert.deepEqual(leakedHosts("https://made-up.antelopejs.cloud/login"), [
-    ["non-production antelopejs.cloud host", "made-up.antelopejs.cloud"],
-  ]);
+  assert.deepEqual(
+    leakedHosts(
+      "https://made-up.antelopejs.cloud/login\nmade-up.antelopejs.cloud",
+    ),
+    [
+      ["non-production antelopejs.cloud host", "made-up.antelopejs.cloud"],
+      ["non-production antelopejs.cloud host", "made-up.antelopejs.cloud"],
+    ],
+  );
 });
 
 await test("the production API and the console origin pass", () => {
   assert.deepEqual(
     leakedHosts(
-      "https://api.antelopejs.cloud/api/cloud/health\nhttps://antelopejs.cloud/cloud/projects",
+      "https://api.antelopejs.cloud/api/cloud/health\nhttps://antelopejs.cloud/cloud/projects\napi.antelopejs.cloud",
     ),
     [],
   );

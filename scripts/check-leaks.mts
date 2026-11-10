@@ -8,57 +8,28 @@ import { pathToFileURL } from "node:url";
 const SELF = ["scripts/check-leaks.mts", "scripts/check-leaks.test.mts"];
 
 /**
- * Last labels that make a dotted name outside a URL a host: the registrable
- * domains a service runs under and the names reserved for tests. Words that
- * are also common property names (`app`, `dev`, `info`, `online`, `local`)
- * are left out, so `environments.staging.app` stays code.
+ * Domains under which a dotted name outside a URL is a host: the Antelope
+ * domains and the Kubernetes cluster domain. Any other dotted name may be code
+ * (`environments.staging.app`) or a file (`vite.config.staging.ts`), so only
+ * its URL form (`https://staging.acme.dev`) is checked.
  */
-const HOST_TLDS = new Set([
-  "biz",
-  "cloud",
-  "com",
-  "corp",
-  "example",
-  "internal",
-  "invalid",
-  "io",
-  "lan",
-  "localhost",
-  "net",
-  "org",
-  "ovh",
-  "svc",
-  "test",
-  "xyz",
-]);
+const BARE_HOST_DOMAINS = [
+  "antelopejs.cloud",
+  "antelopejs.com",
+  "antelopejs.io",
+  "cluster.local",
+];
 
-/**
- * Two-letter last labels that are file extensions: `staging.ts` is a file,
- * while `acme-staging.fr` is a host. With three labels or more
- * (`api-staging.acme.sh`), a two-letter last label is always a country code.
- */
-const FILE_EXTENSIONS = new Set([
-  "cs",
-  "db",
-  "gz",
-  "js",
-  "md",
-  "mk",
-  "pl",
-  "py",
-  "rb",
-  "rs",
-  "sh",
-  "so",
-  "ts",
-]);
+/** Labels in the short in-cluster form `<service>.<namespace>.svc`. */
+const IN_CLUSTER_LABELS = 3;
 
 /** The only `antelopejs.cloud` subdomain the repository may name: the production API. */
 const ALLOWED_CLOUD_HOSTS = new Set(["api.antelopejs.cloud"]);
 
 const URL_HOST =
   /\b[a-z][a-z0-9+.-]*:\/\/(?:[^\s/@]*@)?([^\s/?#:"'`<>()[\]{}\\,;]+)/gi;
-const DOTTED_NAME = /(?<![\w.-])(?:[a-z0-9-]+\.)+[a-z0-9-]+(?![\w-])/gi;
+const DOTTED_NAME =
+  /(?<![\w.*-])(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z0-9-]+(?![\w-])/gi;
 
 /** A forbidden host found in a text. */
 export interface Leak {
@@ -86,14 +57,15 @@ const RULES: [string, (host: string) => boolean][] = [
 ];
 
 function isBareHost(name: string): boolean {
-  if (/[a-z]/.test(name) && /[A-Z]/.test(name)) return false;
-  const labels = name.toLowerCase().split(".");
-  const last = labels.at(-1) ?? "";
-  if (HOST_TLDS.has(last) || name.toLowerCase().endsWith(".cluster.local")) {
-    return true;
-  }
-  if (!/^[a-z]{2}$/.test(last)) return false;
-  return labels.length > 2 || !FILE_EXTENSIONS.has(last);
+  const host = name.toLowerCase();
+  const inCluster =
+    host.endsWith(".svc") && host.split(".").length >= IN_CLUSTER_LABELS;
+  return (
+    inCluster ||
+    BARE_HOST_DOMAINS.some(
+      (domain) => host === domain || host.endsWith(`.${domain}`),
+    )
+  );
 }
 
 function hostsIn(line: string): Set<string> {
@@ -110,9 +82,9 @@ function hostsIn(line: string): Set<string> {
 /**
  * The forbidden hosts a text names: a host with `staging` in its name, an
  * in-cluster service host (`.svc`, `cluster.local`), or an `antelopejs.cloud`
- * subdomain other than the production API. The word `staging` alone, as in
- * `env/staging`, is no host, and neither is camelCase code
- * (`stagingLogger.info`).
+ * subdomain other than the production API. A host is the host of a URL, or a
+ * dotted name under an Antelope domain or the cluster domain. The word
+ * `staging` alone, as in `env/staging`, is no host.
  *
  * @param path Where the text comes from, copied into each finding.
  * @param content The text.
