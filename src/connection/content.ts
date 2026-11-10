@@ -1,0 +1,420 @@
+import type { CloudApi } from "@antelopejs/cloud-sdk";
+import type {
+  BannerButtonAction,
+  BannerContent,
+} from "@antelopejs/interface-dms/base/banner";
+import { serializeConfirmDialog } from "@antelopejs/interface-dms/base/confirm-dialog";
+import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
+import type { GuardFallback } from "@antelopejs/interface-dms/base/guard";
+import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-list";
+import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
+import { pageRoutePath } from "@antelopejs/interface-dms/page";
+import { modulePageSlug } from "../pages/navigation";
+import type { CloudRead } from "./cloud";
+import type { Repository } from "./repository";
+import type { ConnectionView } from "./view";
+
+/** The routes of the Connection page, relative to it. */
+export const CONNECTION_ROUTES = {
+  banner: "/banner",
+  state: "/state",
+  account: "/account",
+  workspace: "/workspace",
+  repository: "/repository",
+  disconnectBanner: "/disconnect-banner",
+  signOutBanner: "/sign-out-banner",
+  projectDialog: "/project-dialog",
+  connect: "/connect",
+  cancel: "/cancel",
+  project: "/project",
+  disconnect: "/disconnect",
+  signOut: "/sign-out",
+  apiStatus: "/api-status",
+} as const;
+
+/** A route of the Connection page. */
+export type ConnectionRoute =
+  (typeof CONNECTION_ROUTES)[keyof typeof CONNECTION_ROUTES];
+
+/** A project of the workspace, as the Cloud API reads it. */
+export type CloudProject = Awaited<ReturnType<CloudApi["readProject"]>>;
+
+/** The projects of the workspace, as the Cloud API lists them. */
+export type CloudProjects = Awaited<ReturnType<CloudApi["listProjects"]>>;
+
+/** What the Connection page's `Guard` reads: whether the workspace is signed in. */
+export interface GuardAnswer {
+  connected: boolean;
+  /** Laid over the not-connected empty state: the code to confirm. */
+  emptyState?: GuardFallback;
+}
+
+const MS_PER_MINUTE = 60_000;
+
+/** The URL of a Connection page route, as a block or a button names it. */
+export function connectionRoute(route: ConnectionRoute): string {
+  return pageRoutePath(modulePageSlug("connection"), route);
+}
+
+function post(
+  route: ConnectionRoute,
+  successMessage: string,
+): BannerButtonAction["target"] {
+  return {
+    type: "api",
+    url: connectionRoute(route),
+    method: "POST",
+    successMessage,
+  };
+}
+
+const CONNECT: BannerButtonAction = {
+  label: "Connect",
+  icon: "i-ph-plugs-connected",
+  target: post(CONNECTION_ROUTES.connect, "Confirm the code to finish"),
+};
+
+const FAILURES = {
+  denied: {
+    title: "The sign-in was refused",
+    description:
+      "The code was declined in Antelope Cloud. Connect again to get a new one.",
+  },
+  expired: {
+    title: "The code expired before it was approved",
+    description: "Connect again to get a new code.",
+  },
+} as const;
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** The call to action at the top of the page, `null` when there is none. */
+export function connectionBanner(
+  view: ConnectionView,
+  access: CloudRead<unknown>["kind"] | undefined,
+): BannerContent | null {
+  if (view.state === "disconnected") {
+    return {
+      tone: "primary",
+      title: "Not connected to Antelope Cloud",
+      description:
+        "Sign in with your Antelope Cloud account to link this DMS to a workspace and a project.",
+      actions: [CONNECT],
+    };
+  }
+  if (view.state === "pending") {
+    const minutes = Math.round(
+      (view.expiresAt.getTime() - view.startedAt.getTime()) / MS_PER_MINUTE,
+    );
+    return {
+      tone: "info",
+      title: "Waiting for approval",
+      description: `Confirm the code below within ${plural(minutes, "minute")}.`,
+      actions: [
+        {
+          label: "Cancel",
+          color: "neutral",
+          target: post(CONNECTION_ROUTES.cancel, "Sign-in cancelled"),
+        },
+      ],
+    };
+  }
+  if (view.state === "failed") {
+    return {
+      tone: "warning",
+      ...FAILURES[view.reason],
+      actions: [{ ...CONNECT, label: "Connect again" }],
+    };
+  }
+  if (access === "revoked") {
+    return {
+      tone: "warning",
+      title: "Your Antelope Cloud sign-in was revoked",
+      description:
+        "Publishing still pushes to GitHub, but can't show build status or manage environments.",
+      actions: [{ ...CONNECT, label: "Sign in again" }],
+    };
+  }
+  if (view.projectId !== null) return null;
+  return {
+    tone: "info",
+    title: "Choose the project this DMS publishes",
+    description: `Signed in to the workspace ${view.workspace.name ?? view.workspace.id}.`,
+    actions: [
+      {
+        label: "Choose project",
+        icon: "i-ph-folder-simple",
+        target: post(CONNECTION_ROUTES.project, "Project chosen"),
+        confirm: { from: connectionRoute(CONNECTION_ROUTES.projectDialog) },
+      },
+    ],
+  };
+}
+
+/** Whether the page shows the connection's sections, and the code while one is pending. */
+export function guardAnswer(view: ConnectionView): GuardAnswer {
+  if (view.state !== "pending") {
+    return { connected: view.state === "connected" };
+  }
+  const link = URL.parse(view.verificationUri);
+  const shown = link ? `${link.host}${link.pathname}` : view.verificationUri;
+  return {
+    connected: false,
+    emptyState: {
+      title: "Your code",
+      description:
+        "Open the link and confirm this code, signed in to your Antelope Cloud workspace.",
+      icon: "i-ph-device-mobile",
+      code: { content: view.userCode },
+      actions: [
+        {
+          label: `Open ${shown}`,
+          icon: "i-ph-arrow-square-out",
+          to: view.verificationUriComplete,
+        },
+      ],
+    },
+  };
+}
+
+/** Who signed the workspace in, and how its token is kept. */
+export function accountItems(view: ConnectionView): KeyValueListItem[] {
+  if (view.state !== "connected") return [];
+  return [
+    { id: "connectedBy", label: "Connected by", value: view.connectedBy },
+    {
+      id: "connectedAt",
+      label: "Connected",
+      value: view.connectedAt.toISOString(),
+      type: "date",
+    },
+    {
+      id: "credentials",
+      label: "Credentials",
+      value: "Encrypted on this server",
+      type: "status",
+      tone: "success",
+      detail:
+        "A workspace token issued by the device flow. Revoke it from your Antelope Cloud profile.",
+    },
+  ];
+}
+
+const PROJECT_UNAVAILABLE = {
+  revoked: "Antelope Cloud refused the stored sign-in",
+  missing: "Antelope Cloud has no such project any more",
+  unreachable: "Antelope Cloud did not answer",
+} as const;
+
+function projectItems(
+  view: Extract<ConnectionView, { state: "connected" }>,
+  project: CloudRead<CloudProject> | undefined,
+): KeyValueListItem[] {
+  if (view.projectId === null || project === undefined) {
+    return [
+      {
+        id: "project",
+        label: "Project",
+        value: "Not chosen",
+        type: "status",
+        tone: "warning",
+      },
+    ];
+  }
+  if (project.kind !== "ok") {
+    return [
+      {
+        id: "project",
+        label: "Project",
+        value: "Unavailable",
+        type: "status",
+        tone: "warning",
+        detail: PROJECT_UNAVAILABLE[project.kind],
+      },
+    ];
+  }
+  const { slug, region, environments } = project.value;
+  const services = environments.reduce(
+    (count, environment) => count + environment.services.length,
+    0,
+  );
+  return [
+    {
+      id: "project",
+      label: "Project",
+      value: slug,
+      type: "mono",
+      detail: `${plural(environments.length, "environment")} · ${plural(services, "service")}`,
+    },
+    {
+      id: "region",
+      label: "Region",
+      value: region,
+      type: "mono",
+      detail: "Set when the project was created. Data and services stay there.",
+    },
+  ];
+}
+
+/** The workspace signed in and the project this DMS publishes. */
+export function workspaceItems(
+  view: ConnectionView,
+  project: CloudRead<CloudProject> | undefined,
+): KeyValueListItem[] {
+  if (view.state !== "connected") return [];
+  const { id, name } = view.workspace;
+  const workspace: KeyValueListItem = {
+    id: "workspace",
+    label: "Workspace",
+    value: name ?? id,
+  };
+  if (name !== null) workspace.detail = id;
+  return [workspace, ...projectItems(view, project)];
+}
+
+/** The repository the backend runs from: its origin remote and branch. */
+export function repositoryItems(repository: Repository): KeyValueListItem[] {
+  const { remote, branch } = repository;
+  const remoteItem: KeyValueListItem = remote
+    ? {
+        id: "remote",
+        label: "Remote",
+        value: remote.label,
+        type: "mono",
+        detail: "Read from git remote get-url origin.",
+      }
+    : {
+        id: "remote",
+        label: "Remote",
+        value: "No origin remote",
+        type: "status",
+        tone: "warning",
+        detail: "Antelope Cloud builds from a GitHub repository.",
+      };
+  if (remote?.webUrl) remoteItem.to = remote.webUrl;
+  return [
+    remoteItem,
+    {
+      id: "branch",
+      label: "Working branch",
+      value: branch ?? "Detached HEAD",
+      type: "mono",
+    },
+  ];
+}
+
+/** The Disconnect row of the danger zone, while a project is chosen. */
+export function disconnectBanner(view: ConnectionView): BannerContent | null {
+  if (view.state !== "connected" || view.projectId === null) return null;
+  return {
+    tone: "warning",
+    size: "sm",
+    title: "Disconnect this project",
+    description:
+      "Removes the link to the project. Your environments keep running on Antelope Cloud; reconnect at any time.",
+    actions: [
+      {
+        label: "Disconnect",
+        color: "warning",
+        target: post(CONNECTION_ROUTES.disconnect, "Project disconnected"),
+        confirm: {
+          title: "Disconnect this project?",
+          description:
+            "Nothing is deleted on Antelope Cloud: your environments keep running. The sign-in is kept.",
+          icon: "i-ph-link-break",
+          color: "warning",
+          confirmLabel: "Disconnect",
+        },
+      },
+    ],
+  };
+}
+
+/** The Sign out row of the danger zone, while the workspace is signed in. */
+export function signOutBanner(view: ConnectionView): BannerContent | null {
+  if (view.state !== "connected") return null;
+  return {
+    tone: "error",
+    size: "sm",
+    title: "Sign out of Antelope Cloud",
+    description:
+      "Deletes the token this server stores. Revoke it from your Antelope Cloud profile as well.",
+    actions: [
+      {
+        label: "Sign out",
+        color: "error",
+        target: post(CONNECTION_ROUTES.signOut, "Signed out of Antelope Cloud"),
+        confirm: {
+          title: "Sign out of Antelope Cloud?",
+          description:
+            "This DMS forgets the project and the workspace token. Nothing is deleted on Antelope Cloud.",
+          icon: "i-ph-sign-out",
+          color: "error",
+          confirmLabel: "Sign out",
+        },
+      },
+    ],
+  };
+}
+
+const BLOCKED_PROJECT_DIALOGS = {
+  revoked: {
+    title: "Your Antelope Cloud sign-in was revoked",
+    description: "Sign in again to choose a project.",
+  },
+  missing: {
+    title: "Antelope Cloud did not list the projects",
+    description: "Try again in a moment.",
+  },
+  unreachable: {
+    title: "Antelope Cloud did not answer",
+    description: "Try again in a moment.",
+  },
+} as const;
+
+/** The dialog the Choose project button opens: the workspace's projects. */
+export function projectDialog(
+  projects: CloudRead<CloudProjects> | undefined,
+): ConfirmDialogSerialized {
+  if (projects === undefined) {
+    return serializeConfirmDialog({
+      title: "Not connected to Antelope Cloud",
+      description: "Connect this DMS before you choose a project.",
+      blocked: true,
+    });
+  }
+  if (projects.kind !== "ok") {
+    return serializeConfirmDialog({
+      ...BLOCKED_PROJECT_DIALOGS[projects.kind],
+      blocked: true,
+    });
+  }
+  if (projects.value.projects.length === 0) {
+    return serializeConfirmDialog({
+      title: "This workspace has no project yet",
+      description: "Create a project in Antelope Cloud, then choose it here.",
+      blocked: true,
+    });
+  }
+  return serializeConfirmDialog({
+    title: "Choose the project",
+    description: "This DMS publishes to the project you choose.",
+    icon: "i-ph-folder-simple",
+    confirmLabel: "Use this project",
+    fields: [
+      {
+        id: "projectId",
+        label: "Project",
+        required: true,
+        type: new DefaultDataTypes.SelectType({
+          items: projects.value.projects.map(({ id, slug }) => ({
+            label: slug,
+            value: id,
+          })),
+        }),
+      },
+    ],
+  });
+}
