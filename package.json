@@ -1,0 +1,79 @@
+{
+  "name": "antelopejs-dms-module",
+  "version": "0.0.1",
+  "description": "A reusable AntelopeJS DMS module with a Vue frontend and a local playground",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AntelopeJS/template-module-dms.git"
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo",
+    "frontend-vue/dms.frontend.ts",
+    "frontend-vue/app",
+    "frontend-vue/package.json",
+    "frontend-vue/pnpm-lock.yaml",
+    "frontend-vue/.npmrc"
+  ],
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "services:up": "docker compose up -d",
+    "services:down": "docker compose down",
+    "dev": "ajs project dev -p playground -w",
+    "frontend:dev": "cd playground && ajs dms dev",
+    "frontend:build": "pnpm build && cd playground && ajs dms build",
+    "frontend:verify": "ajs dms verify-source",
+    "build": "rimraf dist && tsc",
+    "typecheck": "tsc --noEmit && tsc -p playground",
+    "lint": "oxlint && pnpm --dir frontend-vue lint",
+    "format": "oxfmt . && pnpm --dir frontend-vue format",
+    "test": "pnpm --dir frontend-vue test",
+    "prepack": "pnpm build",
+    "prepare": "if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && command -v lefthook >/dev/null 2>&1; then lefthook install; fi",
+    "checks": "antelopejs-checks",
+    "size": "antelopejs-check-size",
+    "ratchet": "antelopejs-ratchet",
+    "sync": "antelopejs-sync --profile template",
+    "ratchet:update": "antelopejs-ratchet --update",
+    "sync:check": "antelopejs-sync --check --profile template",
+    "format:check": "oxfmt --check .",
+    "knip": "knip",
+    "suppressions": "antelopejs-suppressions",
+    "suppressions:update": "antelopejs-suppressions --update"
+  },
+  "dependencies": {
+    "@antelopejs/interface-api": ">=0.3.0 <1.0.0",
+    "@antelopejs/interface-core": ">=0.4.0 <1.0.0",
+    "@antelopejs/interface-dms": ">=0.12.0 <0.13.0"
+  },
+  "devDependencies": {
+    "@antelopejs/core": "1.21.1",
+    "@antelopejs/dms": ">=0.18.0 <0.19.0",
+    "@antelopejs/dms-frontend": "0.10.0",
+    "@antelopejs/tooling-configs": "^0.5.0",
+    "@types/node": "^24.0.0",
+    "dotenv": "^17.4.2",
+    "knip": "^6.34.0",
+    "lefthook": "^2.2.2",
+    "oxfmt": "^0.66.0",
+    "oxlint": "1.81.0",
+    "oxlint-tsgolint": "^7.0.2001",
+    "rimraf": "^6.0.1",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@10.2.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "sharp"
+    ]
+  },
+  "antelopeJs": {
+    "baseUrl": "dist"
+  },
+  "dmsFrontend": "dist/frontend-module.js"
+}

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.antelope/
+.dms-frontend/
+.env
+.env.*
+!.env.example
+*.log
+*.tgz
+*.tsbuildinfo
+.DS_Store
+.amp/
+.claude/skills/
+.agents/skills/
