@@ -43,6 +43,8 @@ export interface HardcodedSecret {
   readonly variable: string;
 }
 
+const TEMPLATE_OPENING = "${";
+
 const NO_CONFIG: ProjectConfig = { modules: {}, envOverrides: {} };
 
 const CACHE_MS = 30_000;
@@ -91,17 +93,26 @@ function textLeaves(node: ConfigNode, path: string, key: string): TextLeaf[] {
 
 /**
  * The secrets the config file sets for every environment at once: a module
- * config leaf named like a secret, holding a non-empty string, with no
- * `envOverrides` entry for its path. A finding names the path only, never
- * the value.
+ * config leaf named like a secret, holding a non-empty string written in the
+ * file, with no `envOverrides` entry for its path. A finding names the path
+ * only, never the value.
+ *
+ * @param environmentValues The values of the process's environment variables:
+ *   a leaf holding one of them, or a `${…}` template, is read at run time and
+ *   is not written in the file.
  */
-export function hardcodedSecrets(config: ProjectConfig): HardcodedSecret[] {
+export function hardcodedSecrets(
+  config: ProjectConfig,
+  environmentValues: ReadonlySet<string>,
+): HardcodedSecret[] {
   const overridden = new Set(Object.values(config.envOverrides).flat());
   return Object.entries(config.modules).flatMap(([name, module]) =>
     textLeaves(module.config, `modules.${name}.config`, "config")
       .filter(
         ({ path, key, text }) =>
           text !== "" &&
+          !text.includes(TEMPLATE_OPENING) &&
+          !environmentValues.has(text) &&
           SECRET_NAMES.some((pattern) => pattern.test(key)) &&
           !overridden.has(path),
       )
@@ -109,6 +120,15 @@ export function hardcodedSecrets(config: ProjectConfig): HardcodedSecret[] {
         path,
         variable: upperSnake(`${name}_${key}`),
       })),
+  );
+}
+
+/** The values of this process's environment variables, which a config file may read. */
+export function environmentValues(): ReadonlySet<string> {
+  return new Set(
+    Object.values(process.env).filter(
+      (value): value is string => value !== undefined && value !== "",
+    ),
   );
 }
 

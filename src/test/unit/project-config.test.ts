@@ -23,16 +23,39 @@ const PLAYGROUND_LIKE = {
   },
 };
 
+const NO_ENVIRONMENT: ReadonlySet<string> = new Set();
+
 describe("project config", () => {
-  it("finds the secrets a config file sets for every environment, named in upper snake case", () => {
-    assert.deepEqual(hardcodedSecrets(parseProjectConfig(PLAYGROUND_LIKE)), [
-      {
-        path: "modules.antelope-cloud.config.secretKey",
-        variable: "ANTELOPE_CLOUD_SECRET_KEY",
+  it("names no secret the config reads from the environment or from a template", () => {
+    const config = parseProjectConfig({
+      modules: {
+        "auth-jwt": { config: { secret: "sk_from_the_environment" } },
+        dms: { config: { auth: { jwtSecret: "${@vault.JWT_SECRET}" } } },
+        stripe: { config: { apiKey: "sk_written_in_the_file" } },
       },
-      { path: "modules.dms.config.auth.jwtSecret", variable: "DMS_JWT_SECRET" },
-      { path: "modules.auth-jwt.config.secret", variable: "AUTH_JWT_SECRET" },
-    ]);
+    });
+
+    assert.deepEqual(
+      hardcodedSecrets(config, new Set(["sk_from_the_environment"])),
+      [{ path: "modules.stripe.config.apiKey", variable: "STRIPE_API_KEY" }],
+    );
+  });
+
+  it("finds the secrets a config file sets for every environment, named in upper snake case", () => {
+    assert.deepEqual(
+      hardcodedSecrets(parseProjectConfig(PLAYGROUND_LIKE), NO_ENVIRONMENT),
+      [
+        {
+          path: "modules.antelope-cloud.config.secretKey",
+          variable: "ANTELOPE_CLOUD_SECRET_KEY",
+        },
+        {
+          path: "modules.dms.config.auth.jwtSecret",
+          variable: "DMS_JWT_SECRET",
+        },
+        { path: "modules.auth-jwt.config.secret", variable: "AUTH_JWT_SECRET" },
+      ],
+    );
   });
 
   it("skips a secret envOverrides takes over, one that is empty, and one that is not a string", () => {
@@ -52,7 +75,7 @@ describe("project config", () => {
       envOverrides: { DMS_JWT_SECRET: "modules.dms.config.auth.jwtSecret" },
     });
 
-    assert.deepEqual(hardcodedSecrets(config), [
+    assert.deepEqual(hardcodedSecrets(config, NO_ENVIRONMENT), [
       { path: "modules.stripe.config.passwd", variable: "STRIPE_PASSWD" },
     ]);
   });
@@ -62,7 +85,7 @@ describe("project config", () => {
       modules: { api: { config: { servers: [{ tlsPassword: "x" }] } } },
     });
 
-    assert.deepEqual(hardcodedSecrets(config), [
+    assert.deepEqual(hardcodedSecrets(config, NO_ENVIRONMENT), [
       {
         path: "modules.api.config.servers.0.tlsPassword",
         variable: "API_TLS_PASSWORD",
