@@ -22,11 +22,7 @@ const SETTLE_MS = 1_000;
 const DEVICE_LATENCY_MS = 3_000;
 const CONCURRENT_DEVICE_LATENCY_MS = 500;
 
-/**
- * Polls the stored sign-ins from a second copy of the poller, as a second
- * replica of the backend does: its own timers, the same database and cloud.
- */
-async function startSecondPoller(): Promise<void> {
+async function startSecondReplicaPoller(): Promise<void> {
   configureCloudModule({
     apiUrl: `http://127.0.0.1:${MOCK_CLOUD_PORT}`,
     secretKey: TEST_SECRET_KEY,
@@ -105,7 +101,7 @@ describe("Connection page sign-in races", () => {
 
     it("signs in once when two pollers trade the same approved code", async () => {
       await postRoute("/connect");
-      await startSecondPoller();
+      await startSecondReplicaPoller();
       cloud().setLatency({ token: TOKEN_LATENCY_MS });
       cloud().decideDevice("approve");
 

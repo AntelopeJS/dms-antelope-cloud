@@ -26,11 +26,6 @@ interface Flow {
   readonly device: Sealed;
 }
 
-/**
- * What a trade of the device code gave. `spent` is a code the cloud no longer
- * trades, as when another poller traded it first: that poller records the
- * result, and a sign-in nobody records reads as expired once its code is.
- */
 type Exchange =
   | { kind: "approved"; token: DeviceToken }
   | { kind: "pending" }

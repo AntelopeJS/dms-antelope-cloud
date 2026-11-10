@@ -4,8 +4,7 @@ import { z } from "zod";
 import { announce } from "./announce";
 import { type CloudRead, endpoint, readCloud } from "./cloud";
 import { DEVICE_NAME, startDeviceFlow } from "./device-flow";
-import type { Sealed } from "./seal";
-import { connections, type StoredConnection } from "./store";
+import { connections } from "./store";
 
 const HTTP_BAD_REQUEST = 400;
 const HTTP_CONFLICT = 409;
@@ -14,10 +13,6 @@ const HTTP_BAD_GATEWAY = 502;
 
 const projectChoiceSchema = z.object({ projectId: z.string().min(1) });
 
-/**
- * A request the page refuses: its HTTP status and its `error` code, whose
- * text the frontend's catalogs hold under `dms_antelope_cloud.errors`.
- */
 interface Refusal {
   readonly status: number;
   readonly error: string;
@@ -78,21 +73,6 @@ async function authorizeDevice(): Promise<DeviceAuthorization> {
 }
 
 /**
- * The token of the tenant's sign-in, once Antelope Cloud refused it, that a
- * new sign-in may replace. `undefined` when the tenant is not signed in.
- *
- * @throws `already_connected` while Antelope Cloud still takes the token.
- */
-async function revokedToken(
-  stored: StoredConnection | undefined,
-): Promise<Sealed | undefined> {
-  if (stored?.state !== "connected") return undefined;
-  const access = await readCloud(stored, (api) => api.listProjects());
-  if (access.kind !== "revoked") throw refuse(ALREADY_CONNECTED);
-  return stored.token;
-}
-
-/**
  * Starts a device sign-in for the tenant, in place of a pending or failed
  * one. A signed-in tenant is refused unless Antelope Cloud refuses its token,
  * and so is a tenant signed in while the sign-in starts.
@@ -101,7 +81,12 @@ export async function connect(
   tenantId: string,
   startedBy: string,
 ): Promise<void> {
-  const revoked = await revokedToken(await connections().read(tenantId));
+  const stored = await connections().read(tenantId);
+  if (stored?.state === "connected") {
+    const access = await readCloud(stored, (api) => api.listProjects());
+    if (access.kind !== "revoked") throw refuse(ALREADY_CONNECTED);
+  }
+  const revoked = stored?.state === "connected" ? stored.token : undefined;
   const authorization = await authorizeDevice();
   if (!(await startDeviceFlow(tenantId, startedBy, authorization, revoked))) {
     throw refuse(ALREADY_CONNECTED);
