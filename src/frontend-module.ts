@@ -8,7 +8,7 @@ import type { FrontendModuleRegistration } from "@antelopejs/interface-dms/page"
  */
 export function frontendModule(): FrontendModuleRegistration {
   return {
-    name: "example-frontend-vue",
+    name: "@antelopejs/dms-antelope-cloud-frontend-vue",
     sourcePath: resolve(__dirname, "../frontend-vue"),
     renderer: { name: "vue", version: "3" },
   };

@@ -6,10 +6,10 @@ import { frontendModule } from "./frontend-module";
 
 export function construct(): void {
   RegisterModule({
-    id: "example",
-    title: "Example",
-    description: "Your first DMS module",
-    icon: "i-ph-cube",
+    id: "antelope-cloud",
+    title: "Antelope Cloud",
+    description: "Connect this project to Antelope Cloud and publish it",
+    icon: "i-ph-rocket-launch",
   });
 }
 

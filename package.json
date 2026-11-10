@@ -1,11 +1,12 @@
 {
-  "name": "antelopejs-dms-module",
+  "name": "@antelopejs/dms-antelope-cloud",
   "version": "0.0.1",
-  "description": "A reusable AntelopeJS DMS module with a Vue frontend and a local playground",
+  "private": true,
+  "description": "Antelope Cloud for the AntelopeJS DMS: connect a DMS project to Antelope Cloud and publish it.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AntelopeJS/template-module-dms.git"
+    "url": "git+https://github.com/AntelopeJS/dms-antelope-cloud.git"
   },
   "files": [
     "dist",
