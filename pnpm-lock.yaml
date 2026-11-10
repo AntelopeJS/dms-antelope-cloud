@@ -4,13 +4,16 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  '@antelopejs/cloud-sdk': file:.tgz-deps/antelopejs-cloud-sdk-caef3c6.tgz
+
 importers:
 
   .:
     dependencies:
       '@antelopejs/cloud-sdk':
-        specifier: file:.tgz-deps/antelopejs-cloud-sdk-faa00e3.tgz
-        version: file:.tgz-deps/antelopejs-cloud-sdk-faa00e3.tgz
+        specifier: file:.tgz-deps/antelopejs-cloud-sdk-caef3c6.tgz
+        version: file:.tgz-deps/antelopejs-cloud-sdk-caef3c6.tgz
       '@antelopejs/interface-api':
         specifier: '>=0.3.0 <1.0.0'
         version: 0.3.0(@antelopejs/interface-core@0.4.0)
@@ -90,8 +93,8 @@ packages:
   2fa@0.1.2:
     resolution: {integrity: sha512-PbQttc6USc2TmZwOPE/zlNWTJTySLt50rWhUbZgPkZ5LAOLpgShT3yclbxwHPfHGUXEjfLrTo3Lunyx8onGnXw==}
 
-  '@antelopejs/cloud-sdk@file:.tgz-deps/antelopejs-cloud-sdk-faa00e3.tgz':
-    resolution: {integrity: sha512-wcPrJqp6nzWHjqyeAvWmPelcNHAt346QggcDWL52HB7b+2g0DzaiXjbgQGDeDntdupwBd4KZCsQ6TnIC3E3I0w==, tarball: file:.tgz-deps/antelopejs-cloud-sdk-faa00e3.tgz}
+  '@antelopejs/cloud-sdk@file:.tgz-deps/antelopejs-cloud-sdk-caef3c6.tgz':
+    resolution: {integrity: sha512-wcPrJqp6nzWHjqyeAvWmPelcNHAt346QggcDWL52HB7b+2g0DzaiXjbgQGDeDntdupwBd4KZCsQ6TnIC3E3I0w==, tarball: file:.tgz-deps/antelopejs-cloud-sdk-caef3c6.tgz}
     version: 0.0.0
     engines: {node: '>=20.19'}
 
@@ -1902,7 +1905,7 @@ snapshots:
       qr-image: 3.2.0
       thirty-two: 0.0.2
 
-  '@antelopejs/cloud-sdk@file:.tgz-deps/antelopejs-cloud-sdk-faa00e3.tgz':
+  '@antelopejs/cloud-sdk@file:.tgz-deps/antelopejs-cloud-sdk-caef3c6.tgz':
     dependencies:
       openapi-fetch: 0.14.1
 

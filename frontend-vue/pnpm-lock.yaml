@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  '@antelopejs/cloud-sdk': file:.tgz-deps/antelopejs-cloud-sdk-caef3c6.tgz
+
 importers:
 
   .:

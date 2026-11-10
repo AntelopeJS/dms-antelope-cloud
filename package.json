@@ -50,7 +50,7 @@
     "leaks:test": "node --test scripts/check-leaks.test.mts"
   },
   "dependencies": {
-    "@antelopejs/cloud-sdk": "file:.tgz-deps/antelopejs-cloud-sdk-faa00e3.tgz",
+    "@antelopejs/cloud-sdk": "file:.tgz-deps/antelopejs-cloud-sdk-caef3c6.tgz",
     "@antelopejs/interface-api": ">=0.3.0 <1.0.0",
     "@antelopejs/interface-core": ">=0.4.0 <1.0.0",
     "@antelopejs/interface-database": ">=0.3.0 <1.0.0",
@@ -85,7 +85,10 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "sharp"
-    ]
+    ],
+    "overrides": {
+      "@antelopejs/cloud-sdk": "file:.tgz-deps/antelopejs-cloud-sdk-caef3c6.tgz"
+    }
   },
   "antelopeJs": {
     "baseUrl": "dist",
