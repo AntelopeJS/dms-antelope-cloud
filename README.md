@@ -91,7 +91,7 @@ No test calls a real Antelope Cloud. The backend tests and the e2e run talk to a
 | --- | --- |
 | `GET /api/cloud/health` | Answers the health answer the tests set, `{ "status": "ok", "revision": "mock-revision" }` at start |
 | `POST /api/cloud/cli/device` | Issues a new device code with the user code `MOCK-CODE`, a 1 s polling interval and a 15 min expiry |
-| `POST /api/cloud/cli/token` | Answers 400 `authorization_pending` until the last device code is decided, then a token for the workspace `Acme` once, `access_denied` or `expired_token` |
+| `POST /api/cloud/cli/token` | Answers 400 `authorization_pending` until the device code is decided, then a token for the workspace `Acme` once, `access_denied` or `expired_token`. A code traded already, or unknown, answers 400 `invalid_grant` |
 | `GET /api/cloud/projects/` | Lists the workspace's projects, `acme-shop` at start, to a token it issued, and answers 401 to any other |
 | `GET /api/cloud/projects/{id}` | Answers one project, or 404, to a token it issued, and answers 401 to any other |
 
@@ -103,7 +103,11 @@ The backend tests drive it in process. The e2e run starts it as its own process,
 | `POST /__mock/health` | Sets the health answer to `{ "kind": "ok", "revision": "abc123" }` or to `{ "kind": "error", "status": 503 }` |
 | `POST /__mock/device` | Decides the last device code: `{ "decision": "approve" }`, `"deny"` or `"expire"` |
 | `POST /__mock/projects` | Sets the workspace's projects: `{ "projects": [...] }` |
-| `POST /__mock/reset` | Forgets the requests, codes and tokens, and restores the default health answer and projects |
+| `POST /__mock/slow-down` | Answers the next token trades with 429 `slow_down`: `{ "times": 1 }` for one |
+| `POST /__mock/revoke` | Answers 401 to every token issued so far |
+| `POST /__mock/reset` | Forgets the requests, codes and tokens, and restores the default health answer, projects and answers |
+
+The backend tests can also hold answers back in process, with `setLatency({ device, token })`: the device route's answer, and the answer that hands out a token, arrive that many milliseconds after the mock decided them.
 
 ## Keep non-production hosts out
 

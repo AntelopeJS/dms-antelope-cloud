@@ -48,16 +48,26 @@ const DEVICE_DECISIONS = ["approve", "deny", "expire"] as const;
 /** What happens to the last device code: approved, denied, or expired. */
 export type DeviceDecision = (typeof DEVICE_DECISIONS)[number];
 
+/**
+ * How many milliseconds the mock holds back the answer of
+ * `POST /api/cloud/cli/device` (`device`) and the answer that hands out an
+ * access token (`token`), once it decided them.
+ */
+export interface MockLatency {
+  device: number;
+  token: number;
+}
+
 /** The bodies the control routes take. */
 export const controlSchemas = {
   health: healthAnswerSchema,
   device: z.object({ decision: z.enum(DEVICE_DECISIONS) }),
   projects: z.object({ projects: z.array(mockProjectSchema) }),
+  slowDown: z.object({ times: z.number().int().min(1) }),
 };
 
-/** The last device code the mock issued and what became of it. */
+/** What became of a device code the mock issued. */
 interface MockDevice {
-  code: string;
   decision: DeviceDecision | "pending";
   redeemed: boolean;
 }
@@ -67,11 +77,14 @@ export interface MockState {
   origin: string;
   health: HealthAnswer;
   requests: string[];
-  device: MockDevice | undefined;
-  deviceCodes: string[];
+  /** Each device code issued, in order, and what became of it. */
+  devices: Map<string, MockDevice>;
   tokens: string[];
   acceptedTokens: Set<string>;
   projects: MockProject[];
+  latency: MockLatency;
+  /** How many of the next token trades answer `slow_down`. */
+  slowDowns: number;
 }
 
 /** What a route answers. */
@@ -80,6 +93,8 @@ export interface Reply {
   body?: object;
   /** Sent verbatim instead of `body`. */
   text?: string;
+  /** How many milliseconds the mock waits before it sends the answer. */
+  delayMs?: number;
 }
 
 /** A request as the cloud routes read it. */
@@ -100,6 +115,9 @@ export const MOCK_WORKSPACE = { id: "ws-acme", name: "Acme" };
 
 /** The user code of every device sign-in. */
 export const MOCK_USER_CODE = "MOCK-CODE";
+
+/** The latency of a mock that nobody configured: none. */
+export const NO_LATENCY: MockLatency = { device: 0, token: 0 };
 
 /** The projects of a mock that nobody configured. */
 export const DEFAULT_PROJECTS: MockProject[] = [
@@ -152,6 +170,7 @@ const BEARER = "Bearer ";
 
 const NOT_FOUND: Reply = { status: 404, body: { error: "not_found" } };
 const UNAUTHORIZED: Reply = { status: 401, body: { error: "unauthorized" } };
+const SLOW_DOWN: Reply = { status: 429, body: { error: "slow_down" } };
 
 const tokenRequestSchema = z.object({ device_code: z.string() });
 
@@ -176,11 +195,11 @@ function healthReply(health: HealthAnswer): Reply | null {
 
 function deviceReply(state: MockState): Reply {
   const code = `mock-device-${randomUUID()}`;
-  state.device = { code, decision: "pending", redeemed: false };
-  state.deviceCodes.push(code);
+  state.devices.set(code, { decision: "pending", redeemed: false });
   const verificationUri = `${state.origin}/cloud/device`;
   return {
     status: 200,
+    delayMs: state.latency.device,
     body: {
       device_code: code,
       user_code: MOCK_USER_CODE,
@@ -193,12 +212,15 @@ function deviceReply(state: MockState): Reply {
 }
 
 function tokenReply(state: MockState, body: string): Reply {
-  const request = tokenRequestSchema.safeParse(JSON.parse(body));
-  const { device } = state;
-  if (!request.success || device?.code !== request.data.device_code) {
-    return refusal("invalid_grant");
+  if (state.slowDowns > 0) {
+    state.slowDowns -= 1;
+    return SLOW_DOWN;
   }
-  if (device.redeemed) return refusal("invalid_grant");
+  const request = tokenRequestSchema.safeParse(JSON.parse(body));
+  const device = request.success
+    ? state.devices.get(request.data.device_code)
+    : undefined;
+  if (!device || device.redeemed) return refusal("invalid_grant");
   const refused = DEVICE_REFUSALS.get(device.decision);
   if (refused) return refusal(refused);
   device.redeemed = true;
@@ -207,6 +229,7 @@ function tokenReply(state: MockState, body: string): Reply {
   state.acceptedTokens.add(token);
   return {
     status: 200,
+    delayMs: state.latency.token,
     body: {
       access_token: token,
       token_type: "Bearer",

@@ -6,6 +6,7 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   cloudReply,
   controlSchemas,
@@ -13,14 +14,17 @@ import {
   DEFAULT_PROJECTS,
   type DeviceDecision,
   type HealthAnswer,
+  type MockLatency,
   type MockProject,
   type MockState,
+  NO_LATENCY,
   type Reply,
 } from "./mock-cloud-api";
 
 export type {
   DeviceDecision,
   HealthAnswer,
+  MockLatency,
   MockProject,
 } from "./mock-cloud-api";
 
@@ -32,9 +36,10 @@ export type {
  * Another process drives it over HTTP below `/__mock/`:
  * `GET /__mock/requests` answers `{ requests }`, `POST /__mock/health` takes a
  * {@link HealthAnswer}, `POST /__mock/device` takes `{ decision }` for the
- * last device code, `POST /__mock/projects` takes `{ projects }`, and
- * `POST /__mock/reset` calls {@link MockCloud.reset}. Those calls are not
- * recorded.
+ * last device code, `POST /__mock/projects` takes `{ projects }`,
+ * `POST /__mock/slow-down` takes `{ times }`, `POST /__mock/revoke` calls
+ * {@link MockCloud.revokeTokens}, and `POST /__mock/reset` calls
+ * {@link MockCloud.reset}. Those calls are not recorded.
  */
 export interface MockCloud {
   /** Its base URL, such as `http://127.0.0.1:5198`. */
@@ -58,9 +63,13 @@ export interface MockCloud {
   setProjects(projects: MockProject[]): void;
   /** Refuses every token issued so far with a 401. */
   revokeTokens(): void;
+  /** Holds back the answers that `latency` names from now on. */
+  setLatency(latency: Partial<MockLatency>): void;
+  /** Answers the next `times` token trades with a 429 `slow_down`. */
+  slowDown(times: number): void;
   /**
    * Forgets the recorded requests, the codes and tokens it issued, and
-   * answers health and projects as it did at start.
+   * answers as it did at start.
    */
   reset(): void;
   /** Stops listening and drops open connections. Calling it again does nothing. */
@@ -82,19 +91,22 @@ const BAD_REQUEST: Reply = { status: 400, body: { error: "bad_request" } };
 const NO_DEVICE: Reply = { status: 409, body: { error: "no_device" } };
 
 function decideDevice(state: MockState, decision: DeviceDecision): boolean {
-  if (!state.device) return false;
-  state.device.decision = decision;
+  const codes = [...state.devices.keys()];
+  const last = state.devices.get(codes[codes.length - 1]);
+  if (!last) return false;
+  last.decision = decision;
   return true;
 }
 
 function resetState(state: MockState): void {
   state.health = DEFAULT_HEALTH;
   state.requests = [];
-  state.device = undefined;
-  state.deviceCodes = [];
+  state.devices = new Map();
   state.tokens = [];
   state.acceptedTokens = new Set();
   state.projects = DEFAULT_PROJECTS;
+  state.latency = NO_LATENCY;
+  state.slowDowns = 0;
 }
 
 const CONTROL_ROUTES = new Map<
@@ -127,6 +139,20 @@ const CONTROL_ROUTES = new Map<
     },
   ],
   [
+    `POST ${CONTROL_PREFIX}slow-down`,
+    (state, body) => {
+      state.slowDowns = controlSchemas.slowDown.parse(JSON.parse(body)).times;
+      return NO_CONTENT;
+    },
+  ],
+  [
+    `POST ${CONTROL_PREFIX}revoke`,
+    (state) => {
+      state.acceptedTokens.clear();
+      return NO_CONTENT;
+    },
+  ],
+  [
     `POST ${CONTROL_PREFIX}reset`,
     (state) => {
       resetState(state);
@@ -145,7 +171,8 @@ function isNetworkAddress(
   return typeof address === "object" && address !== null;
 }
 
-function send(response: ServerResponse, reply: Reply): void {
+async function send(response: ServerResponse, reply: Reply): Promise<void> {
+  if (reply.delayMs) await sleep(reply.delayMs);
   response.writeHead(reply.status, { "content-type": "application/json" });
   response.end(reply.body ? JSON.stringify(reply.body) : reply.text);
 }
@@ -189,11 +216,12 @@ export async function startMockCloud(
     origin: "",
     health: DEFAULT_HEALTH,
     requests: [],
-    device: undefined,
-    deviceCodes: [],
+    devices: new Map(),
     tokens: [],
     acceptedTokens: new Set(),
     projects: DEFAULT_PROJECTS,
+    latency: NO_LATENCY,
+    slowDowns: 0,
   };
   const server = createServer((request, response) => {
     const path = requestPath(request);
@@ -203,8 +231,8 @@ export async function startMockCloud(
       return;
     }
     state.requests.push(key);
-    void cloud(state, path, request).then((reply) => {
-      if (reply) send(response, reply);
+    void cloud(state, path, request).then(async (reply) => {
+      if (reply) await send(response, reply);
     });
   });
   await new Promise<void>((resolve, reject) => {
@@ -223,7 +251,7 @@ export async function startMockCloud(
       return [...state.requests];
     },
     get deviceCodes() {
-      return [...state.deviceCodes];
+      return [...state.devices.keys()];
     },
     get tokens() {
       return [...state.tokens];
@@ -241,6 +269,12 @@ export async function startMockCloud(
     },
     revokeTokens() {
       state.acceptedTokens.clear();
+    },
+    setLatency(latency) {
+      state.latency = { ...state.latency, ...latency };
+    },
+    slowDown(times) {
+      state.slowDowns = times;
     },
     reset() {
       resetState(state);
