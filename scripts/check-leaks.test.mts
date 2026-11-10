@@ -30,12 +30,21 @@ await test("a bare host under an Antelope domain fails when it names staging", (
         "deploy to made-up-staging.antelopejs.io",
         "Made-Up.Staging.AntelopeJS.com is down",
         "certificate for *.made-up-staging.antelopejs.io",
+        "**made-up-staging.antelopejs.io** and _made-up-staging.antelopejs.com_",
+        "cookieDomain: .made-up-staging.antelopejs.cloud",
       ].join("\n"),
     ),
     [
       ["staging host", "made-up-staging.antelopejs.io"],
       ["staging host", "made-up.staging.antelopejs.com"],
       ["staging host", "*.made-up-staging.antelopejs.io"],
+      ["staging host", "made-up-staging.antelopejs.io"],
+      ["staging host", "made-up-staging.antelopejs.com"],
+      ["staging host", "made-up-staging.antelopejs.cloud"],
+      [
+        "non-production antelopejs.cloud host",
+        "made-up-staging.antelopejs.cloud",
+      ],
     ],
   );
 });
@@ -51,7 +60,8 @@ await test("staging as an environment name, in code or in a file name passes", (
         "stagingLogger.info(message)",
         "import config from './vite.config.staging.ts'",
         "staging.test.ts deploy-staging.tf staging.module.ts",
-        "this.svc.call()",
+        "this.svc.call(); const s = this.deps.svc;",
+        "fetch(`https://$STAGING_HOST/health`)",
       ].join("\n"),
     ),
     [],
@@ -63,9 +73,10 @@ await test("an in-cluster service host fails, bare or in a URL", () => {
     leakedHosts(
       [
         "redis://foo.svc.cluster.local:6379",
-        "mongo at db.foo.svc",
+        "mongodb://db.foo.svc:27017/app",
         "clusterDomain: cluster.local",
         "*.svc.cluster.local",
+        "NO_PROXY=localhost,.cluster.local and **foo.svc.cluster.local**",
       ].join("\n"),
     ),
     [
@@ -73,6 +84,8 @@ await test("an in-cluster service host fails, bare or in a URL", () => {
       ["cluster-internal host", "db.foo.svc"],
       ["cluster-internal host", "cluster.local"],
       ["cluster-internal host", "*.svc.cluster.local"],
+      ["cluster-internal host", "cluster.local"],
+      ["cluster-internal host", "foo.svc.cluster.local"],
     ],
   );
 });

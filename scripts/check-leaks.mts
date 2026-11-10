@@ -20,16 +20,15 @@ const BARE_HOST_DOMAINS = [
   "cluster.local",
 ];
 
-/** Labels in the short in-cluster form `<service>.<namespace>.svc`. */
-const IN_CLUSTER_LABELS = 3;
-
 /** The only `antelopejs.cloud` subdomain the repository may name: the production API. */
 const ALLOWED_CLOUD_HOSTS = new Set(["api.antelopejs.cloud"]);
 
 const URL_HOST =
   /\b[a-z][a-z0-9+.-]*:\/\/(?:[^\s/@]*@)?([^\s/?#:"'`<>()[\]{}\\,;]+)/gi;
 const DOTTED_NAME =
-  /(?<![\w.*-])(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z0-9-]+(?![\w-])/gi;
+  /(?<![a-z0-9-])(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z0-9-]+(?![a-z0-9-])/gi;
+/** A host as DNS writes it; a template such as `$STAGING_HOST` is none. */
+const HOST_NAME = /^(?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*$/i;
 
 /** A forbidden host found in a text. */
 export interface Leak {
@@ -58,20 +57,15 @@ const RULES: [string, (host: string) => boolean][] = [
 
 function isBareHost(name: string): boolean {
   const host = name.toLowerCase();
-  const inCluster =
-    host.endsWith(".svc") && host.split(".").length >= IN_CLUSTER_LABELS;
-  return (
-    inCluster ||
-    BARE_HOST_DOMAINS.some(
-      (domain) => host === domain || host.endsWith(`.${domain}`),
-    )
+  return BARE_HOST_DOMAINS.some(
+    (domain) => host === domain || host.endsWith(`.${domain}`),
   );
 }
 
 function hostsIn(line: string): Set<string> {
   const hosts = new Set<string>();
   for (const [, host = ""] of line.matchAll(URL_HOST)) {
-    hosts.add(host.toLowerCase());
+    if (HOST_NAME.test(host)) hosts.add(host.toLowerCase());
   }
   for (const [name] of line.matchAll(DOTTED_NAME)) {
     if (isBareHost(name)) hosts.add(name.toLowerCase());
@@ -82,8 +76,9 @@ function hostsIn(line: string): Set<string> {
 /**
  * The forbidden hosts a text names: a host with `staging` in its name, an
  * in-cluster service host (`.svc`, `cluster.local`), or an `antelopejs.cloud`
- * subdomain other than the production API. A host is the host of a URL, or a
- * dotted name under an Antelope domain or the cluster domain. The word
+ * subdomain other than the production API. A host is the host of a URL
+ * (`.svc` names included), or a dotted name under an Antelope domain or the
+ * cluster domain. The word
  * `staging` alone, as in `env/staging`, is no host.
  *
  * @param path Where the text comes from, copied into each finding.
