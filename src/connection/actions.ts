@@ -13,19 +13,20 @@ const HTTP_BAD_GATEWAY = 502;
 
 const projectChoiceSchema = z.object({ projectId: z.string().min(1) });
 
-interface Refusal {
+/** A refusal of an action: its HTTP status and its error code, which names its i18n key. */
+export interface Refusal {
   readonly status: number;
   readonly error: string;
 }
 
 const MESSAGE_KEY_PREFIX = "$dms_antelope_cloud.errors.";
 
-const CLOUD_UNREACHABLE: Refusal = {
+export const CLOUD_UNREACHABLE: Refusal = {
   status: HTTP_BAD_GATEWAY,
   error: "cloud_unreachable",
 };
 
-const CLOUD_REFUSALS = new Map<CloudRead<unknown>["kind"], Refusal>([
+export const CLOUD_REFUSALS = new Map<CloudRead<unknown>["kind"], Refusal>([
   [
     "revoked",
     {
@@ -42,7 +43,7 @@ const CLOUD_REFUSALS = new Map<CloudRead<unknown>["kind"], Refusal>([
   ],
 ]);
 
-const NOT_CONNECTED: Refusal = {
+export const NOT_CONNECTED: Refusal = {
   status: HTTP_CONFLICT,
   error: "not_connected",
 };
@@ -52,12 +53,13 @@ const ALREADY_CONNECTED: Refusal = {
   error: "already_connected",
 };
 
-const NO_PROJECT_CHOSEN: Refusal = {
+export const NO_PROJECT_CHOSEN: Refusal = {
   status: HTTP_BAD_REQUEST,
   error: "project_required",
 };
 
-function refuse({ status, error }: Refusal): HTTPResult {
+/** The error an action throws to refuse with `refusal`: the dashboard translates its message key. */
+export function refuse({ status, error }: Refusal): HTTPResult {
   return new HTTPResult(status, {
     error,
     message: `${MESSAGE_KEY_PREFIX}${error}`,

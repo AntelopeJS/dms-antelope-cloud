@@ -8,7 +8,8 @@ import {
   RegisterPage,
 } from "@antelopejs/interface-dms/page";
 
-const MODULE_ID = "antelope-cloud";
+/** The id of the module in the DMS: the second segment of its pages' URLs. */
+export const MODULE_ID = "antelope-cloud";
 const TRANSPARENT_SLUG = "/";
 const STUB_TITLE = "Coming soon";
 
@@ -77,12 +78,7 @@ const NAVIGATION = [
     id: "cloud",
     label: "Antelope Cloud",
     pages: [
-      {
-        id: "resources",
-        label: "Resources",
-        icon: "i-ph-cube",
-        stub: "What Antelope Cloud runs for each environment, derived from the modules in antelope.config.ts.",
-      },
+      { id: "resources", label: "Resources", icon: "i-ph-cube" },
       {
         id: "variables",
         label: "Variables",
