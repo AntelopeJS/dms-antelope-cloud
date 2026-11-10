@@ -28,6 +28,13 @@ export interface SidebarGroup {
   pages: SidebarPage[];
 }
 
+/** The module's entry in the sidebar and its groups. */
+export interface ModuleSidebar {
+  label: string;
+  icon: string | undefined;
+  groups: SidebarGroup[];
+}
+
 function child(node: NavigationNode, id: string): NavigationNode {
   return navigationNodeSchema.parse(node.children.get(id));
 }
@@ -37,21 +44,23 @@ function orderedChildren(node: NavigationNode): NavigationNode[] {
 }
 
 /** The module's sidebar, read from `/dms/sitelayout` as the given user sees it. */
-export async function readModuleSidebar(
-  token: string,
-): Promise<SidebarGroup[]> {
+export async function readModuleSidebar(token: string): Promise<ModuleSidebar> {
   const layout = await readJson(
     "/dms/sitelayout",
     z.object({ siteLayoutTree: navigationNodeSchema }),
     token,
   );
   const moduleRoot = MODULE_PATH.reduce(child, layout.siteLayoutTree);
-  return orderedChildren(moduleRoot).map((group) => ({
-    label: group.displayName,
-    pages: orderedChildren(group).map((page) => ({
-      label: page.displayName,
-      icon: page.icon,
-      slug: page.fullSlug,
+  return {
+    label: moduleRoot.displayName,
+    icon: moduleRoot.icon,
+    groups: orderedChildren(moduleRoot).map((group) => ({
+      label: group.displayName,
+      pages: orderedChildren(group).map((page) => ({
+        label: page.displayName,
+        icon: page.icon,
+        slug: page.fullSlug,
+      })),
     })),
-  }));
+  };
 }

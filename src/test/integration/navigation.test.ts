@@ -12,7 +12,9 @@ describe("module navigation", () => {
   it("lists the mockup's groups and pages in order, with their icons, under /modules/antelope-cloud", async () => {
     const sidebar = await readModuleSidebar(await ownerToken());
 
-    assert.deepEqual(sidebar, [
+    assert.equal(sidebar.label, "Antelope Cloud");
+    assert.equal(sidebar.icon, "i-ph-rocket-launch");
+    assert.deepEqual(sidebar.groups, [
       {
         label: "Release",
         pages: [
