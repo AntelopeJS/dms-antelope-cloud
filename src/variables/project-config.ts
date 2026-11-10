@@ -1,7 +1,7 @@
-import { access, readdir, readFile, stat } from "node:fs/promises";
-import { ConfigLoader } from "@antelopejs/core";
+import { spawn } from "node:child_process";
 import { GetRuntimeInfo } from "@antelopejs/interface-core/runtime";
 import { z } from "zod";
+import { variableKeySchema } from "./model";
 
 type ConfigNode =
   | { readonly kind: "text"; readonly text: string }
@@ -43,7 +43,7 @@ export interface HardcodedSecret {
   readonly variable: string;
 }
 
-const TEMPLATE_OPENING = "${";
+const CONFIG_VAR_TEMPLATE = /\$\{@[^}]+\}/;
 
 const NO_CONFIG: ProjectConfig = { modules: {}, envOverrides: {} };
 
@@ -93,26 +93,25 @@ function textLeaves(node: ConfigNode, path: string, key: string): TextLeaf[] {
 
 /**
  * The secrets the config file sets for every environment at once: a module
- * config leaf named like a secret, holding a non-empty string written in the
- * file, with no `envOverrides` entry for its path. A finding names the path
- * only, never the value.
+ * config leaf named like a secret, holding a non-empty string that is not a
+ * `${@module.KEY}` template, whose path no valid `envOverrides` name feeds. A
+ * finding names the path only, never the value.
  *
- * @param environmentValues The values of the process's environment variables:
- *   a leaf holding one of them, or a `${…}` template, is read at run time and
- *   is not written in the file.
+ * @param config The config as {@link loadFileConfig} reads it, with no
+ *   environment, so a value read from an environment variable is absent.
  */
-export function hardcodedSecrets(
-  config: ProjectConfig,
-  environmentValues: ReadonlySet<string>,
-): HardcodedSecret[] {
-  const overridden = new Set(Object.values(config.envOverrides).flat());
+export function hardcodedSecrets(config: ProjectConfig): HardcodedSecret[] {
+  const overridden = new Set(
+    Object.entries(config.envOverrides)
+      .filter(([name]) => variableKeySchema.safeParse(name).success)
+      .flatMap(([, paths]) => paths),
+  );
   return Object.entries(config.modules).flatMap(([name, module]) =>
     textLeaves(module.config, `modules.${name}.config`, "config")
       .filter(
         ({ path, key, text }) =>
           text !== "" &&
-          !text.includes(TEMPLATE_OPENING) &&
-          !environmentValues.has(text) &&
+          !CONFIG_VAR_TEMPLATE.test(text) &&
           SECRET_NAMES.some((pattern) => pattern.test(key)) &&
           !overridden.has(path),
       )
@@ -123,47 +122,66 @@ export function hardcodedSecrets(
   );
 }
 
-/** The values of this process's environment variables, which a config file may read. */
-export function environmentValues(): ReadonlySet<string> {
-  return new Set(
-    Object.values(process.env).filter(
-      (value): value is string => value !== undefined && value !== "",
-    ),
-  );
-}
+const READ_TIMEOUT_MS = 15_000;
 
-const refuseWrite = (): Promise<never> =>
-  Promise.reject(new Error("The Variables page never writes the project"));
-
-const projectFiles: ConstructorParameters<typeof ConfigLoader>[0] = {
+const READER = `
+const [corePath, projectPath] = process.argv.slice(1);
+const { access, readdir, readFile, stat } = require("node:fs/promises");
+const refuse = () => Promise.reject(new Error("read only"));
+process.env = new Proxy({}, {
+  get: () => undefined,
+  set: () => true,
+  has: () => false,
+  deleteProperty: () => true,
+  defineProperty: () => true,
+  ownKeys: () => [],
+  getOwnPropertyDescriptor: () => undefined,
+});
+const files = {
   readFile: (path) => readFile(path),
   readFileString: (path, encoding = "utf8") => readFile(path, encoding),
-  readdir: (path) => readdir(path),
-  stat: (path) => stat(path),
-  access: (path) => access(path),
-  exists: (path) =>
-    access(path).then(
-      () => true,
-      () => false,
-    ),
-  writeFile: refuseWrite,
-  mkdir: refuseWrite,
-  rm: refuseWrite,
-  copyFile: refuseWrite,
-  rename: refuseWrite,
+  readdir, stat, access,
+  exists: (path) => access(path).then(() => true, () => false),
+  writeFile: refuse, mkdir: refuse, rm: refuse, copyFile: refuse, rename: refuse,
 };
+const { ConfigLoader } = require(corePath);
+new ConfigLoader(files)
+  .load(projectPath, undefined, undefined, () => undefined)
+  .then((config) => process.send(config, () => process.exit(0)))
+  .catch(() => process.exit(1));
+`;
+
+/**
+ * Loads the project config in a child process that sees no environment
+ * variable: a value the file reads from one, or from a `.env` file, is
+ * absent, so every value left was written in the file. Nothing the config
+ * prints is read. Resolves to a config without modules nor `envOverrides`
+ * when the file is missing, throws, or takes longer than 15 s.
+ */
+export function loadFileConfig(projectPath: string): Promise<ProjectConfig> {
+  return new Promise((resolve) => {
+    let loaded: unknown;
+    const child = spawn(
+      process.execPath,
+      ["-e", READER, require.resolve("@antelopejs/core"), projectPath],
+      {
+        env: {},
+        stdio: ["ignore", "ignore", "ignore", "ipc"],
+        timeout: READ_TIMEOUT_MS,
+      },
+    );
+    child.once("message", (message) => {
+      loaded = message;
+    });
+    child.once("error", () => resolve(NO_CONFIG));
+    child.once("exit", () => resolve(parseProjectConfig(loaded ?? NO_CONFIG)));
+  });
+}
 
 async function loadProjectConfig(): Promise<ProjectConfig> {
   try {
     const { projectPath } = await GetRuntimeInfo();
-    return parseProjectConfig(
-      await new ConfigLoader(projectFiles).load(
-        projectPath,
-        undefined,
-        undefined,
-        () => undefined,
-      ),
-    );
+    return await loadFileConfig(projectPath);
   } catch {
     return NO_CONFIG;
   }
@@ -174,8 +192,8 @@ let cached:
   | undefined;
 
 /**
- * The running project's config as its file sets it, before any environment
- * variable overrides it, read again after 30 s. A missing or unreadable file
+ * The running project's config as {@link loadFileConfig} reads it, read
+ * again after 30 s. A missing or unreadable file
  * reads as a config without modules nor `envOverrides`.
  */
 export function readProjectConfig(): Promise<ProjectConfig> {

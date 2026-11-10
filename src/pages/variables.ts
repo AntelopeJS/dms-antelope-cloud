@@ -30,7 +30,6 @@ import {
 import * as dialogs from "../variables/dialogs";
 import { parseRef } from "../variables/model";
 import {
-  environmentValues,
   hardcodedSecrets,
   readProjectConfig,
 } from "../variables/project-config";
@@ -185,9 +184,7 @@ export class VariablesPage extends PageController(
 
   @Get(VARIABLES_ROUTES.hardcoded)
   async readHardcoded(): Promise<BannerContent | null> {
-    return content.hardcodedBanner(
-      hardcodedSecrets(await readProjectConfig(), environmentValues()),
-    );
+    return content.hardcodedBanner(hardcodedSecrets(await readProjectConfig()));
   }
 
   @Get(VARIABLES_ROUTES.environments)

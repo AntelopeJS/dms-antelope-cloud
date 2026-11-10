@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   feedsOf,
   hardcodedSecrets,
+  loadFileConfig,
   parseProjectConfig,
 } from "../../variables/project-config";
 
@@ -23,39 +27,43 @@ const PLAYGROUND_LIKE = {
   },
 };
 
-const NO_ENVIRONMENT: ReadonlySet<string> = new Set();
-
 describe("project config", () => {
-  it("names no secret the config reads from the environment or from a template", () => {
+  it("names a literal holding ${ but no config-var template", () => {
     const config = parseProjectConfig({
       modules: {
-        "auth-jwt": { config: { secret: "sk_from_the_environment" } },
         dms: { config: { auth: { jwtSecret: "${@vault.JWT_SECRET}" } } },
-        stripe: { config: { apiKey: "sk_written_in_the_file" } },
+        stripe: { config: { apiKey: "sk_live_Ab${9z" } },
       },
     });
 
-    assert.deepEqual(
-      hardcodedSecrets(config, new Set(["sk_from_the_environment"])),
-      [{ path: "modules.stripe.config.apiKey", variable: "STRIPE_API_KEY" }],
-    );
+    assert.deepEqual(hardcodedSecrets(config), [
+      { path: "modules.stripe.config.apiKey", variable: "STRIPE_API_KEY" },
+    ]);
+  });
+
+  it("names a secret whose only envOverrides name no variable can carry", () => {
+    const config = parseProjectConfig({
+      modules: { dms: { config: { auth: { jwtSecret: "written" } } } },
+      envOverrides: { "DMS-JWT-SECRET": "modules.dms.config.auth.jwtSecret" },
+    });
+
+    assert.deepEqual(hardcodedSecrets(config), [
+      { path: "modules.dms.config.auth.jwtSecret", variable: "DMS_JWT_SECRET" },
+    ]);
   });
 
   it("finds the secrets a config file sets for every environment, named in upper snake case", () => {
-    assert.deepEqual(
-      hardcodedSecrets(parseProjectConfig(PLAYGROUND_LIKE), NO_ENVIRONMENT),
-      [
-        {
-          path: "modules.antelope-cloud.config.secretKey",
-          variable: "ANTELOPE_CLOUD_SECRET_KEY",
-        },
-        {
-          path: "modules.dms.config.auth.jwtSecret",
-          variable: "DMS_JWT_SECRET",
-        },
-        { path: "modules.auth-jwt.config.secret", variable: "AUTH_JWT_SECRET" },
-      ],
-    );
+    assert.deepEqual(hardcodedSecrets(parseProjectConfig(PLAYGROUND_LIKE)), [
+      {
+        path: "modules.antelope-cloud.config.secretKey",
+        variable: "ANTELOPE_CLOUD_SECRET_KEY",
+      },
+      {
+        path: "modules.dms.config.auth.jwtSecret",
+        variable: "DMS_JWT_SECRET",
+      },
+      { path: "modules.auth-jwt.config.secret", variable: "AUTH_JWT_SECRET" },
+    ]);
   });
 
   it("skips a secret envOverrides takes over, one that is empty, and one that is not a string", () => {
@@ -75,7 +83,7 @@ describe("project config", () => {
       envOverrides: { DMS_JWT_SECRET: "modules.dms.config.auth.jwtSecret" },
     });
 
-    assert.deepEqual(hardcodedSecrets(config, NO_ENVIRONMENT), [
+    assert.deepEqual(hardcodedSecrets(config), [
       { path: "modules.stripe.config.passwd", variable: "STRIPE_PASSWD" },
     ]);
   });
@@ -85,7 +93,7 @@ describe("project config", () => {
       modules: { api: { config: { servers: [{ tlsPassword: "x" }] } } },
     });
 
-    assert.deepEqual(hardcodedSecrets(config, NO_ENVIRONMENT), [
+    assert.deepEqual(hardcodedSecrets(config), [
       {
         path: "modules.api.config.servers.0.tlsPassword",
         variable: "API_TLS_PASSWORD",
@@ -116,5 +124,43 @@ describe("project config", () => {
       modules: {},
       envOverrides: {},
     });
+  });
+});
+
+describe("project config file", () => {
+  it("names only the secrets written in the file, not those read from the environment or a .env file", async () => {
+    const project = await mkdtemp(join(tmpdir(), "antelope-cloud-config-"));
+    process.env.ANTELOPE_CLOUD_TEST_SECRET = "sk_from_the_environment";
+    try {
+      await writeFile(join(project, ".env"), "FROM_DOTENV=sk_from_dotenv\n");
+      await writeFile(
+        join(project, "antelope.config.ts"),
+        `export default {
+  name: "secrets-from-the-environment",
+  modules: {
+    app: {
+      source: { type: "package", package: "app", version: "1.0.0" },
+      config: {
+        fallbackSecret: process.env.ANTELOPE_CLOUD_TEST_SECRET ?? "dev",
+        secret: process.env.ANTELOPE_CLOUD_TEST_SECRET,
+        privateKey: process.env.ANTELOPE_CLOUD_TEST_SECRET?.replace(/_/g, "-"),
+        apiToken: process.env.FROM_DOTENV,
+      },
+    },
+  },
+};
+`,
+      );
+
+      assert.deepEqual(hardcodedSecrets(await loadFileConfig(project)), [
+        {
+          path: "modules.app.config.fallbackSecret",
+          variable: "APP_FALLBACK_SECRET",
+        },
+      ]);
+    } finally {
+      delete process.env.ANTELOPE_CLOUD_TEST_SECRET;
+      await rm(project, { recursive: true, force: true });
+    }
   });
 });
