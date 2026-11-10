@@ -1,5 +1,8 @@
+import { RegisterSchema } from "@antelopejs/interface-database-decorators";
 import { AddFrontendModule } from "@antelopejs/interface-dms/page";
 import { type AntelopeCloudConfig, configureCloudModule } from "./config";
+import { resumeDeviceFlows, stopDeviceFlows } from "./connection/device-flow";
+import { SCHEMA_NAME } from "./connection/store";
 import { frontendModule } from "./frontend-module";
 
 export type { AntelopeCloudConfig } from "./config";
@@ -13,5 +16,11 @@ export async function construct(
 }
 
 export async function start(): Promise<void> {
+  await RegisterSchema(SCHEMA_NAME);
+  await resumeDeviceFlows();
   await AddFrontendModule(frontendModule());
+}
+
+export function stop(): void {
+  stopDeviceFlows();
 }

@@ -7,7 +7,10 @@ describe("cloud API probe", () => {
   it("asks the health route below the path of apiUrl", async () => {
     const mock = await startMockCloud();
     try {
-      const { apiUrl } = parseConfig({ apiUrl: `${mock.origin}/cloud` });
+      const { apiUrl } = parseConfig({
+        apiUrl: `${mock.origin}/cloud`,
+        secretKey: "a-secret-key-of-thirty-two-chars",
+      });
 
       await probeCloud(apiUrl);
 

@@ -2,7 +2,9 @@
 
 `@antelopejs/dms-antelope-cloud` is the DMS module that connects a DMS project to Antelope Cloud and publishes it. It adds an **Antelope Cloud** entry to the DMS sidebar, under `/modules/antelope-cloud`.
 
-This first version sets up the module and its tests. The sidebar has every page of the Publishing design, grouped as Release, Environments, Antelope Cloud, Onboarding and Shell. The Connection page is the only working page. It shows the Antelope Cloud API the module talks to and whether that API answers its health check. Every other page shows an empty state that says what it will hold.
+The sidebar has every page of the Publishing design, grouped as Release, Environments, Antelope Cloud, Onboarding and Shell. The Connection page is the only working page. There the owner signs the DMS workspace in to Antelope Cloud with a device code, chooses the cloud project it publishes, sees the GitHub repository it builds from, and disconnects the project or signs out. The page also shows the Antelope Cloud API the module talks to and whether that API answers its health check. Every other page shows an empty state that says what it will hold.
+
+The sign-in runs on the DMS backend: the browser only shows the code to confirm and the link to confirm it at. The backend keeps one Antelope Cloud token per DMS workspace, encrypted with the `secretKey` option in the module's MongoDB collection, and never sends it to the browser.
 
 Module pages are for the platform owner only, like every DMS module page.
 
@@ -11,37 +13,42 @@ Module pages are for the platform owner only, like every DMS module page.
 ```text
 src/
 ├── index.ts                 # lifecycle: parses the options, registers pages and the frontend
-├── config.ts                # the apiUrl option
+├── config.ts                # the apiUrl and secretKey options
 ├── cloud-status.ts          # the health probe and the rows the Connection page shows
+├── connection/              # the stored sign-in, its encryption, the device-flow poller, the page's content
 ├── pages/navigation.ts      # the sidebar table: groups, pages, stub texts
-├── pages/connection.ts      # the Connection page and its status route
+├── pages/connection.ts      # the Connection page and its routes
 └── test/                    # backend tests, the mock cloud API, the test harness
-frontend-vue/                # the module's Vue frontend package, with no component yet
+frontend-vue/                # the module's Vue frontend package: no component yet, the English texts of the refusals
 playground/                  # the development project that runs the module
 e2e/                         # Playwright tests and their configuration
 scripts/check-leaks.mts      # the leak check
 ```
 
-## Configure the API address
+## Configure the module
 
-The module reads one option from the project's `antelope.config.ts`.
+The module reads two options from the project's `antelope.config.ts`.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `apiUrl` | `https://api.antelopejs.cloud` | Base URL of the Antelope Cloud API. The Connection page asks `GET <apiUrl>/api/cloud/health`. |
+| `apiUrl` | `https://api.antelopejs.cloud` | Base URL of the Antelope Cloud API. The Connection page asks `GET <apiUrl>/api/cloud/health`, and the sign-in and project reads go there too. |
+| `secretKey` | none, required | The secret the stored Antelope Cloud tokens are encrypted with, at least 32 characters. The module derives an AES-256-GCM key from it with HKDF-SHA256. Changing it makes the stored tokens unreadable: each workspace then signs in again. |
 
-`apiUrl` must be an absolute `http` or `https` URL. The module refuses to start with any other value, and the error names the option.
+`apiUrl` must be an absolute `http` or `https` URL, and `secretKey` a string of at least 32 characters. The module refuses to start otherwise, and the error names the option.
 
 ```typescript fragment
 modules: {
   "antelope-cloud": {
     source: { type: "local", path: "../dms-antelope-cloud" },
-    config: { apiUrl: "https://api.antelopejs.cloud" },
+    config: {
+      apiUrl: "https://api.antelopejs.cloud",
+      secretKey: process.env.ANTELOPE_CLOUD_SECRET_KEY,
+    },
   },
 }
 ```
 
-The playground sets `apiUrl` from the `ANTELOPE_CLOUD_API_URL` environment variable. When the variable is unset or empty, the playground talks to the production API.
+The playground sets `apiUrl` from the `ANTELOPE_CLOUD_API_URL` environment variable. When the variable is unset or empty, the playground talks to the production API. It sets `secretKey` from `ANTELOPE_CLOUD_SECRET_KEY`, and falls back to a development-only key when the variable is unset or empty.
 
 ## Run the playground
 
@@ -78,13 +85,29 @@ To run the playground against the mock cloud API instead of the production API, 
 
 Before the first `pnpm e2e`, install Chromium with `pnpm exec playwright install chromium`. The e2e run uses ports 4010, 27118, 5010 and 3001, so stop `pnpm dev` and `pnpm frontend:dev` before you run it. To keep screenshots of each state the test reaches, set `E2E_PROOF_DIR` to an existing folder, as in `E2E_PROOF_DIR=$HOME/antelope-cloud-proof pnpm e2e`.
 
-No test calls a real Antelope Cloud. The backend tests and the e2e run talk to a mock API, `src/test/mock-cloud.ts`, which records every request it receives. Unknown routes answer 404 with `{ "error": "not_found" }`. The backend tests drive it in process. The e2e run starts it as its own process, `src/test/mock-cloud-cli.ts`, and drives it over HTTP:
+No test calls a real Antelope Cloud. The backend tests and the e2e run talk to a mock API, `src/test/mock-cloud.ts`, which records the method and path of every request it receives. Unknown routes answer 404 with `{ "error": "not_found" }`. It answers these Cloud API routes:
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/cloud/health` | Answers the health answer the tests set, `{ "status": "ok", "revision": "mock-revision" }` at start |
+| `POST /api/cloud/cli/device` | Issues a new device code with the user code `MOCK-CODE`, a 1 s polling interval and a 15 min expiry |
+| `POST /api/cloud/cli/token` | Answers 400 `authorization_pending` until the device code is decided, then a token for the workspace `Acme` once, `access_denied` or `expired_token`. A code traded already, or unknown, answers 400 `invalid_grant` |
+| `GET /api/cloud/projects/` | Lists the workspace's projects, `acme-shop` at start, to a token it issued, and answers 401 to any other |
+| `GET /api/cloud/projects/{id}` | Answers one project, or 404, to a token it issued, and answers 401 to any other |
+
+The backend tests drive it in process. The e2e run starts it as its own process, `src/test/mock-cloud-cli.ts`, and drives it over HTTP:
 
 | Route | What it does |
 | --- | --- |
 | `GET /__mock/requests` | Answers `{ "requests": ["GET /api/cloud/health"] }`, the requests received so far |
 | `POST /__mock/health` | Sets the health answer to `{ "kind": "ok", "revision": "abc123" }` or to `{ "kind": "error", "status": 503 }` |
-| `POST /__mock/reset` | Forgets the requests and restores the default health answer |
+| `POST /__mock/device` | Decides the last device code: `{ "decision": "approve" }`, `"deny"` or `"expire"` |
+| `POST /__mock/projects` | Sets the workspace's projects: `{ "projects": [...] }` |
+| `POST /__mock/slow-down` | Answers the next token trades with 429 `slow_down`: `{ "times": 1 }` for one |
+| `POST /__mock/revoke` | Answers 401 to every token issued so far |
+| `POST /__mock/reset` | Forgets the requests, codes and tokens, and restores the default health answer, projects and answers |
+
+The backend tests can also hold answers back in process, with `setLatency({ device, token })`: the device route's answer, and the answer that hands out a token, arrive that many milliseconds after the mock decided them.
 
 ## Keep non-production hosts out
 

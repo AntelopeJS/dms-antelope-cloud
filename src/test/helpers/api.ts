@@ -1,4 +1,7 @@
+import { GetModel } from "@antelopejs/interface-database-decorators";
 import { createUserInviteToken } from "@antelopejs/interface-dms";
+import { generateAccessToken } from "@antelopejs/interface-dms/auth";
+import { UserModel } from "@antelopejs/interface-dms/auth/db/models";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import { z } from "zod";
 import { API_ORIGIN, SETUP_TOKEN } from "../stack";
@@ -63,6 +66,13 @@ async function signInOwner(): Promise<string> {
 export function ownerToken(): Promise<string> {
   ownerSession ??= signInOwner();
   return ownerSession;
+}
+
+/** An access token of the platform owner on another tenant than the default one. */
+export async function ownerTokenFor(tenantId: string): Promise<string> {
+  await ownerToken();
+  const [owner] = await GetModel(UserModel).getOwners();
+  return (await generateAccessToken(tenantId, owner)).token;
 }
 
 /** An access token of a new member of the default tenant, who holds no role. */

@@ -1,0 +1,321 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+
+const healthAnswerSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("ok"), revision: z.string().nullable() }),
+  z.object({
+    kind: z.literal("error"),
+    status: z.number().int().min(400).max(599),
+  }),
+  z.object({ kind: z.literal("body"), body: z.string() }),
+  z.object({ kind: z.literal("silent") }),
+]);
+
+/**
+ * How the mock answers `GET /api/cloud/health`: a health answer (`ok`), an
+ * HTTP error (`error`), a 200 carrying `body` verbatim (`body`), or no answer
+ * at all (`silent`).
+ */
+export type HealthAnswer = z.infer<typeof healthAnswerSchema>;
+
+const mockProjectSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  status: z.string(),
+  region: z.string(),
+  environments: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      services: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          status: z.string(),
+          primaryHost: z.string().nullable(),
+          deployment: z.null(),
+        }),
+      ),
+    }),
+  ),
+});
+
+/** A project of the mock's workspace, as `GET /api/cloud/projects/{id}` answers it. */
+export type MockProject = z.infer<typeof mockProjectSchema>;
+
+const DEVICE_DECISIONS = ["approve", "deny", "expire"] as const;
+
+/** What happens to the last device code: approved, denied, or expired. */
+export type DeviceDecision = (typeof DEVICE_DECISIONS)[number];
+
+/**
+ * How many milliseconds the mock holds back the answer of
+ * `POST /api/cloud/cli/device` (`device`) and the answer that hands out an
+ * access token (`token`), once it decided them.
+ */
+export interface MockLatency {
+  device: number;
+  token: number;
+}
+
+/** The bodies the control routes take. */
+export const controlSchemas = {
+  health: healthAnswerSchema,
+  device: z.object({ decision: z.enum(DEVICE_DECISIONS) }),
+  projects: z.object({ projects: z.array(mockProjectSchema) }),
+  slowDown: z.object({ times: z.number().int().min(1) }),
+};
+
+/** What became of a device code the mock issued. */
+interface MockDevice {
+  decision: DeviceDecision | "pending";
+  redeemed: boolean;
+}
+
+/** Everything the mock remembers between requests. */
+export interface MockState {
+  origin: string;
+  health: HealthAnswer;
+  requests: string[];
+  /** Each device code issued, in order, and what became of it. */
+  devices: Map<string, MockDevice>;
+  tokens: string[];
+  acceptedTokens: Set<string>;
+  projects: MockProject[];
+  latency: MockLatency;
+  /** How many of the next token trades answer `slow_down`. */
+  slowDowns: number;
+}
+
+/** What a route answers. */
+export interface Reply {
+  status: number;
+  body?: object;
+  /** Sent verbatim instead of `body`. */
+  text?: string;
+  /** How many milliseconds the mock waits before it sends the answer. */
+  delayMs?: number;
+}
+
+/** A request as the cloud routes read it. */
+export interface MockRequest {
+  path: string;
+  body: string;
+  authorization: string | undefined;
+}
+
+/** The health answer of a mock that nobody configured. */
+export const DEFAULT_HEALTH: HealthAnswer = {
+  kind: "ok",
+  revision: "mock-revision",
+};
+
+/** The workspace every token the mock issues is for. */
+export const MOCK_WORKSPACE = { id: "ws-acme", name: "Acme" };
+
+/** The user code of every device sign-in. */
+export const MOCK_USER_CODE = "MOCK-CODE";
+
+/** The latency of a mock that nobody configured: none. */
+export const NO_LATENCY: MockLatency = { device: 0, token: 0 };
+
+/** The projects of a mock that nobody configured. */
+export const DEFAULT_PROJECTS: MockProject[] = [
+  {
+    id: "prj-acme-shop",
+    slug: "acme-shop",
+    status: "active",
+    region: "eu-central",
+    environments: [
+      {
+        id: "env-preview",
+        name: "preview",
+        services: [
+          {
+            id: "svc-preview-web",
+            name: "web",
+            status: "running",
+            primaryHost: null,
+            deployment: null,
+          },
+        ],
+      },
+      {
+        id: "env-production",
+        name: "production",
+        services: [
+          {
+            id: "svc-production-web",
+            name: "web",
+            status: "running",
+            primaryHost: null,
+            deployment: null,
+          },
+          {
+            id: "svc-production-worker",
+            name: "worker",
+            status: "running",
+            primaryHost: null,
+            deployment: null,
+          },
+        ],
+      },
+    ],
+  },
+];
+
+const DEVICE_EXPIRES_IN_S = 900;
+const DEVICE_INTERVAL_S = 1;
+const BEARER = "Bearer ";
+
+const NOT_FOUND: Reply = { status: 404, body: { error: "not_found" } };
+const UNAUTHORIZED: Reply = { status: 401, body: { error: "unauthorized" } };
+const SLOW_DOWN: Reply = { status: 429, body: { error: "slow_down" } };
+
+const tokenRequestSchema = z.object({ device_code: z.string() });
+
+const DEVICE_REFUSALS = new Map<MockDevice["decision"], string>([
+  ["pending", "authorization_pending"],
+  ["deny", "access_denied"],
+  ["expire", "expired_token"],
+]);
+
+function refusal(error: string): Reply {
+  return { status: 400, body: { error } };
+}
+
+function healthReply(health: HealthAnswer): Reply | null {
+  if (health.kind === "silent") return null;
+  if (health.kind === "body") return { status: 200, text: health.body };
+  if (health.kind === "error") {
+    return { status: health.status, body: { error: "unavailable" } };
+  }
+  return { status: 200, body: { status: "ok", revision: health.revision } };
+}
+
+function deviceReply(state: MockState): Reply {
+  const code = `mock-device-${randomUUID()}`;
+  state.devices.set(code, { decision: "pending", redeemed: false });
+  const verificationUri = `${state.origin}/cloud/device`;
+  return {
+    status: 200,
+    delayMs: state.latency.device,
+    body: {
+      device_code: code,
+      user_code: MOCK_USER_CODE,
+      verification_uri: verificationUri,
+      verification_uri_complete: `${verificationUri}?user_code=${MOCK_USER_CODE}`,
+      expires_in: DEVICE_EXPIRES_IN_S,
+      interval: DEVICE_INTERVAL_S,
+    },
+  };
+}
+
+function tokenReply(state: MockState, body: string): Reply {
+  if (state.slowDowns > 0) {
+    state.slowDowns -= 1;
+    return SLOW_DOWN;
+  }
+  const request = tokenRequestSchema.safeParse(JSON.parse(body));
+  const device = request.success
+    ? state.devices.get(request.data.device_code)
+    : undefined;
+  if (!device || device.redeemed) return refusal("invalid_grant");
+  const refused = DEVICE_REFUSALS.get(device.decision);
+  if (refused) return refusal(refused);
+  device.redeemed = true;
+  const token = `mock-token-${randomUUID()}`;
+  state.tokens.push(token);
+  state.acceptedTokens.add(token);
+  return {
+    status: 200,
+    delayMs: state.latency.token,
+    body: {
+      access_token: token,
+      token_type: "Bearer",
+      workspace_id: MOCK_WORKSPACE.id,
+      workspace_name: MOCK_WORKSPACE.name,
+    },
+  };
+}
+
+function signedIn(
+  state: MockState,
+  request: MockRequest,
+  answer: () => Reply,
+): Reply {
+  const token = request.authorization?.startsWith(BEARER)
+    ? request.authorization.slice(BEARER.length)
+    : undefined;
+  if (!token || !state.acceptedTokens.has(token)) return UNAUTHORIZED;
+  return answer();
+}
+
+function projectReply(state: MockState, projectId: string): Reply {
+  const project = state.projects.find(({ id }) => id === projectId);
+  if (!project) return NOT_FOUND;
+  const { id, slug, region, environments } = project;
+  return { status: 200, body: { id, slug, region, environments } };
+}
+
+/** A route of the mock Cloud API: its method, its path, and its answer. */
+interface CloudRoute {
+  method: string;
+  path: RegExp;
+  answer(state: MockState, request: MockRequest, path: string[]): Reply | null;
+}
+
+const CLOUD_ROUTES: CloudRoute[] = [
+  {
+    method: "GET",
+    path: /^\/api\/cloud\/health$/,
+    answer: ({ health }) => healthReply(health),
+  },
+  {
+    method: "POST",
+    path: /^\/api\/cloud\/cli\/device$/,
+    answer: (state) => deviceReply(state),
+  },
+  {
+    method: "POST",
+    path: /^\/api\/cloud\/cli\/token$/,
+    answer: (state, request) => tokenReply(state, request.body),
+  },
+  {
+    method: "GET",
+    path: /^\/api\/cloud\/projects\/$/,
+    answer: (state, request) =>
+      signedIn(state, request, () => ({
+        status: 200,
+        body: {
+          projects: state.projects.map(({ id, slug, status }) => ({
+            id,
+            slug,
+            status,
+          })),
+        },
+      })),
+  },
+  {
+    method: "GET",
+    path: /^\/api\/cloud\/projects\/([^/]+)$/,
+    answer: (state, request, [projectId]) =>
+      signedIn(state, request, () => projectReply(state, projectId)),
+  },
+];
+
+/**
+ * How the mock Cloud API answers a request, `null` for no answer at all.
+ * An unknown route answers 404.
+ */
+export function cloudReply(
+  state: MockState,
+  method: string,
+  request: MockRequest,
+): Reply | null {
+  for (const route of CLOUD_ROUTES) {
+    const match = route.method === method && route.path.exec(request.path);
+    if (match) return route.answer(state, request, match.slice(1));
+  }
+  return NOT_FOUND;
+}

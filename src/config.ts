@@ -1,27 +1,32 @@
+import type { KeyObject } from "node:crypto";
+import { z } from "zod";
+import { deriveSealingKey } from "./connection/seal";
+
 /** The module's options in a project's `antelope.config.ts`. */
 export interface AntelopeCloudConfig {
   /** Base URL of the Antelope Cloud API. Defaults to `https://api.antelopejs.cloud`. */
   apiUrl?: string;
+  /**
+   * The secret the Antelope Cloud tokens this server stores are encrypted
+   * with: at least 32 characters. Required. Changing it makes the stored
+   * tokens unreadable, so every workspace signs in again.
+   */
+  secretKey?: string;
 }
 
 /** The module's options, parsed once at startup. */
 export interface AntelopeCloudSettings {
   /** The API base URL. Its path ends with a slash, so API paths resolve below it. */
   readonly apiUrl: URL;
+  /** The AES key derived from `secretKey`. */
+  readonly sealingKey: KeyObject;
 }
 
 const DEFAULT_API_URL = "https://api.antelopejs.cloud";
 const WEB_PROTOCOLS = new Set(["http:", "https:"]);
+const MIN_SECRET_KEY_LENGTH = 32;
 
-/**
- * Parses the module's options.
- *
- * @throws When `apiUrl` is not an absolute http or https URL.
- */
-export function parseConfig(
-  config: AntelopeCloudConfig,
-): AntelopeCloudSettings {
-  const raw = config.apiUrl ?? DEFAULT_API_URL;
+function parseApiUrl(raw: string): URL {
   const apiUrl = URL.parse(raw);
   if (!apiUrl || !WEB_PROTOCOLS.has(apiUrl.protocol)) {
     throw new Error(
@@ -29,17 +34,51 @@ export function parseConfig(
     );
   }
   if (!apiUrl.pathname.endsWith("/")) apiUrl.pathname += "/";
-  return { apiUrl };
+  return apiUrl;
 }
 
-let currentSettings = parseConfig({});
+const secretKeySchema = z.string().min(MIN_SECRET_KEY_LENGTH);
+
+function parseSecretKey(secretKey: string | undefined): KeyObject {
+  const parsed = secretKeySchema.safeParse(secretKey);
+  if (!parsed.success) {
+    throw new Error(
+      `antelope-cloud: the secretKey option must be a string of at least ${MIN_SECRET_KEY_LENGTH} characters`,
+    );
+  }
+  return deriveSealingKey(parsed.data);
+}
+
+/**
+ * Parses the module's options.
+ *
+ * @throws When `apiUrl` is not an absolute http or https URL, or `secretKey`
+ * is missing or shorter than 32 characters.
+ */
+export function parseConfig(
+  config: AntelopeCloudConfig,
+): AntelopeCloudSettings {
+  return {
+    apiUrl: parseApiUrl(config.apiUrl ?? DEFAULT_API_URL),
+    sealingKey: parseSecretKey(config.secretKey),
+  };
+}
+
+let currentSettings: AntelopeCloudSettings | undefined;
 
 /** Parses the options the module was started with and keeps them for its routes. */
 export function configureCloudModule(config: AntelopeCloudConfig): void {
   currentSettings = parseConfig(config);
 }
 
-/** The options the module was started with. */
+/**
+ * The options the module was started with.
+ *
+ * @throws Before `construct()` parsed them.
+ */
 export function cloudSettings(): AntelopeCloudSettings {
+  if (!currentSettings) {
+    throw new Error("antelope-cloud: the module options are not parsed yet");
+  }
   return currentSettings;
 }

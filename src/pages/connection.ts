@@ -1,34 +1,225 @@
-import { Get } from "@antelopejs/interface-api";
+import { Get, JSONBody, Post } from "@antelopejs/interface-api";
+import type { User } from "@antelopejs/interface-dms/auth/db";
+import {
+  Banner,
+  type BannerContent,
+} from "@antelopejs/interface-dms/base/banner";
+import { Guard } from "@antelopejs/interface-dms/base/guard";
 import {
   KeyValueList,
   type KeyValueListItem,
 } from "@antelopejs/interface-dms/base/key-value-list";
-import {
-  PageController,
-  pageRoutePath,
-  RegisterPage,
-} from "@antelopejs/interface-dms/page";
+import { Section } from "@antelopejs/interface-dms/base/section";
+import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
+import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { connectionItems, probeCloud } from "../cloud-status";
 import { cloudSettings } from "../config";
-import { modulePageSlug, navigationEntry } from "./navigation";
+import * as actions from "../connection/actions";
+import { CONNECTION_TOPIC } from "../connection/announce";
+import { readCloud } from "../connection/cloud";
+import * as content from "../connection/content";
+import {
+  CONNECTION_ROUTES,
+  type ConnectionRoute,
+  connectionRoute,
+  type GuardAnswer,
+} from "../connection/content";
+import { readRepository } from "../connection/repository";
+import { connections, type StoredConnection } from "../connection/store";
+import { type ConnectionView, toView } from "../connection/view";
+import { navigationEntry } from "./navigation";
 
-const STATUS_ROUTE = "/api-status";
 const STATUS_ROWS = 3;
 
-/** How this project reaches Antelope Cloud: the API it talks to and whether it answers. */
+function details(route: ConnectionRoute) {
+  return KeyValueList({
+    fetchUrl: connectionRoute(route),
+    realtimeTopic: CONNECTION_TOPIC,
+  });
+}
+
+function fetchedBanner(route: ConnectionRoute) {
+  return Banner({
+    fetchUrl: connectionRoute(route),
+    realtimeTopic: CONNECTION_TOPIC,
+  });
+}
+
+interface Items {
+  items: KeyValueListItem[];
+}
+
+/**
+ * How this project reaches Antelope Cloud: the device sign-in, the workspace
+ * and project it publishes to, the repository it builds from, and the API it
+ * talks to. The workspace's token stays on the server.
+ */
 @RegisterPage()
 export class ConnectionPage extends PageController(
   "connection",
   navigationEntry("connection"),
 ) {
+  static banner = fetchedBanner(CONNECTION_ROUTES.banner);
+
+  static connection = Guard({
+    fetchUrl: connectionRoute(CONNECTION_ROUTES.state),
+    realtimeTopic: CONNECTION_TOPIC,
+    field: "connected",
+    fallback: {
+      title: "Not connected",
+      description:
+        "Connect this DMS to an Antelope Cloud workspace to choose the project it publishes. The workspace token stays encrypted on this server.",
+      icon: "i-ph-plugs-connected",
+    },
+  })
+    .child(
+      "account",
+      Section({
+        title: "Account",
+        card: false,
+        description: "Who signed this DMS in, and how the sign-in is kept.",
+      }).child("details", details(CONNECTION_ROUTES.account)),
+    )
+    .child(
+      "workspace",
+      Section({
+        title: "Workspace and project",
+        card: false,
+        description: "Where this project's environments run.",
+      }).child("details", details(CONNECTION_ROUTES.workspace)),
+    )
+    .child(
+      "repository",
+      Section({
+        title: "Repository",
+        card: false,
+        description:
+          "Antelope Cloud builds each environment from its branch on GitHub.",
+      }).child("details", details(CONNECTION_ROUTES.repository)),
+    )
+    .child(
+      "danger",
+      Section({ title: "Danger zone", danger: true })
+        .child("disconnect", fetchedBanner(CONNECTION_ROUTES.disconnectBanner))
+        .child("signOut", fetchedBanner(CONNECTION_ROUTES.signOutBanner)),
+    );
+
   static status = KeyValueList({
     title: "Antelope Cloud API",
-    fetchUrl: pageRoutePath(modulePageSlug("connection"), STATUS_ROUTE),
+    fetchUrl: connectionRoute(CONNECTION_ROUTES.apiStatus),
     skeletonCount: STATUS_ROWS,
   });
 
-  @Get(STATUS_ROUTE)
-  async apiStatus(): Promise<{ items: KeyValueListItem[] }> {
+  /** The DMS workspace of the request, bound by the page's registration. */
+  declare tenantId: string;
+
+  declare user: User;
+
+  private stored(): Promise<StoredConnection | undefined> {
+    return connections().read(this.tenantId);
+  }
+
+  private async view(): Promise<ConnectionView> {
+    return toView(await this.stored(), new Date());
+  }
+
+  @Get(CONNECTION_ROUTES.banner)
+  async readBanner(): Promise<BannerContent | null> {
+    const stored = await this.stored();
+    const view = toView(stored, new Date());
+    const access =
+      stored?.state === "connected"
+        ? await readCloud(stored, (api) => api.listProjects())
+        : undefined;
+    return content.connectionBanner(view, access?.kind);
+  }
+
+  @Get(CONNECTION_ROUTES.state)
+  async readState(): Promise<GuardAnswer> {
+    return content.guardAnswer(await this.view());
+  }
+
+  @Get(CONNECTION_ROUTES.account)
+  async readAccount(): Promise<Items> {
+    return { items: content.accountItems(await this.view()) };
+  }
+
+  @Get(CONNECTION_ROUTES.workspace)
+  async readWorkspace(): Promise<Items> {
+    const stored = await this.stored();
+    const view = toView(stored, new Date());
+    if (stored?.state !== "connected" || stored.projectId === null) {
+      return { items: content.workspaceItems(view, undefined) };
+    }
+    const { projectId } = stored;
+    const project = await readCloud(stored, (api) =>
+      api.readProject(projectId),
+    );
+    return { items: content.workspaceItems(view, project) };
+  }
+
+  @Get(CONNECTION_ROUTES.repository)
+  async readRepository(): Promise<Items> {
+    return {
+      items: content.repositoryItems(await readRepository(process.cwd())),
+    };
+  }
+
+  @Get(CONNECTION_ROUTES.disconnectBanner)
+  async readDisconnectBanner(): Promise<BannerContent | null> {
+    return content.disconnectBanner(await this.view());
+  }
+
+  @Get(CONNECTION_ROUTES.signOutBanner)
+  async readSignOutBanner(): Promise<BannerContent | null> {
+    return content.signOutBanner(await this.view());
+  }
+
+  @Get(CONNECTION_ROUTES.projectDialog)
+  async readProjectDialog(): Promise<ConfirmDialogSerialized> {
+    const stored = await this.stored();
+    return content.projectDialog(
+      stored?.state === "connected"
+        ? await readCloud(stored, (api) => api.listProjects())
+        : undefined,
+    );
+  }
+
+  @Post(CONNECTION_ROUTES.connect)
+  async connect(): Promise<object> {
+    await actions.connect(this.tenantId, this.user.name);
+    return {};
+  }
+
+  @Post(CONNECTION_ROUTES.cancel)
+  async cancel(): Promise<object> {
+    await actions.cancel(this.tenantId);
+    return {};
+  }
+
+  @Post(CONNECTION_ROUTES.project)
+  async chooseProject(@JSONBody() body: unknown): Promise<object> {
+    await actions.chooseProject(
+      this.tenantId,
+      actions.parseProjectChoice(body),
+    );
+    return {};
+  }
+
+  @Post(CONNECTION_ROUTES.disconnect)
+  async disconnect(): Promise<object> {
+    await actions.disconnect(this.tenantId);
+    return {};
+  }
+
+  @Post(CONNECTION_ROUTES.signOut)
+  async signOut(): Promise<object> {
+    await actions.signOut(this.tenantId);
+    return {};
+  }
+
+  @Get(CONNECTION_ROUTES.apiStatus)
+  async readApiStatus(): Promise<Items> {
     const { apiUrl } = cloudSettings();
     return { items: connectionItems(apiUrl, await probeCloud(apiUrl)) };
   }

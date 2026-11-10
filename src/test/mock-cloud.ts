@@ -6,41 +6,71 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
-import { z } from "zod";
+import { setTimeout as sleep } from "node:timers/promises";
+import {
+  cloudReply,
+  controlSchemas,
+  DEFAULT_HEALTH,
+  DEFAULT_PROJECTS,
+  type DeviceDecision,
+  type HealthAnswer,
+  type MockLatency,
+  type MockProject,
+  type MockState,
+  NO_LATENCY,
+  type Reply,
+} from "./mock-cloud-api";
 
-const healthAnswerSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("ok"), revision: z.string().nullable() }),
-  z.object({
-    kind: z.literal("error"),
-    status: z.number().int().min(400).max(599),
-  }),
-  z.object({ kind: z.literal("body"), body: z.string() }),
-  z.object({ kind: z.literal("silent") }),
-]);
+export type {
+  DeviceDecision,
+  HealthAnswer,
+  MockLatency,
+  MockProject,
+} from "./mock-cloud-api";
 
 /**
- * How the mock answers `GET /api/cloud/health`: a health answer (`ok`), an
- * HTTP error (`error`), a 200 carrying `body` verbatim (`body`), or no answer
- * at all (`silent`).
- */
-export type HealthAnswer = z.infer<typeof healthAnswerSchema>;
-
-/**
- * A local stand-in for the Antelope Cloud API.
+ * A local stand-in for the Antelope Cloud API: the health route, the device
+ * sign-in (`POST /api/cloud/cli/device`, `POST /api/cloud/cli/token`), and
+ * the projects of one workspace, read with a token it issued.
  *
  * Another process drives it over HTTP below `/__mock/`:
  * `GET /__mock/requests` answers `{ requests }`, `POST /__mock/health` takes a
- * {@link HealthAnswer}, and `POST /__mock/reset` calls {@link MockCloud.reset}.
- * Those calls are not recorded.
+ * {@link HealthAnswer}, `POST /__mock/device` takes `{ decision }` for the
+ * last device code, `POST /__mock/projects` takes `{ projects }`,
+ * `POST /__mock/slow-down` takes `{ times }`, `POST /__mock/revoke` calls
+ * {@link MockCloud.revokeTokens}, and `POST /__mock/reset` calls
+ * {@link MockCloud.reset}. Those calls are not recorded.
  */
 export interface MockCloud {
   /** Its base URL, such as `http://127.0.0.1:5198`. */
   readonly origin: string;
   /** Every request it received, in order, as `"METHOD /path"`. */
   readonly requests: readonly string[];
+  /** Every device code it issued, in order. */
+  readonly deviceCodes: readonly string[];
+  /** Every access token it issued, in order. */
+  readonly tokens: readonly string[];
   /** Sets how the health route answers from now on. */
   setHealth(answer: HealthAnswer): void;
-  /** Forgets the recorded requests and answers health as it did at start. */
+  /**
+   * Decides the last device code: the next trade of it answers a token
+   * (`approve`), `access_denied` (`deny`) or `expired_token` (`expire`).
+   *
+   * @throws When no device code was issued.
+   */
+  decideDevice(decision: DeviceDecision): void;
+  /** Sets the projects of the workspace. */
+  setProjects(projects: MockProject[]): void;
+  /** Refuses every token issued so far with a 401. */
+  revokeTokens(): void;
+  /** Holds back the answers that `latency` names from now on. */
+  setLatency(latency: Partial<MockLatency>): void;
+  /** Answers the next `times` token trades with a 429 `slow_down`. */
+  slowDown(times: number): void;
+  /**
+   * Forgets the recorded requests, the codes and tokens it issued, and
+   * answers as it did at start.
+   */
   reset(): void;
   /** Stops listening and drops open connections. Calling it again does nothing. */
   close(): Promise<void>;
@@ -52,34 +82,32 @@ export interface MockCloudOptions {
   port?: number;
 }
 
-interface MockState {
-  health: HealthAnswer;
-  requests: string[];
-}
-
-interface Reply {
-  status: number;
-  body?: object;
-  /** Sent verbatim instead of `body`. */
-  text?: string;
-}
-
 /** The path below which the mock takes orders instead of acting as the cloud. */
 const CONTROL_PREFIX = "/__mock/";
-
-/** The health answer of a mock that nobody configured. */
-const DEFAULT_HEALTH: HealthAnswer = {
-  kind: "ok",
-  revision: "mock-revision",
-};
 
 const NOT_FOUND: Reply = { status: 404, body: { error: "not_found" } };
 const NO_CONTENT: Reply = { status: 204 };
 const BAD_REQUEST: Reply = { status: 400, body: { error: "bad_request" } };
+const NO_DEVICE: Reply = { status: 409, body: { error: "no_device" } };
 
-const CLOUD_ROUTES = new Map<string, (state: MockState) => Reply | null>([
-  ["GET /api/cloud/health", ({ health }) => healthReply(health)],
-]);
+function decideDevice(state: MockState, decision: DeviceDecision): boolean {
+  const codes = [...state.devices.keys()];
+  const last = state.devices.get(codes[codes.length - 1]);
+  if (!last) return false;
+  last.decision = decision;
+  return true;
+}
+
+function resetState(state: MockState): void {
+  state.health = DEFAULT_HEALTH;
+  state.requests = [];
+  state.devices = new Map();
+  state.tokens = [];
+  state.acceptedTokens = new Set();
+  state.projects = DEFAULT_PROJECTS;
+  state.latency = NO_LATENCY;
+  state.slowDowns = 0;
+}
 
 const CONTROL_ROUTES = new Map<
   string,
@@ -92,7 +120,35 @@ const CONTROL_ROUTES = new Map<
   [
     `POST ${CONTROL_PREFIX}health`,
     (state, body) => {
-      state.health = healthAnswerSchema.parse(JSON.parse(body));
+      state.health = controlSchemas.health.parse(JSON.parse(body));
+      return NO_CONTENT;
+    },
+  ],
+  [
+    `POST ${CONTROL_PREFIX}device`,
+    (state, body) => {
+      const { decision } = controlSchemas.device.parse(JSON.parse(body));
+      return decideDevice(state, decision) ? NO_CONTENT : NO_DEVICE;
+    },
+  ],
+  [
+    `POST ${CONTROL_PREFIX}projects`,
+    (state, body) => {
+      state.projects = controlSchemas.projects.parse(JSON.parse(body)).projects;
+      return NO_CONTENT;
+    },
+  ],
+  [
+    `POST ${CONTROL_PREFIX}slow-down`,
+    (state, body) => {
+      state.slowDowns = controlSchemas.slowDown.parse(JSON.parse(body)).times;
+      return NO_CONTENT;
+    },
+  ],
+  [
+    `POST ${CONTROL_PREFIX}revoke`,
+    (state) => {
+      state.acceptedTokens.clear();
       return NO_CONTENT;
     },
   ],
@@ -105,20 +161,6 @@ const CONTROL_ROUTES = new Map<
   ],
 ]);
 
-function resetState(state: MockState): void {
-  state.health = DEFAULT_HEALTH;
-  state.requests = [];
-}
-
-function healthReply(health: HealthAnswer): Reply | null {
-  if (health.kind === "silent") return null;
-  if (health.kind === "body") return { status: 200, text: health.body };
-  if (health.kind === "error") {
-    return { status: health.status, body: { error: "unavailable" } };
-  }
-  return { status: 200, body: { status: "ok", revision: health.revision } };
-}
-
 function requestPath(request: IncomingMessage): string {
   return new URL(request.url ?? "/", "http://mock.invalid").pathname;
 }
@@ -129,7 +171,8 @@ function isNetworkAddress(
   return typeof address === "object" && address !== null;
 }
 
-function send(response: ServerResponse, reply: Reply): void {
+async function send(response: ServerResponse, reply: Reply): Promise<void> {
+  if (reply.delayMs) await sleep(reply.delayMs);
   response.writeHead(reply.status, { "content-type": "application/json" });
   response.end(reply.body ? JSON.stringify(reply.body) : reply.text);
 }
@@ -148,11 +191,38 @@ async function control(
   }
 }
 
+async function cloud(
+  state: MockState,
+  path: string,
+  request: IncomingMessage,
+): Promise<Reply | null> {
+  const body = await text(request);
+  try {
+    return cloudReply(state, request.method ?? "GET", {
+      path,
+      body,
+      authorization: request.headers.authorization,
+    });
+  } catch {
+    return BAD_REQUEST;
+  }
+}
+
 /** Starts a mock Antelope Cloud API. */
 export async function startMockCloud(
   options: MockCloudOptions = {},
 ): Promise<MockCloud> {
-  const state: MockState = { health: DEFAULT_HEALTH, requests: [] };
+  const state: MockState = {
+    origin: "",
+    health: DEFAULT_HEALTH,
+    requests: [],
+    devices: new Map(),
+    tokens: [],
+    acceptedTokens: new Set(),
+    projects: DEFAULT_PROJECTS,
+    latency: NO_LATENCY,
+    slowDowns: 0,
+  };
   const server = createServer((request, response) => {
     const path = requestPath(request);
     const key = `${request.method ?? "GET"} ${path}`;
@@ -161,9 +231,9 @@ export async function startMockCloud(
       return;
     }
     state.requests.push(key);
-    const route = CLOUD_ROUTES.get(key);
-    const reply = route ? route(state) : NOT_FOUND;
-    if (reply) send(response, reply);
+    void cloud(state, path, request).then(async (reply) => {
+      if (reply) await send(response, reply);
+    });
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -173,14 +243,38 @@ export async function startMockCloud(
   if (!isNetworkAddress(bound)) {
     throw new Error("The mock cloud has no address");
   }
+  state.origin = `http://${bound.address}:${bound.port}`;
   let closing: Promise<void> | undefined;
   return {
-    origin: `http://${bound.address}:${bound.port}`,
+    origin: state.origin,
     get requests() {
       return [...state.requests];
     },
+    get deviceCodes() {
+      return [...state.devices.keys()];
+    },
+    get tokens() {
+      return [...state.tokens];
+    },
     setHealth(answer) {
       state.health = answer;
+    },
+    decideDevice(decision) {
+      if (!decideDevice(state, decision)) {
+        throw new Error("The mock cloud issued no device code");
+      }
+    },
+    setProjects(projects) {
+      state.projects = projects;
+    },
+    revokeTokens() {
+      state.acceptedTokens.clear();
+    },
+    setLatency(latency) {
+      state.latency = { ...state.latency, ...latency };
+    },
+    slowDown(times) {
+      state.slowDowns = times;
     },
     reset() {
       resetState(state);

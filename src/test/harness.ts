@@ -7,7 +7,10 @@ import {
   API_ORIGIN,
   MOCK_CLOUD_PORT,
   MONGO_BINARY_VERSION,
+  MONGO_URL_VARIABLE,
   SETUP_TOKEN,
+  TEST_DATABASE,
+  TEST_SECRET_KEY,
 } from "./stack";
 
 const API_PORT = Number(new URL(API_ORIGIN).port);
@@ -30,7 +33,10 @@ export default defineConfig({
   modules: {
     local: {
       source: { type: "local", path: ".", installCommand: [] },
-      config: { apiUrl: `http://127.0.0.1:${MOCK_CLOUD_PORT}` },
+      config: {
+        apiUrl: `http://127.0.0.1:${MOCK_CLOUD_PORT}`,
+        secretKey: TEST_SECRET_KEY,
+      },
     },
     dms: {
       source: {
@@ -99,11 +105,12 @@ export default defineConfig({
         replSet: { count: 1 },
         binary: { version: MONGO_BINARY_VERSION },
       });
+      process.env[MONGO_URL_VARIABLE] = mongod.getUri();
       storageDir = await mkdtemp(join(tmpdir(), "antelope-cloud-storage-"));
       return {
         modules: {
           mongodb: {
-            config: { url: mongod.getUri(), database: "antelope-cloud-test" },
+            config: { url: mongod.getUri(), database: TEST_DATABASE },
           },
           "file-storage-local": {
             config: {
