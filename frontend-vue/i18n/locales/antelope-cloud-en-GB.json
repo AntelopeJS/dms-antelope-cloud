@@ -3,6 +3,7 @@
 		"errors": {
 			"already_connected": "This workspace is already signed in to Antelope Cloud.",
 			"cloud_unreachable": "Antelope Cloud did not answer. Try again in a moment.",
+			"invalid_variable": "Give the variable a name of letters, digits and underscores, a service and a value.",
 			"not_connected": "This workspace is not signed in to Antelope Cloud.",
 			"project_required": "Choose a project.",
 			"resources": {
@@ -13,7 +14,10 @@
 				"unknown_environment": "Antelope Cloud has no such environment in this project."
 			},
 			"sign_in_revoked": "Antelope Cloud refused the stored sign-in. Sign in again.",
-			"unknown_project": "Antelope Cloud has no such project in this workspace."
+			"unknown_project": "Antelope Cloud has no such project in this workspace.",
+			"unknown_variable": "Antelope Cloud has no such variable on this project any more.",
+			"variable_exists": "This service already holds a variable with this name.",
+			"variable_refused": "Antelope Cloud refused this change to the variable."
 		},
 		"changed_files": {
 			"name": "Changed files",

@@ -1,0 +1,243 @@
+import { Get, JSONBody, Parameter, Post } from "@antelopejs/interface-api";
+import {
+  Banner,
+  type BannerContent,
+} from "@antelopejs/interface-dms/base/banner";
+import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
+import { DefaultLayout } from "@antelopejs/interface-dms/base/layouts";
+import {
+  DefaultDisplays,
+  TableView,
+} from "@antelopejs/interface-dms/base/table-view";
+import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
+import type {
+  CustomRowAction,
+  FieldNotEqualsRule,
+} from "@antelopejs/interface-dms/base/types/row-action";
+import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
+import { CONNECTION_TOPIC } from "../connection/announce";
+import { connections } from "../connection/store";
+import * as actions from "../variables/actions";
+import * as content from "../variables/content";
+import {
+  rowRoute,
+  type TableAnswer,
+  type TableRow,
+  VARIABLES_ROUTES,
+  type VariablesRoute,
+  variablesRoute,
+} from "../variables/content";
+import * as dialogs from "../variables/dialogs";
+import { parseRef } from "../variables/model";
+import {
+  hardcodedSecrets,
+  readProjectConfig,
+} from "../variables/project-config";
+import { readVariables, type VariablesRead } from "../variables/read";
+import { navigationEntry } from "./navigation";
+
+function fetchedBanner(route: VariablesRoute) {
+  return Banner({
+    fetchUrl: variablesRoute(route),
+    realtimeTopic: CONNECTION_TOPIC,
+  });
+}
+
+const SET_VALUE: CustomRowAction = {
+  id: "set-value",
+  label: "Set value",
+  icon: "i-ph-pencil-simple",
+  isVisible: true,
+  showLabel: true,
+  isDefault: true,
+  target: {
+    type: "api",
+    url: rowRoute(VARIABLES_ROUTES.value),
+    method: "POST",
+    successMessage: "Value saved",
+  },
+  confirm: { from: rowRoute(VARIABLES_ROUTES.valueDialog) },
+  rule: {
+    field: "state",
+    notEquals: "wired",
+  } satisfies FieldNotEqualsRule<TableRow>,
+};
+
+const REMOVE: CustomRowAction = {
+  id: "remove",
+  label: "Remove",
+  icon: "i-ph-trash",
+  color: "error",
+  target: {
+    type: "api",
+    url: rowRoute(VARIABLES_ROUTES.remove),
+    method: "POST",
+    successMessage: "Variable removed",
+  },
+  confirm: { from: rowRoute(VARIABLES_ROUTES.removeDialog) },
+  rule: {
+    field: "state",
+    notEquals: "missing",
+  } satisfies FieldNotEqualsRule<TableRow>,
+};
+
+const text = () => new DefaultDataTypes.StringType();
+
+/**
+ * The variables and secrets of each environment of the connected project:
+ * those Antelope Cloud wires from a resource, those the owner set, and the
+ * `envOverrides` keys no service holds. Secret values are write-only: no
+ * answer of the page carries one.
+ */
+@RegisterPage()
+export class VariablesPage extends PageController(
+  "variables",
+  navigationEntry("variables"),
+  DefaultLayout({
+    headerActions: [
+      {
+        id: "add-variable",
+        label: "Add variable",
+        icon: "i-ph-plus",
+        color: "primary",
+        target: {
+          type: "api",
+          url: variablesRoute(VARIABLES_ROUTES.add),
+          method: "POST",
+          successMessage: "Variable added",
+        },
+        confirm: { from: variablesRoute(VARIABLES_ROUTES.addDialog) },
+      },
+    ],
+  }),
+) {
+  static status = fetchedBanner(VARIABLES_ROUTES.status);
+
+  static hardcoded = fetchedBanner(VARIABLES_ROUTES.hardcoded);
+
+  static environments = fetchedBanner(VARIABLES_ROUTES.environments);
+
+  static variables = TableView.fromSource({
+    fetchUrl: variablesRoute(VARIABLES_ROUTES.list),
+    rowIdKey: "ref",
+    realtimeTopic: CONNECTION_TOPIC,
+    capabilities: { search: true, filter: true },
+    queryParamFilters: {
+      environment: {
+        field: "environmentName",
+        visible: true,
+        label: "Environment",
+      },
+    },
+    searchPlaceholder: "Search variables",
+    columns: {
+      key: {
+        name: "Variable",
+        type: text(),
+        order: 0,
+        display: new DefaultDisplays.TwoLineDisplay({ subField: "location" }),
+      },
+      value: {
+        name: "Value",
+        type: text(),
+        order: 1,
+        display: new DefaultDisplays.TextDisplay({ toneField: "valueTone" }),
+      },
+      source: {
+        name: "Source",
+        type: text(),
+        order: 2,
+        display: new DefaultDisplays.StatusPillDisplay({
+          toneField: "sourceTone",
+          subField: "sourceDetail",
+        }),
+      },
+      feeds: {
+        name: "Feeds",
+        type: text(),
+        order: 3,
+        display: new DefaultDisplays.TwoLineDisplay({
+          emptyLabel: "Not in envOverrides",
+        }),
+      },
+    },
+    emptyStates: {
+      firstRun: {
+        title: "No variable yet",
+        description:
+          "This project's environments hold no variable, and envOverrides names none.",
+      },
+    },
+    rowActions: { custom: [SET_VALUE, REMOVE] },
+  });
+
+  /** The DMS workspace of the request, bound by the page's registration. */
+  declare tenantId: string;
+
+  private async read(): Promise<VariablesRead> {
+    return readVariables(await connections().read(this.tenantId));
+  }
+
+  @Get(VARIABLES_ROUTES.status)
+  async readStatus(): Promise<BannerContent | null> {
+    return content.statusBanner(await this.read());
+  }
+
+  @Get(VARIABLES_ROUTES.hardcoded)
+  async readHardcoded(): Promise<BannerContent | null> {
+    return content.hardcodedBanner(hardcodedSecrets(await readProjectConfig()));
+  }
+
+  @Get(VARIABLES_ROUTES.environments)
+  async readEnvironments(): Promise<BannerContent | null> {
+    return content.environmentsBanner(await this.read());
+  }
+
+  @Get(VARIABLES_ROUTES.list)
+  async list(
+    @Parameter("search", "query") search?: string,
+    @Parameter("filter_environmentName", "query") environment?: string,
+  ): Promise<TableAnswer> {
+    return content.tableAnswer(await this.read(), { search, environment });
+  }
+
+  @Get(VARIABLES_ROUTES.addDialog)
+  async readAddDialog(): Promise<ConfirmDialogSerialized> {
+    return dialogs.addDialog(await this.read());
+  }
+
+  @Post(VARIABLES_ROUTES.add)
+  async add(@JSONBody() body: unknown): Promise<object> {
+    await actions.addVariable(this.tenantId, actions.parseNewVariable(body));
+    return {};
+  }
+
+  @Get(VARIABLES_ROUTES.valueDialog)
+  async readValueDialog(
+    @Parameter("ref") ref: string,
+  ): Promise<ConfirmDialogSerialized> {
+    return dialogs.valueDialog(await this.read(), parseRef(ref));
+  }
+
+  @Post(VARIABLES_ROUTES.value)
+  async setValue(
+    @Parameter("ref") ref: string,
+    @JSONBody() body: unknown,
+  ): Promise<object> {
+    await actions.setValue(this.tenantId, ref, actions.parseValueBody(body));
+    return {};
+  }
+
+  @Get(VARIABLES_ROUTES.removeDialog)
+  async readRemoveDialog(
+    @Parameter("ref") ref: string,
+  ): Promise<ConfirmDialogSerialized> {
+    return dialogs.removeDialog(await this.read(), parseRef(ref));
+  }
+
+  @Post(VARIABLES_ROUTES.remove)
+  async remove(@Parameter("ref") ref: string): Promise<object> {
+    await actions.removeVariable(this.tenantId, ref);
+    return {};
+  }
+}
