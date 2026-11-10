@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import {
+  RESOURCE_ROUTES,
+  type ResourceRoute,
+  type ResourcesState,
+  resourceControlSchemas,
+} from "./mock-cloud-resources";
 
 const healthAnswerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ok"), revision: z.string().nullable() }),
@@ -64,6 +70,7 @@ export const controlSchemas = {
   device: z.object({ decision: z.enum(DEVICE_DECISIONS) }),
   projects: z.object({ projects: z.array(mockProjectSchema) }),
   slowDown: z.object({ times: z.number().int().min(1) }),
+  ...resourceControlSchemas,
 };
 
 /** What became of a device code the mock issued. */
@@ -85,6 +92,7 @@ export interface MockState {
   latency: MockLatency;
   /** How many of the next token trades answer `slow_down`. */
   slowDowns: number;
+  resources: ResourcesState;
 }
 
 /** What a route answers. */
@@ -93,6 +101,8 @@ export interface Reply {
   body?: object;
   /** Sent verbatim instead of `body`. */
   text?: string;
+  /** Response headers besides the content type. */
+  headers?: Record<string, string>;
   /** How many milliseconds the mock waits before it sends the answer. */
   delayMs?: number;
 }
@@ -265,6 +275,26 @@ interface CloudRoute {
   answer(state: MockState, request: MockRequest, path: string[]): Reply | null;
 }
 
+function resourceRoute(route: ResourceRoute): CloudRoute {
+  return {
+    method: route.method,
+    path: route.path,
+    answer: (state, request, [projectId, environmentId]) =>
+      signedIn(state, request, () => {
+        const environment = state.projects
+          .find(({ id }) => id === projectId)
+          ?.environments.find(({ id }) => id === environmentId);
+        if (!environment) return NOT_FOUND;
+        const { id, name, services } = environment;
+        return route.answer(
+          state.resources,
+          { id, name, services: services.length },
+          request.body,
+        );
+      }),
+  };
+}
+
 const CLOUD_ROUTES: CloudRoute[] = [
   {
     method: "GET",
@@ -302,6 +332,7 @@ const CLOUD_ROUTES: CloudRoute[] = [
     answer: (state, request, [projectId]) =>
       signedIn(state, request, () => projectReply(state, projectId)),
   },
+  ...RESOURCE_ROUTES.map(resourceRoute),
 ];
 
 /**
