@@ -135,14 +135,18 @@ function follow(flow: Flow, delayS: number): void {
 }
 
 /**
- * Stores the tenant's device sign-in in place of what the tenant had, and
- * polls it until it is approved, refused or expired.
+ * Stores the tenant's device sign-in in place of a pending or failed one, or
+ * of the sign-in whose token is `revokedToken`, and polls it until it is
+ * approved, refused or expired.
+ *
+ * @returns Whether it started: `false` when the tenant is signed in.
  */
 export async function startDeviceFlow(
   tenantId: string,
   startedBy: string,
   authorization: DeviceAuthorization,
-): Promise<void> {
+  revokedToken: Sealed | undefined,
+): Promise<boolean> {
   const now = new Date();
   const pending: PendingConnection = {
     _id: tenantId,
@@ -160,8 +164,9 @@ export async function startDeviceFlow(
     startedBy,
     startedAt: now,
   };
-  await connections().put(pending);
+  if (!(await connections().startFlow(pending, revokedToken))) return false;
   follow({ tenantId, device: pending.device }, pending.intervalS);
+  return true;
 }
 
 /** Polls every stored sign-in still pending, as after a restart. */

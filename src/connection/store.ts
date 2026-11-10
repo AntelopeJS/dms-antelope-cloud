@@ -1,3 +1,4 @@
+import { IsDuplicateKeyError } from "@antelopejs/interface-database";
 import {
   BasicDataModel,
   Field,
@@ -81,6 +82,9 @@ class ConnectionRow extends Table {
   @Field({ iv: "string", tag: "string", data: "string" })
   declare device?: Sealed;
 
+  @Field({ iv: "string", tag: "string", data: "string" })
+  declare token?: Sealed;
+
   @Field("number")
   declare intervalS?: number;
 
@@ -107,9 +111,33 @@ export class ConnectionModel extends BasicDataModel(
     return rows.map((row) => pendingSchema.parse(row));
   }
 
-  /** Stores `connection` in place of what its tenant had. */
-  async put(connection: StoredConnection): Promise<void> {
-    await this.table.insert(connection, { conflict: "replace" });
+  /**
+   * Stores the tenant's new device sign-in in place of a pending or failed
+   * one, or of the sign-in whose token is `revokedToken`. A tenant signed in
+   * otherwise keeps its sign-in.
+   *
+   * @returns Whether the sign-in was stored.
+   */
+  async startFlow(
+    pending: PendingConnection,
+    revokedToken: Sealed | undefined,
+  ): Promise<boolean> {
+    try {
+      await this.table.insert(pending);
+      return true;
+    } catch (error) {
+      if (!IsDuplicateKeyError(error)) throw error;
+    }
+    const replaced = await this.table
+      .filter((row) => {
+        const unconnected = row.key("state").ne("connected");
+        const replaceable = revokedToken
+          ? unconnected.or(row.key("token").key("data").eq(revokedToken.data))
+          : unconnected;
+        return row.key("_id").eq(pending._id).and(replaceable);
+      })
+      .replace(pending);
+    return replaced > 0;
   }
 
   /**
