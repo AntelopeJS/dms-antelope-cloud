@@ -5,6 +5,7 @@ import { config as loadDotenv } from "dotenv";
 loadDotenv({ path: resolve(__dirname, ".env"), quiet: true });
 
 const CLIENT_URL = process.env.DMS_CLIENT_BASE_URL ?? "http://localhost:3001";
+const DEV_ONLY_SECRET_KEY = "playground-only-secret-key-never-deploy-it";
 
 export default defineConfig({
   name: "dms-antelope-cloud-playground",
@@ -17,7 +18,10 @@ export default defineConfig({
         installCommand: ["pnpm build"],
         reloadCommand: ["pnpm exec tsc"],
       },
-      config: { apiUrl: process.env.ANTELOPE_CLOUD_API_URL || undefined },
+      config: {
+        apiUrl: process.env.ANTELOPE_CLOUD_API_URL || undefined,
+        secretKey: process.env.ANTELOPE_CLOUD_SECRET_KEY || DEV_ONLY_SECRET_KEY,
+      },
     },
     dms: {
       source: {
