@@ -49,7 +49,8 @@
   "dependencies": {
     "@antelopejs/interface-api": ">=0.3.0 <1.0.0",
     "@antelopejs/interface-core": ">=0.4.0 <1.0.0",
-    "@antelopejs/interface-dms": ">=0.12.0 <0.13.0"
+    "@antelopejs/interface-dms": ">=0.12.0 <0.13.0",
+    "zod": "~3.24.2"
   },
   "devDependencies": {
     "@antelopejs/core": "1.21.1",
@@ -67,8 +68,7 @@
     "oxlint": "1.81.0",
     "oxlint-tsgolint": "^7.0.2001",
     "rimraf": "^6.0.1",
-    "typescript": "^6.0.3",
-    "zod": "~3.24.2"
+    "typescript": "^6.0.3"
   },
   "engines": {
     "node": ">=24"

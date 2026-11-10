@@ -1,6 +1,7 @@
 import { EmptyState } from "@antelopejs/interface-dms/base/empty-state";
 import {
   Category,
+  MODULE_URL_PREFIX,
   type MenuOptions,
   PageController,
   RegisterModule,
@@ -18,7 +19,8 @@ interface NavigationPage {
   readonly icon: string;
   /**
    * What the page will hold, shown as its empty state while the page is not
-   * built. A page without it is registered by its own file.
+   * built. A page without it is registered by its own file, through
+   * {@link navigationEntry}.
    */
   readonly stub?: string;
 }
@@ -95,12 +97,7 @@ const NAVIGATION = [
         icon: "i-ph-terminal-window",
         stub: "What the app prints on each environment, streamed live from Antelope Cloud.",
       },
-      {
-        id: "connection",
-        label: "Connection",
-        icon: "i-ph-plugs-connected",
-        stub: "How this project is linked to Antelope Cloud: the account, the workspace and project, and the repository it builds from.",
-      },
+      { id: "connection", label: "Connection", icon: "i-ph-plugs-connected" },
     ],
   },
   {
@@ -128,6 +125,11 @@ const NAVIGATION = [
     ],
   },
 ] as const satisfies readonly NavigationGroup[];
+
+type NavigationEntry = (typeof NAVIGATION)[number]["pages"][number];
+
+/** A page of the sidebar that its own file registers instead of a stub. */
+export type BuiltPageId = Exclude<NavigationEntry, { stub: string }>["id"];
 
 RegisterModule({
   id: MODULE_ID,
@@ -172,4 +174,19 @@ for (const { page, options } of PLACEMENTS) {
       },
     );
   }
+}
+
+/**
+ * Where a built page sits in the sidebar: its label, icon, group and order,
+ * as the navigation table declares them.
+ */
+export function navigationEntry(id: BuiltPageId): MenuOptions {
+  const placement = PLACEMENTS.find(({ page }) => page.id === id);
+  if (!placement) throw new Error(`No navigation entry "${id}"`);
+  return placement.options;
+}
+
+/** The full slug of a built page, such as `/modules/antelope-cloud/connection`. */
+export function modulePageSlug(id: BuiltPageId): string {
+  return `${MODULE_URL_PREFIX}/${MODULE_ID}/${id}`;
 }

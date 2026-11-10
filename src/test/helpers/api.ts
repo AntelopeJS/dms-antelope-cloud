@@ -1,3 +1,5 @@
+import { createUserInviteToken } from "@antelopejs/interface-dms";
+import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import { z } from "zod";
 import { API_ORIGIN, SETUP_TOKEN } from "../stack";
 
@@ -61,4 +63,25 @@ async function signInOwner(): Promise<string> {
 export function ownerToken(): Promise<string> {
   ownerSession ??= signInOwner();
   return ownerSession;
+}
+
+/** An access token of a new member of the default tenant, who holds no role. */
+export async function memberToken(): Promise<string> {
+  const email = `member-${Date.now()}@test.local`;
+  const invite = await createUserInviteToken({
+    tenantId: DEFAULT_TENANT_ID,
+    email,
+    language: "en",
+    roleIds: [],
+    asTenantOwner: false,
+  });
+  const signup = await callApi("/api/auth/signup", undefined, {
+    name: "Test Member",
+    email,
+    password: OWNER.password,
+    lang: "en",
+    token: invite.token,
+  });
+  if (!signup.ok) throw new Error(`Signup answered ${signup.status}`);
+  return loginSchema.parse(await signup.json()).access_token;
 }

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@antelopejs/interface-core/config";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
-import { API_ORIGIN, SETUP_TOKEN } from "./stack";
+import { API_ORIGIN, MOCK_CLOUD_PORT, SETUP_TOKEN } from "./stack";
 
 const API_PORT = Number(new URL(API_ORIGIN).port);
 const JWT_SECRET = "test-jwt-secret";
@@ -26,7 +26,7 @@ export default defineConfig({
   modules: {
     local: {
       source: { type: "local", path: ".", installCommand: [] },
-      config: {},
+      config: { apiUrl: `http://127.0.0.1:${MOCK_CLOUD_PORT}` },
     },
     dms: {
       source: {

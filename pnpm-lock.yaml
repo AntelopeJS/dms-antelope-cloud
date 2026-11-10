@@ -17,6 +17,9 @@ importers:
       '@antelopejs/interface-dms':
         specifier: '>=0.12.0 <0.13.0'
         version: 0.12.0(44d89a2064b8b9a764e2b8486e148922)
+      zod:
+        specifier: ~3.24.2
+        version: 3.24.4
     devDependencies:
       '@antelopejs/core':
         specifier: 1.21.1
@@ -66,9 +69,6 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
-      zod:
-        specifier: ~3.24.2
-        version: 3.24.4
 
 packages:
 
