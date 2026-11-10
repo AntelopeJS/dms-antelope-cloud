@@ -127,7 +127,57 @@ describe("project config", () => {
   });
 });
 
-describe("project config file", () => {
+const HANG_TEST_MS = 30_000;
+
+function appConfig(prelude: string, config: string): string {
+  return `${prelude}
+export default {
+  name: "config-file-test",
+  modules: {
+    app: {
+      source: { type: "package", package: "app", version: "1.0.0" },
+      config: ${config},
+    },
+  },
+};
+`;
+}
+
+async function hardcodedIn(source: string): Promise<string[]> {
+  const project = await mkdtemp(join(tmpdir(), "antelope-cloud-config-"));
+  try {
+    await writeFile(join(project, "antelope.config.ts"), source);
+    return hardcodedSecrets(await loadFileConfig(project)).map(
+      ({ path }) => path,
+    );
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
+}
+
+describe("project config file", function () {
+  this.timeout(HANG_TEST_MS);
+
+  it("names the secrets of a config holding a value JSON cannot carry", async () => {
+    assert.deepEqual(
+      await hardcodedIn(appConfig("", `{ secret: "written", maxBytes: 10n }`)),
+      ["modules.app.config.secret"],
+    );
+  });
+
+  it("gives up on a config that never finishes loading, even one that ignores SIGTERM", async () => {
+    assert.deepEqual(
+      await hardcodedIn(
+        appConfig(
+          `process.on("SIGTERM", () => {});
+await new Promise(() => setInterval(() => {}, 1000));`,
+          `{ secret: "written" }`,
+        ),
+      ),
+      [],
+    );
+  });
+
   it("names only the secrets written in the file, not those read from the environment or a .env file", async () => {
     const project = await mkdtemp(join(tmpdir(), "antelope-cloud-config-"));
     process.env.ANTELOPE_CLOUD_TEST_SECRET = "sk_from_the_environment";

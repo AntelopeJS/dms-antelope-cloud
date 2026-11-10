@@ -144,23 +144,42 @@ const files = {
   exists: (path) => access(path).then(() => true, () => false),
   writeFile: refuse, mkdir: refuse, rm: refuse, copyFile: refuse, rename: refuse,
 };
+process.on("disconnect", () => process.exit(1));
+setTimeout(() => process.exit(1), ${READ_TIMEOUT_MS});
+const asText = (_key, value) =>
+  typeof value === "bigint" ? value.toString() : value;
 const { ConfigLoader } = require(corePath);
 new ConfigLoader(files)
   .load(projectPath, undefined, undefined, () => undefined)
-  .then((config) => process.send(config, () => process.exit(0)))
+  .then((config) =>
+    process.send(JSON.stringify(config, asText), () => process.exit(0)),
+  )
   .catch(() => process.exit(1));
 `;
+
+const loadedMessageSchema = z
+  .string()
+  .transform((text, context): ProjectConfig => {
+    try {
+      return parseProjectConfig(JSON.parse(text));
+    } catch {
+      context.addIssue({ code: z.ZodIssueCode.custom });
+      return z.NEVER;
+    }
+  })
+  .catch(NO_CONFIG);
 
 /**
  * Loads the project config in a child process that sees no environment
  * variable: a value the file reads from one, or from a `.env` file, is
  * absent, so every value left was written in the file. Nothing the config
  * prints is read. Resolves to a config without modules nor `envOverrides`
- * when the file is missing, throws, or takes longer than 15 s.
+ * when the file is missing, throws, needs an environment variable to load,
+ * or takes longer than 15 s; the child is then killed, and it exits on its
+ * own once this process is gone.
  */
 export function loadFileConfig(projectPath: string): Promise<ProjectConfig> {
   return new Promise((resolve) => {
-    let loaded: unknown;
     const child = spawn(
       process.execPath,
       ["-e", READER, require.resolve("@antelopejs/core"), projectPath],
@@ -168,13 +187,18 @@ export function loadFileConfig(projectPath: string): Promise<ProjectConfig> {
         env: {},
         stdio: ["ignore", "ignore", "ignore", "ipc"],
         timeout: READ_TIMEOUT_MS,
+        killSignal: "SIGKILL",
       },
     );
-    child.once("message", (message) => {
-      loaded = message;
-    });
-    child.once("error", () => resolve(NO_CONFIG));
-    child.once("exit", () => resolve(parseProjectConfig(loaded ?? NO_CONFIG)));
+    const settle = (config: ProjectConfig): void => {
+      resolve(config);
+      child.kill("SIGKILL");
+    };
+    child.once("message", (message) =>
+      settle(loadedMessageSchema.parse(message)),
+    );
+    child.once("error", () => settle(NO_CONFIG));
+    child.once("exit", () => settle(NO_CONFIG));
   });
 }
 
