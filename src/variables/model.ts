@@ -175,7 +175,9 @@ function environmentRows(
   );
   const heldKeys = new Set(variables.map(({ key }) => key));
   const missing: VariableRow[] = [...feeds]
-    .filter(([key]) => !heldKeys.has(key))
+    .filter(
+      ([key]) => !heldKeys.has(key) && variableKeySchema.safeParse(key).success,
+    )
     .map(([key, paths]) => ({
       ref: formatRef({
         kind: "environment",

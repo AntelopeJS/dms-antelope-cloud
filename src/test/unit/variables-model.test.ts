@@ -116,6 +116,21 @@ describe("variables model", () => {
     ]);
   });
 
+  it("lists no missing row for an envOverrides name no variable can carry", () => {
+    const rows = deriveRows(
+      [{ environment: PREVIEW, variables: [] }],
+      feeds({
+        "DATABASE-URL": "modules.mongodb.config.url",
+        STRIPE_WEBHOOK_SECRET: "modules.saas.config.stripe.webhookSecret",
+      }),
+    );
+
+    assert.deepEqual(
+      rows.map(({ ref }) => ref),
+      ["e.env-preview.STRIPE_WEBHOOK_SECRET"],
+    );
+  });
+
   it("names what a wired row follows, and marks a hand-set value of the same key on another service overridden", () => {
     const rows = deriveRows(
       [
