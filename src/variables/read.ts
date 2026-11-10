@@ -22,11 +22,6 @@ export type VariablesRead =
       readonly rows: readonly VariableRow[];
     };
 
-/**
- * Reads every environment of the connection's project and the variables
- * Antelope Cloud lists for it, against the `envOverrides` of the project's
- * config file.
- */
 export async function readVariables(
   stored: StoredConnection | undefined,
 ): Promise<VariablesRead> {

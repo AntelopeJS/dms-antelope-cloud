@@ -7,7 +7,6 @@ import type {
 } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { names } from "./content";
 import {
-  type CloudService,
   formatRef,
   type RowMap,
   type RowRef,
@@ -23,7 +22,6 @@ type DialogOf<Row extends VariableRow> = (
   read: ReadProject,
 ) => ConfirmDialog;
 
-/** The dialog an action opens on each state of row. */
 type DialogTable = { [S in RowState]: DialogOf<RowMap[S]> };
 
 interface DialogText {
@@ -103,13 +101,6 @@ function serviceField(
   };
 }
 
-function servicesOf(read: ReadProject, environmentId: string): CloudService[] {
-  return [
-    ...(read.environments.find(({ id }) => id === environmentId)?.services ??
-      []),
-  ];
-}
-
 const VALUE_DIALOGS: DialogTable = {
   wired: (row) => ({
     title: `${row.key} follows ${row.publisherName} · ${row.publishedKey}`,
@@ -140,7 +131,9 @@ const VALUE_DIALOGS: DialogTable = {
     ],
   }),
   missing: (row, read) => {
-    const services = servicesOf(read, row.environmentId);
+    const services =
+      read.environments.find(({ id }) => id === row.environmentId)?.services ??
+      [];
     if (services.length === 0) {
       return {
         title: `Set ${row.key}`,
@@ -164,23 +157,11 @@ const VALUE_DIALOGS: DialogTable = {
   },
 };
 
-const REMOVE_WARNINGS: Record<RowState, string> = {
+const REMOVE_WARNINGS: Record<Exclude<RowState, "missing">, string> = {
   wired:
     "Antelope Cloud stops wiring it; the service no longer receives the resource's value.",
   secret: "The value cannot be recovered.",
   plain: "The service no longer receives this value.",
-  missing: "",
-};
-
-const REMOVE_DIALOGS: DialogTable = {
-  wired: (row) => removal(row),
-  secret: (row) => removal(row),
-  plain: (row) => removal(row),
-  missing: (row) => ({
-    title: `${row.key} has no value on ${row.environmentName}`,
-    description: "There is nothing to remove.",
-    blocked: true,
-  }),
 };
 
 function removal(row: RowMap["wired" | "secret" | "plain"]): ConfirmDialog {
@@ -192,6 +173,17 @@ function removal(row: RowMap["wired" | "secret" | "plain"]): ConfirmDialog {
     confirmLabel: "Remove",
   };
 }
+
+const REMOVE_DIALOGS: DialogTable = {
+  wired: removal,
+  secret: removal,
+  plain: removal,
+  missing: (row) => ({
+    title: `${row.key} has no value on ${row.environmentName}`,
+    description: "There is nothing to remove.",
+    blocked: true,
+  }),
+};
 
 function dialogFor<S extends RowState>(
   dialogs: DialogTable,
@@ -214,7 +206,6 @@ function rowDialog(
   return serializeConfirmDialog(dialogFor(dialogs, row.state, row, read));
 }
 
-/** The dialog Set value opens on a row: what it asks depends on the row's state. */
 export function valueDialog(
   read: VariablesRead,
   ref: RowRef | undefined,
@@ -222,7 +213,6 @@ export function valueDialog(
   return rowDialog(VALUE_DIALOGS, read, ref);
 }
 
-/** The dialog Remove opens on a row. */
 export function removeDialog(
   read: VariablesRead,
   ref: RowRef | undefined,
@@ -230,7 +220,6 @@ export function removeDialog(
   return rowDialog(REMOVE_DIALOGS, read, ref);
 }
 
-/** The dialog Add variable opens: a service of the project, a name and a value. */
 export function addDialog(read: VariablesRead): ConfirmDialogSerialized {
   if (read.kind !== "ok") return blocked(UNAVAILABLE[read.kind]);
   const services = read.environments.flatMap(({ name, services: running }) =>

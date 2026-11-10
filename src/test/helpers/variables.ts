@@ -7,15 +7,12 @@ import { postRoute, signIn } from "./connection";
 
 const PAGE_SLUG = "/modules/antelope-cloud/variables";
 
-/** The project of the mock's workspace. */
 export const PROJECT_ID = "prj-acme-shop";
 
-/** The path of a route of the Variables page. */
 export function variablesPath(route: string): string {
   return pageRoutePath(PAGE_SLUG, route);
 }
 
-/** The routes the Variables page's blocks read, besides the row dialogs. */
 export const PAGE_ROUTES = [
   "/pagelayout",
   "/status",
@@ -25,14 +22,12 @@ export const PAGE_ROUTES = [
   "/add-dialog",
 ] as const;
 
-/** Signs the workspace in on the mock and chooses its project. */
 export async function connectProject(mock: MockCloud): Promise<void> {
   await signIn(mock);
   const chosen = await postRoute("/project", { projectId: PROJECT_ID });
   if (!chosen.ok) throw new Error(`Choose project answered ${chosen.status}`);
 }
 
-/** Reads a route of the Variables page as the owner, its body as text. */
 export async function readText(route: string): Promise<string> {
   const response = await callApi(variablesPath(route), await ownerToken());
   if (!response.ok) throw new Error(`GET ${route} answered ${response.status}`);
@@ -48,7 +43,6 @@ export async function readRoute<T>(
   return schema.parse(body === "" ? null : JSON.parse(body));
 }
 
-/** Posts to a route of the Variables page as the owner. */
 export async function postVariables(
   route: string,
   body: Record<string, string | boolean> = {},
@@ -70,12 +64,10 @@ const rowSchema = z.object({
   feeds: z.string(),
 });
 
-/** A row of the Variables table, as the browser receives it. */
 export type ListedRow = z.infer<typeof rowSchema>;
 
 const listSchema = z.object({ results: z.array(rowSchema), total: z.number() });
 
-/** The rows the Variables table lists for a query string such as `?search=stripe`. */
 export async function listRows(query = ""): Promise<ListedRow[]> {
   const { results, total } = await readRoute(`/list${query}`, listSchema);
   if (total !== results.length) throw new Error("The list miscounts its rows");
@@ -127,7 +119,6 @@ const dialogSchema = z.object({
     .optional(),
 });
 
-/** A dialog a route of the Variables page serves. */
 export function readDialog(
   route: string,
 ): Promise<z.infer<typeof dialogSchema>> {

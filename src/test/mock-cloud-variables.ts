@@ -46,7 +46,6 @@ const variablesStateSchema = z.object({
  */
 export type VariablesState = z.infer<typeof variablesStateSchema>;
 
-/** The variables of a mock that nobody configured. */
 export function defaultVariables(): VariablesState {
   return {
     revealSecrets: false,
@@ -209,7 +208,6 @@ function deleteReply(
   return { status: 200 };
 }
 
-/** A variables route of the mock Cloud API. */
 interface VariableRoute {
   method: string;
   path: RegExp;
@@ -267,10 +265,6 @@ export function variableRoutes(
   }));
 }
 
-/**
- * The control routes of the variables: `GET /__mock/variables` answers the
- * state, secret values included, and `POST /__mock/variables` replaces it.
- */
 export const VARIABLE_CONTROL_ROUTES: [
   string,
   (state: MockState, body: string) => Reply,

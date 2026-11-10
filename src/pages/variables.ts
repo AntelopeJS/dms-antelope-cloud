@@ -171,7 +171,6 @@ export class VariablesPage extends PageController(
     rowActions: { custom: [SET_VALUE, REMOVE] },
   });
 
-  /** The DMS workspace of the request, bound by the page's registration. */
   declare tenantId: string;
 
   private async read(): Promise<VariablesRead> {

@@ -24,7 +24,6 @@ const CONSOLE_METHODS = [
   "trace",
 ] as const;
 
-/** Runs `run` and gives what it answered and every line the process printed meanwhile. */
 async function capturingOutput<T>(
   run: () => Promise<T>,
 ): Promise<{ result: T; lines: string[] }> {
@@ -66,7 +65,6 @@ async function revealSecretsInLists(mock: MockCloud): Promise<void> {
   if (!revealed.ok) throw new Error("The mock did not reveal its secrets");
 }
 
-/** Every answer the owner's browser can read from the page, every row's dialogs included. */
 async function pageAnswers(): Promise<string[]> {
   const rows = await listRows();
   const routes = [

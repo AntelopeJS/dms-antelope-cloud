@@ -7,7 +7,6 @@ import type { RowMap, RowState, VariableRow } from "./model";
 import type { HardcodedSecret } from "./project-config";
 import type { VariablesRead } from "./read";
 
-/** The routes of the Variables page, relative to it. */
 export const VARIABLES_ROUTES = {
   status: "/status",
   hardcoded: "/hardcoded",
@@ -21,11 +20,9 @@ export const VARIABLES_ROUTES = {
   remove: "/variables/:ref/remove",
 } as const;
 
-/** A route of the Variables page. */
 export type VariablesRoute =
   (typeof VARIABLES_ROUTES)[keyof typeof VARIABLES_ROUTES];
 
-/** The URL of a Variables page route, as a block or a button names it. */
 export function variablesRoute(route: VariablesRoute): string {
   return pageRoutePath(modulePageSlug("variables"), route);
 }
@@ -38,7 +35,6 @@ export function rowRoute(route: VariablesRoute, ref = "{{row.ref}}"): string {
   return variablesRoute(route).replace(":ref", ref);
 }
 
-/** A row as the Variables table receives it. */
 export interface TableRow {
   readonly ref: string;
   readonly state: RowState;
@@ -54,7 +50,6 @@ export interface TableRow {
   readonly feeds: string;
 }
 
-/** What the table's route answers. */
 export interface TableAnswer {
   readonly results: TableRow[];
   readonly total: number;
@@ -102,7 +97,6 @@ function manualSource(
 const held = (row: RowMap["wired" | "secret" | "plain"]): string =>
   `${row.environmentName} · ${row.serviceName}`;
 
-/** How each state of row shows in the table. */
 type StateTable = { [S in RowState]: StateDisplay<RowMap[S]> };
 
 const STATES: StateTable = {
@@ -150,7 +144,6 @@ function cellsOf<S extends RowState>(
   };
 }
 
-/** What the table's route reads of its query: the search and the environment filter. */
 export interface ListQuery {
   readonly search?: string;
   /** `filter_environmentName`, as `<mode>:<name>`. */
@@ -296,7 +289,6 @@ export function hardcodedBanner(
   };
 }
 
-/** A link to each environment's variables, with how many have no value. */
 export function environmentsBanner(read: VariablesRead): BannerContent | null {
   if (read.kind !== "ok" || read.environments.length === 0) return null;
   const page = modulePageSlug("variables");

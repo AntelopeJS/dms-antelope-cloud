@@ -3,29 +3,24 @@ import { z } from "zod";
 
 const KEY = "[A-Za-z_][A-Za-z0-9_]*";
 
-/** A variable name as `envOverrides` and Antelope Cloud accept it. */
 export const variableKeySchema = z.string().regex(new RegExp(`^${KEY}$`));
 
-/** A service of an environment, as the Variables page names it. */
-export interface CloudService {
+interface CloudService {
   readonly id: string;
   readonly name: string;
 }
 
-/** An environment of the connected project and its services. */
 export interface CloudEnvironment {
   readonly id: string;
   readonly name: string;
   readonly services: readonly CloudService[];
 }
 
-/** An environment and the variables Antelope Cloud lists for it. */
 export interface EnvironmentVariables {
   readonly environment: CloudEnvironment;
   readonly variables: readonly EnvironmentVariable[];
 }
 
-/** What a row points at: a variable a service holds, or a key an environment lacks. */
 export type RowRef =
   | {
       readonly kind: "service";
@@ -69,7 +64,6 @@ interface RowBase {
   readonly environmentId: string;
   readonly environmentName: string;
   readonly key: string;
-  /** The config paths `envOverrides` maps the key to. */
   readonly feeds: readonly string[];
 }
 
@@ -83,7 +77,8 @@ interface HeldRow extends RowBase {
  * publishes; `secret` and `plain` were set by hand, `overridden` when another
  * service of the environment holds the same key wired from a resource;
  * `missing` is an `envOverrides` key no service of the environment holds. A
- * secret row has no value: Antelope Cloud never sends one back.
+ * secret row has no value: Antelope Cloud never sends one back. `feeds` are
+ * the config paths `envOverrides` maps the key to.
  */
 export type VariableRow =
   | (HeldRow & {
@@ -103,10 +98,8 @@ export type VariableRow =
     })
   | (RowBase & { readonly state: "missing" });
 
-/** The state of a row. */
 export type RowState = VariableRow["state"];
 
-/** The row of each state. */
 export type RowMap = { [S in RowState]: Extract<VariableRow, { state: S }> };
 
 const STATE_ORDER: Record<RowState, number> = {

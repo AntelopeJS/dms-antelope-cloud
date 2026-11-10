@@ -62,7 +62,6 @@ export type NewVariable = z.infer<typeof newVariableSchema>;
  */
 export type ValueBody = z.infer<typeof valueBodySchema>;
 
-/** A row of a variable a service holds. */
 type HeldRef = Extract<RowRef, { kind: "service" }>;
 
 function refuse({ status, error }: Refusal): HTTPResult {
@@ -92,7 +91,6 @@ type Outcome = "written" | Refusal;
 
 type ProjectWrite = (api: CloudApi, projectId: string) => Promise<Outcome>;
 
-/** Calls the write; a refusal of Antelope Cloud is an outcome, any other failure is thrown. */
 async function send(write: () => Promise<void>): Promise<Outcome> {
   try {
     await write();
@@ -107,7 +105,6 @@ async function send(write: () => Promise<void>): Promise<Outcome> {
   }
 }
 
-/** The environment of the project that runs the service, `undefined` when none does. */
 async function environmentOf(
   api: CloudApi,
   projectId: string,
@@ -131,10 +128,6 @@ async function holds(
   );
 }
 
-/**
- * Runs a write on the tenant's project. The write reads the project again
- * first, so a ref naming a service of another project never reaches one.
- */
 async function write(tenantId: string, act: ProjectWrite): Promise<void> {
   const stored = await connections().read(tenantId);
   if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
@@ -230,7 +223,6 @@ export async function setValue(
   );
 }
 
-/** Removes a variable a service of the project holds. */
 export async function removeVariable(
   tenantId: string,
   ref: string,

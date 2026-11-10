@@ -3,7 +3,6 @@ import { ConfigLoader } from "@antelopejs/core";
 import { GetRuntimeInfo } from "@antelopejs/interface-core/runtime";
 import { z } from "zod";
 
-/** A value of a module's config: a text, named values below it, or anything else. */
 type ConfigNode =
   | { readonly kind: "text"; readonly text: string }
   | {
@@ -35,14 +34,8 @@ const projectConfigSchema = z.object({
     .default({}),
 });
 
-/**
- * What the Variables page reads of the running project's `antelope.config.ts`:
- * each module's config, and each `envOverrides` name with the config paths it
- * overrides.
- */
 export type ProjectConfig = z.infer<typeof projectConfigSchema>;
 
-/** A secret written in the config file, which every environment then shares. */
 export interface HardcodedSecret {
   /** Its config path, such as `modules.dms.config.auth.jwtSecret`. */
   readonly path: string;
@@ -67,7 +60,6 @@ export function parseProjectConfig(config: unknown): ProjectConfig {
   return projectConfigSchema.catch(NO_CONFIG).parse(config);
 }
 
-/** Each `envOverrides` key and the config paths it feeds. */
 export function feedsOf(
   envOverrides: ProjectConfig["envOverrides"],
 ): ReadonlyMap<string, readonly string[]> {
