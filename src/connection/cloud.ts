@@ -30,12 +30,36 @@ const FAILURES_BY_STATUS = new Map<number, CloudFailure>([
   [404, { kind: "missing" }],
 ]);
 
+/** How a read reaches the cloud. Without a signal, each answer has 10 s. */
+export interface CloudReadOptions {
+  /**
+   * Ends the read when it aborts, and lifts the timeout: a stream lives
+   * until then.
+   */
+  readonly signal?: AbortSignal;
+}
+
 const timedFetch: typeof fetch = (input, init) =>
   fetch(input, { ...init, signal: AbortSignal.timeout(CLOUD_TIMEOUT_MS) });
 
-/** Where the SDK sends its requests: the module's `apiUrl`, with a timeout on each answer. */
-export function endpoint(): EndpointOptions {
-  return { baseUrl: cloudSettings().apiUrl.href, fetch: timedFetch };
+function boundFetch(signal: AbortSignal): typeof fetch {
+  return (input, init) =>
+    fetch(input, {
+      ...init,
+      signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal,
+    });
+}
+
+/**
+ * Where the SDK sends its requests: the module's `apiUrl`, with a timeout on
+ * each answer, or bound to `signal` when one is given.
+ */
+export function endpoint(options: CloudReadOptions = {}): EndpointOptions {
+  const { signal } = options;
+  return {
+    baseUrl: cloudSettings().apiUrl.href,
+    fetch: signal ? boundFetch(signal) : timedFetch,
+  };
 }
 
 /**
@@ -46,6 +70,7 @@ export function endpoint(): EndpointOptions {
 export async function readCloud<T>(
   connection: ConnectedConnection,
   read: (api: CloudApi) => Promise<T>,
+  options: CloudReadOptions = {},
 ): Promise<CloudRead<T>> {
   let api: CloudApi;
   try {
@@ -54,7 +79,7 @@ export async function readCloud<T>(
       connection._id,
       connection.token,
     );
-    api = new CloudApi({ ...endpoint(), token });
+    api = new CloudApi({ ...endpoint(options), token });
   } catch {
     return REVOKED;
   }
