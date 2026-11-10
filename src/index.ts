@@ -1,17 +1,15 @@
-import {
-  AddFrontendModule,
-  RegisterModule,
-} from "@antelopejs/interface-dms/page";
+import { AddFrontendModule } from "@antelopejs/interface-dms/page";
+import { type AntelopeCloudConfig, configureCloudModule } from "./config";
 import { frontendModule } from "./frontend-module";
 
-export async function construct(): Promise<void> {
-  RegisterModule({
-    id: "example",
-    title: "Example",
-    description: "Your first DMS module",
-    icon: "i-ph-cube",
-  });
-  await import("./pages/welcome");
+export type { AntelopeCloudConfig } from "./config";
+
+export async function construct(
+  config: AntelopeCloudConfig = {},
+): Promise<void> {
+  configureCloudModule(config);
+  await import("./pages/navigation");
+  await import("./pages/connection");
 }
 
 export async function start(): Promise<void> {

@@ -7,9 +7,9 @@ loadDotenv({ path: resolve(__dirname, ".env"), quiet: true });
 const CLIENT_URL = process.env.DMS_CLIENT_BASE_URL ?? "http://localhost:3001";
 
 export default defineConfig({
-  name: "dms-module-playground",
+  name: "dms-antelope-cloud-playground",
   modules: {
-    example: {
+    "antelope-cloud": {
       source: {
         type: "local",
         path: "..",
@@ -17,6 +17,7 @@ export default defineConfig({
         installCommand: ["pnpm build"],
         reloadCommand: ["pnpm exec tsc"],
       },
+      config: { apiUrl: process.env.ANTELOPE_CLOUD_API_URL || undefined },
     },
     dms: {
       source: {
@@ -27,10 +28,10 @@ export default defineConfig({
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
         clientBaseUrl: CLIENT_URL,
-        homepage: "/modules/example/welcome",
+        homepage: "/modules/antelope-cloud/overview",
         meta: {
-          title: "DMS module playground",
-          description: "Develop a reusable AntelopeJS DMS module",
+          title: "Antelope Cloud playground",
+          description: "Develop the Antelope Cloud DMS module",
         },
         auth: {
           jwtSecret: process.env.DMS_JWT_SECRET ?? "dev",
@@ -46,7 +47,8 @@ export default defineConfig({
       },
       config: {
         url: process.env.MONGODB_URL ?? "mongodb://127.0.0.1:27017",
-        database: process.env.MONGODB_DATABASE ?? "dms_module_playground",
+        database:
+          process.env.MONGODB_DATABASE ?? "dms_antelope_cloud_playground",
       },
     },
     "auth-jwt": {

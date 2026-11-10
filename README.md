@@ -1,125 +1,121 @@
-# AntelopeJS DMS module template
+# Antelope Cloud for the AntelopeJS DMS
 
-<div align="center">
-<a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/License-Apache_2.0-000000?style=for-the-badge&labelColor=000000" data-illustration></a>
-<a href="https://discord.gg/g4pFt6eXqu"><img alt="Discord" src="https://img.shields.io/badge/Discord-18181B?logo=discord&style=for-the-badge&color=000000" data-illustration></a>
-<a href="https://github.com/AntelopeJS/dms/tree/main/packages/dms/docs"><img alt="Docs" src="https://img.shields.io/badge/Docs-18181B?style=for-the-badge&color=000000" data-illustration></a>
-</div>
+`@antelopejs/dms-antelope-cloud` is the DMS module that connects a DMS project to Antelope Cloud and publishes it. It adds an **Antelope Cloud** entry to the DMS sidebar, under `/modules/antelope-cloud`.
 
-A starter for a reusable [AntelopeJS](https://github.com/AntelopeJS/antelopejs) DMS module, with one backend page, one Vue component, and a playground that runs both. Use [DMS Demo](https://github.com/AntelopeJS/template-dms-demo) instead when you want a complete project that shows every DMS feature.
+This first version sets up the module and its tests. The sidebar has every page of the Publishing design, grouped as Release, Environments, Antelope Cloud, Onboarding and Shell. The Connection page is the only working page. It shows the Antelope Cloud API the module talks to and whether that API answers its health check. Every other page shows an empty state that says what it will hold.
 
-## What you get
+Module pages are for the platform owner only, like every DMS module page.
+
+## Layout
 
 ```text
-my-dms-module/
-├── src/
-│   ├── index.ts                  # registers the module and its frontend
-│   └── pages/welcome.ts          # backend page and props for the Vue component
-├── frontend-vue/                 # separate package, loaded by the DMS frontend
-│   ├── dms.frontend.ts           # registers ExampleWelcome
-│   ├── app/components/WelcomeCard.vue
-│   └── tests/welcome-card.test.ts
-├── playground/
-│   ├── antelope.config.ts        # local module + DMS and its providers
-│   └── .env.example              # optional local overrides
-├── compose.yaml                 # local MongoDB and Mailpit
-├── oxlint.config.ts             # lint, oxfmt.config.ts formatting, knip.config.ts dead code
-├── lefthook.yml                 # pre-commit and pre-push hooks
-└── package.json                 # backend, frontend, build and check commands
+src/
+├── index.ts                 # lifecycle: parses the options, registers pages and the frontend
+├── config.ts                # the apiUrl option
+├── cloud-status.ts          # the health probe and the rows the Connection page shows
+├── pages/navigation.ts      # the sidebar table: groups, pages, stub texts
+├── pages/connection.ts      # the Connection page and its status route
+└── test/                    # backend tests, the mock cloud API, the test harness
+frontend-vue/                # the module's Vue frontend package, with no component yet
+playground/                  # the development project that runs the module
+e2e/                         # Playwright tests and their configuration
+scripts/check-leaks.mts      # the leak check
 ```
 
-The module consumes `@antelopejs/interface-dms` and declares no interface of its own. Its playground supplies DMS, MongoDB, JWT authentication, the HTTP API, local file storage and email. There is no dependency on Stripe or any paid service.
+## Configure the API address
 
-## Create it
+The module reads one option from the project's `antelope.config.ts`.
 
-Use the Node.js version that `.nvmrc` names (`engines` in `package.json` sets the floor), **pnpm** and **MongoDB**. Docker Compose supplies MongoDB and a local email inbox. You can use existing local services instead.
+| Option | Default | What it does |
+| --- | --- | --- |
+| `apiUrl` | `https://api.antelopejs.cloud` | Base URL of the Antelope Cloud API. The Connection page asks `GET <apiUrl>/api/cloud/health`. |
 
-Create a module from this template:
+`apiUrl` must be an absolute `http` or `https` URL. The module refuses to start with any other value, and the error names the option.
 
-```bash
-npx @antelopejs/core module init my-dms-module --template dms-module-typescript --pm pnpm --yes
-cd my-dms-module
+```typescript fragment
+modules: {
+  "antelope-cloud": {
+    source: { type: "local", path: "../dms-antelope-cloud" },
+    config: { apiUrl: "https://api.antelopejs.cloud" },
+  },
+}
 ```
 
-The command installs both backend and frontend packages through the pnpm workspace. Each package keeps its existing lockfile to preserve its dependency resolution.
+The playground sets `apiUrl` from the `ANTELOPE_CLOUD_API_URL` environment variable. When the variable is unset or empty, the playground talks to the production API.
 
-No setup script or `.env` is required for development. The playground uses development JWT secrets, and the frontend loader generates an ephemeral session secret. Restarting the frontend can invalidate sessions. Do not deploy the playground with its default secrets. `build` and `start` require an explicit `DMS_SESSION_SECRET` of at least 32 characters.
+## Run the playground
 
-## Run it
-
-Start the development services and backend from the module root:
+Use the Node.js version that `.nvmrc` names, pnpm and Docker Compose, which supplies MongoDB and a local mail inbox.
 
 ```bash
+pnpm install
 pnpm services:up
 pnpm dev
 ```
 
-In a second terminal, also from the module root:
+In a second terminal, once the backend prints its API address, start the dashboard:
 
 ```bash
 pnpm frontend:dev
 ```
 
-Wait for the backend to print its API listening address before starting the frontend. The first run downloads the DMS providers and frontend runtime, so it takes longer than subsequent starts. Open the URL printed by the frontend, complete onboarding to create the first administrator, then open **Modules → Example → Welcome**. There are no default credentials.
+Open the URL the dashboard prints, complete onboarding to create the owner, then open **Modules → Antelope Cloud**. The backend listens on port 5010 and the dashboard on port 3001.
 
-The backend normally listens on port 5010 and the dashboard on port 3001. The development frontend discovers the backend through `playground/.antelope/`, so there is no hard-coded `DMS_API_BASE_URL`. The `frontend:dev` script changes into `playground/` for that discovery, and the backend script selects the same project with `-p playground`.
+To run the playground against the mock cloud API instead of the production API, build it with `pnpm build:test`, start it with `node dist-test/test/mock-cloud-cli.js --port 4010`, and start the backend with `ANTELOPE_CLOUD_API_URL=http://127.0.0.1:4010 pnpm dev`.
 
-Mailpit captures emails locally, and its inbox listens on port 8025. If you do not use Docker, configure `MONGODB_URL`, `MONGODB_DATABASE`, `SMTP_HOST` and `SMTP_PORT` in `playground/.env`. `services:down` stops the containers and keeps the MongoDB volume. This playground is for development, not production deployment.
+## Test it
 
-| Command | What it does |
+| Command | What it runs |
 | --- | --- |
-| `pnpm services:up` | Starts MongoDB and Mailpit with Docker Compose |
-| `pnpm services:down` | Stops the containers without deleting the database volume |
-| `pnpm dev` | Builds the local module and runs the backend in watch mode |
-| `pnpm frontend:dev` | Starts the Vue dashboard with hot reload |
-| `pnpm frontend:build -b <backend-url>` | Builds a dashboard from the running backend, which needs an explicit URL, unlike dev |
-| `pnpm frontend:verify` | Builds and type-checks the frontend against the installed DMS, without starting a backend |
-| `pnpm build` | Compiles the reusable backend module to `dist/` |
-| `pnpm typecheck` | Checks backend TypeScript types |
-| `pnpm lint` | Lints the backend with oxlint and the frontend with ESLint and Prettier |
-| `pnpm format:check` | Checks backend formatting |
-| `pnpm test` | Tests Vue rendering |
-| `pnpm run checks` | Runs typecheck, lint, format, knip, the tests, size, ratchet and sync checks |
-| `pnpm format` | Formats backend and frontend sources |
-| `pnpm pack` | Builds a tarball containing the module and its frontend sources |
+| `pnpm run checks` | Typecheck, lint, format, knip, `pnpm test`, size, suppression and sync checks |
+| `pnpm test` | The Vitest suite of `frontend-vue/`, which passes with no test file until the first component lands |
+| `pnpm test:backend` | Builds the module and `src/test/`, then `ajs module test` boots the module with the playground's providers on an in-memory MongoDB |
+| `pnpm e2e` | Builds, then Playwright starts the mock cloud API, an in-memory MongoDB, the playground backend and the dashboard, and drives the dashboard in Chromium |
+| `pnpm leaks` | The leak check |
+| `pnpm leaks:test` | The `node:test` suite of the leak check |
+| `pnpm build` | Compiles the published module to `dist/`, without the tests |
+| `pnpm frontend:verify` | Builds and type-checks the frontend against the installed DMS |
 
-## Make it yours
+Before the first `pnpm e2e`, install Chromium with `pnpm exec playwright install chromium`. The e2e run uses ports 4010, 27118, 5010 and 3001, so stop `pnpm dev` and `pnpm frontend:dev` before you run it. To keep screenshots of each state the test reaches, set `E2E_PROOF_DIR` to an existing folder, as in `E2E_PROOF_DIR=$HOME/antelope-cloud-proof pnpm e2e`.
 
-1. Change the npm package `name`, `description` and `repository` in `package.json`.
-2. Rename the `example` module ID in `src/index.ts` and `src/pages/welcome.ts`, then update the playground's module key and `homepage` URL.
-3. Rename `example-frontend-vue` in `src/frontend-module.ts` and `frontend-vue/package.json`. Keep the frontend registration names aligned. `componentPrefix: 'Example'` plus `registerComponent('Welcome', ...)` resolves `CustomComponent("example-welcome")` from the backend.
-4. Add pages under `src/pages/` and import them inside `construct()`, after `RegisterModule()`. Registering pages before their module exists fails at startup.
+No test calls a real Antelope Cloud. The backend tests and the e2e run talk to a mock API, `src/test/mock-cloud.ts`, which records every request it receives. Unknown routes answer 404 with `{ "error": "not_found" }`. The backend tests drive it in process. The e2e run starts it as its own process, `src/test/mock-cloud-cli.ts`, and drives it over HTTP:
 
-`start()` registers the frontend after DMS connects. Its absolute `sourcePath` works both in this checkout and when the module is installed from a package. Backend watch mode compiles in place rather than removing the running `dist/` directory.
+| Route | What it does |
+| --- | --- |
+| `GET /__mock/requests` | Answers `{ "requests": ["GET /api/cloud/health"] }`, the requests received so far |
+| `POST /__mock/health` | Sets the health answer to `{ "kind": "ok", "revision": "abc123" }` or to `{ "kind": "error", "status": 503 }` |
+| `POST /__mock/reset` | Forgets the requests and restores the default health answer |
 
-Pages under `/modules/example/` are **platform-owner-only**. The initial administrator created by onboarding has this access. Use the DMS application and page APIs for pages meant for ordinary application users. Changing a role alone does not make module pages public.
+## Keep non-production hosts out
 
-## Use it in another project
+The repository will become public. `pnpm leaks` fails when the working tree, the `pnpm pack` tarball, or any commit message or added line reachable from `HEAD` names one of these hosts:
 
-Build the module, then add it to an existing DMS project's `antelope.config.ts`:
+- a host with `staging` in its name;
+- a Kubernetes in-cluster service host: under the cluster-local domain, or a URL host ending in `.svc`;
+- an `antelopejs.cloud` subdomain other than `api.antelopejs.cloud`.
 
-```typescript fragment
-modules: {
-  example: {
-    source: { type: "local", path: "../my-dms-module" },
-  },
-  // Keep the project's existing DMS and provider configuration.
-}
-```
+A host is the host of a URL, or a dotted name without a scheme under `antelopejs.cloud`, `antelopejs.com`, `antelopejs.io` or the cluster domain. Any other dotted name without a scheme may be code or a file name (`environments.staging.app`, `vite.config.staging.ts`), so the check skips it: write a third-party host as a URL to have it checked. The bare `antelopejs.cloud` passes, and so does the word `staging` alone, as in `env/staging`. The check prints one line per finding, with the file, the line and the host, and prints nothing when it passes. `scripts/check-leaks.mts` and its test name forbidden hosts on purpose, so the scan skips those two files and no other.
 
-Install both packages with `pnpm install` when working from a checkout. After publishing your renamed module, use a `package` source instead of `local`. The package includes `dist/` and the Vue frontend sources, and leaves out the playground, credentials and local data. `frontend:build` builds a whole dashboard for the playground. Publishing the reusable module does not need it.
+### Known limits
 
-## Next steps
+- A third-party staging host written without a scheme passes (`staging.acme.dev`). Its URL form fails.
+- A code property chain that ends with the cluster-local domain's two labels fails, because every name under that domain is a host to the check.
+- A name whose last label is `svc` is checked only as a URL host. Without a scheme it may be code, such as a `svc` property.
+- The scan skips its own script and test file entirely, so a real host added to either one passes.
 
-- [Creating a module](https://framework.antelopejs.com/docs/module-development/creating-a-module): AntelopeJS lifecycle and package layout.
-- [DMS documentation](https://github.com/AntelopeJS/dms/tree/main/packages/dms/docs): pages, components, data and permissions.
-- [Frontend modules](https://github.com/AntelopeJS/dms/blob/main/packages/dms/docs/02.building/08.frontend-layer.md): the Vue SDK and component naming.
+## Build a stubbed page
 
-Using an AI coding agent? Install the [AntelopeJS agent skills plugin](https://github.com/AntelopeJS/agent-skills). See [AGENTS.md](./AGENTS.md) for the DMS-specific guidance shipped with the installed packages.
+`src/pages/navigation.ts` holds the sidebar as one table. An entry with a `stub` text is registered as an empty state. To build one of those pages:
 
-## Contributing
+1. Remove the `stub` field of its entry in `src/pages/navigation.ts`.
+2. Add `src/pages/<id>.ts`, with a page class that extends `PageController("<id>", navigationEntry("<id>"))`.
+3. Import the new file in `construct()` in `src/index.ts`.
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md). Run `pnpm run checks`, `pnpm build` and `pnpm frontend:verify` before opening a pull request.
+`navigationEntry` accepts only the ids of entries without a `stub`, so the compiler rejects a page file for an entry that is still a stub. The entry keeps the page's label, icon, group and position.
+
+## Publishing
+
+The package is private (`"private": true`) and the repository has no release workflow, so nothing publishes it.
 
 ## License
 
