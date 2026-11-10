@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@antelopejs/cloud-sdk':
+        specifier: file:.tgz-deps/antelopejs-cloud-sdk-faa00e3.tgz
+        version: file:.tgz-deps/antelopejs-cloud-sdk-faa00e3.tgz
       '@antelopejs/interface-api':
         specifier: '>=0.3.0 <1.0.0'
         version: 0.3.0(@antelopejs/interface-core@0.4.0)
@@ -77,6 +80,11 @@ packages:
 
   2fa@0.1.2:
     resolution: {integrity: sha512-PbQttc6USc2TmZwOPE/zlNWTJTySLt50rWhUbZgPkZ5LAOLpgShT3yclbxwHPfHGUXEjfLrTo3Lunyx8onGnXw==}
+
+  '@antelopejs/cloud-sdk@file:.tgz-deps/antelopejs-cloud-sdk-faa00e3.tgz':
+    resolution: {integrity: sha512-wcPrJqp6nzWHjqyeAvWmPelcNHAt346QggcDWL52HB7b+2g0DzaiXjbgQGDeDntdupwBd4KZCsQ6TnIC3E3I0w==, tarball: file:.tgz-deps/antelopejs-cloud-sdk-faa00e3.tgz}
+    version: 0.0.0
+    engines: {node: '>=20.19'}
 
   '@antelopejs/core@1.21.1':
     resolution: {integrity: sha512-oQHmz7p1/tHKGhOvyGiXCzMTxN6rE1x/7ycA+luQtFYQI8K4KZ66Wbc/XrdLfUgpwy3R33hA/P8TjysaNFLD5g==}
@@ -1439,6 +1447,12 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
+  openapi-fetch@0.14.1:
+    resolution: {integrity: sha512-l7RarRHxlEZYjMLd/PR0slfMVse2/vvIAGm75/F7J6MlQ8/b9uUQmUF2kCPrQhJqMXSxmYWObVgeYXbFYzZR+A==}
+
+  openapi-typescript-helpers@0.0.15:
+    resolution: {integrity: sha512-opyTPaunsklCBpTK8JGef6mfPhLSnyy5a0IN9vKtx3+4aExf+KxEqYwIy3hqkedXIB97u357uLMJsOnm3GVjsw==}
+
   oxc-parser@0.155.0:
     resolution: {integrity: sha512-C/ReSf1JUFukK/zvk6jhcNibSssvas5+ktIzK7fbKVd3CedWe59C3QwHEOrEZj/4Rt9+xg0Jeis/Jv1F/KM1mw==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -1878,6 +1892,10 @@ snapshots:
     dependencies:
       qr-image: 3.2.0
       thirty-two: 0.0.2
+
+  '@antelopejs/cloud-sdk@file:.tgz-deps/antelopejs-cloud-sdk-faa00e3.tgz':
+    dependencies:
+      openapi-fetch: 0.14.1
 
   '@antelopejs/core@1.21.1':
     dependencies:
@@ -3051,6 +3069,12 @@ snapshots:
       yargs-parser: 21.1.1
       yauzl: 3.4.0
       yazl: 3.3.1
+
+  openapi-fetch@0.14.1:
+    dependencies:
+      openapi-typescript-helpers: 0.0.15
+
+  openapi-typescript-helpers@0.0.15: {}
 
   oxc-parser@0.155.0:
     dependencies:
