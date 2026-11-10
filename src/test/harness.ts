@@ -3,12 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@antelopejs/interface-core/config";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
-import { API_ORIGIN, MOCK_CLOUD_PORT, SETUP_TOKEN } from "./stack";
+import {
+  API_ORIGIN,
+  MOCK_CLOUD_PORT,
+  MONGO_BINARY_VERSION,
+  SETUP_TOKEN,
+} from "./stack";
 
 const API_PORT = Number(new URL(API_ORIGIN).port);
 const JWT_SECRET = "test-jwt-secret";
 const HTML_RENDER_SECRET = "test-html-render-secret";
-const MONGO_BINARY_VERSION = "8.0.8";
 const UNUSED_SMTP_PORT = 2525;
 
 let mongod: MongoMemoryReplSet | undefined;

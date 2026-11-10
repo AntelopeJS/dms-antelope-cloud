@@ -5,13 +5,28 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { AddressInfo } from "node:net";
+import { text } from "node:stream/consumers";
+import { z } from "zod";
+
+const healthAnswerSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("ok"), revision: z.string().nullable() }),
+  z.object({
+    kind: z.literal("error"),
+    status: z.number().int().min(400).max(599),
+  }),
+]);
 
 /** How the mock answers `GET /api/cloud/health`. */
-export type HealthAnswer =
-  | { kind: "ok"; revision: string | null }
-  | { kind: "error"; status: number };
+export type HealthAnswer = z.infer<typeof healthAnswerSchema>;
 
-/** A local stand-in for the Antelope Cloud API. */
+/**
+ * A local stand-in for the Antelope Cloud API.
+ *
+ * Another process drives it over HTTP below `/__mock/`:
+ * `GET /__mock/requests` answers `{ requests }`, `POST /__mock/health` takes a
+ * {@link HealthAnswer}, and `POST /__mock/reset` calls {@link MockCloud.reset}.
+ * Those calls are not recorded.
+ */
 export interface MockCloud {
   /** Its base URL, such as `http://127.0.0.1:5198`. */
   readonly origin: string;
@@ -38,20 +53,54 @@ interface MockState {
 
 interface Reply {
   status: number;
-  body: object;
+  body?: object;
 }
 
+/** The path below which the mock takes orders instead of acting as the cloud. */
+const CONTROL_PREFIX = "/__mock/";
+
 /** The health answer of a mock that nobody configured. */
-export const DEFAULT_HEALTH: HealthAnswer = {
+const DEFAULT_HEALTH: HealthAnswer = {
   kind: "ok",
   revision: "mock-revision",
 };
 
 const NOT_FOUND: Reply = { status: 404, body: { error: "not_found" } };
+const NO_CONTENT: Reply = { status: 204 };
+const BAD_REQUEST: Reply = { status: 400, body: { error: "bad_request" } };
 
-const ROUTES = new Map<string, (state: MockState) => Reply>([
+const CLOUD_ROUTES = new Map<string, (state: MockState) => Reply>([
   ["GET /api/cloud/health", ({ health }) => healthReply(health)],
 ]);
+
+const CONTROL_ROUTES = new Map<
+  string,
+  (state: MockState, body: string) => Reply
+>([
+  [
+    `GET ${CONTROL_PREFIX}requests`,
+    (state) => ({ status: 200, body: { requests: state.requests } }),
+  ],
+  [
+    `POST ${CONTROL_PREFIX}health`,
+    (state, body) => {
+      state.health = healthAnswerSchema.parse(JSON.parse(body));
+      return NO_CONTENT;
+    },
+  ],
+  [
+    `POST ${CONTROL_PREFIX}reset`,
+    (state) => {
+      resetState(state);
+      return NO_CONTENT;
+    },
+  ],
+]);
+
+function resetState(state: MockState): void {
+  state.health = DEFAULT_HEALTH;
+  state.requests = [];
+}
 
 function healthReply(health: HealthAnswer): Reply {
   if (health.kind === "error") {
@@ -60,9 +109,8 @@ function healthReply(health: HealthAnswer): Reply {
   return { status: 200, body: { status: "ok", revision: health.revision } };
 }
 
-function requestKey(request: IncomingMessage): string {
-  const { pathname } = new URL(request.url ?? "/", "http://mock.invalid");
-  return `${request.method ?? "GET"} ${pathname}`;
+function requestPath(request: IncomingMessage): string {
+  return new URL(request.url ?? "/", "http://mock.invalid").pathname;
 }
 
 function isNetworkAddress(
@@ -73,7 +121,21 @@ function isNetworkAddress(
 
 function send(response: ServerResponse, reply: Reply): void {
   response.writeHead(reply.status, { "content-type": "application/json" });
-  response.end(JSON.stringify(reply.body));
+  response.end(reply.body ? JSON.stringify(reply.body) : undefined);
+}
+
+async function control(
+  state: MockState,
+  key: string,
+  request: IncomingMessage,
+): Promise<Reply> {
+  const route = CONTROL_ROUTES.get(key);
+  if (!route) return NOT_FOUND;
+  try {
+    return route(state, await text(request));
+  } catch {
+    return BAD_REQUEST;
+  }
 }
 
 /** Starts a mock Antelope Cloud API. */
@@ -82,21 +144,26 @@ export async function startMockCloud(
 ): Promise<MockCloud> {
   const state: MockState = { health: DEFAULT_HEALTH, requests: [] };
   const server = createServer((request, response) => {
-    const key = requestKey(request);
+    const path = requestPath(request);
+    const key = `${request.method ?? "GET"} ${path}`;
+    if (path.startsWith(CONTROL_PREFIX)) {
+      void control(state, key, request).then((reply) => send(response, reply));
+      return;
+    }
     state.requests.push(key);
-    send(response, ROUTES.get(key)?.(state) ?? NOT_FOUND);
+    send(response, CLOUD_ROUTES.get(key)?.(state) ?? NOT_FOUND);
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(options.port ?? 0, options.host ?? "127.0.0.1", resolve);
   });
   const bound = server.address();
-  if (!isNetworkAddress(bound))
+  if (!isNetworkAddress(bound)) {
     throw new Error("The mock cloud has no address");
-  const { address, port } = bound;
+  }
   let closing: Promise<void> | undefined;
   return {
-    origin: `http://${address}:${port}`,
+    origin: `http://${bound.address}:${bound.port}`,
     get requests() {
       return [...state.requests];
     },
@@ -104,8 +171,7 @@ export async function startMockCloud(
       state.health = answer;
     },
     reset() {
-      state.health = DEFAULT_HEALTH;
-      state.requests = [];
+      resetState(state);
     },
     close() {
       closing ??= new Promise<void>((resolve) => {

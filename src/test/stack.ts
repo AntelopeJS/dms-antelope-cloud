@@ -6,3 +6,6 @@ export const SETUP_TOKEN = "antelope-cloud-test-setup-token";
 
 /** Where the module under test expects Antelope Cloud: the tests start a mock there. */
 export const MOCK_CLOUD_PORT = 5198;
+
+/** The MongoDB release the in-memory servers of the tests run. */
+export const MONGO_BINARY_VERSION = "8.0.8";
