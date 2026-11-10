@@ -33,7 +33,7 @@ const FAILURES_BY_STATUS = new Map<number, CloudFailure>([
 const timedFetch: typeof fetch = (input, init) =>
   fetch(input, { ...init, signal: AbortSignal.timeout(CLOUD_TIMEOUT_MS) });
 
-/** Where the SDK sends its requests: the module's `apiUrl`, each answer awaited 10 s at most. */
+/** Where the SDK sends its requests: the module's `apiUrl`, with a timeout on each answer. */
 export function endpoint(): EndpointOptions {
   return { baseUrl: cloudSettings().apiUrl.href, fetch: timedFetch };
 }

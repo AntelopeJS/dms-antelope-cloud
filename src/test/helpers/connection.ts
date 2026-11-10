@@ -65,8 +65,8 @@ export async function postRoute(
 }
 
 /**
- * Reads `read` until `holds` accepts its value, for at most 8 s, and gives
- * the last value read either way.
+ * Reads `read` until `holds` accepts its value or the wait runs out, and
+ * gives the last value read either way.
  */
 export async function eventually<T>(
   read: () => Promise<T>,

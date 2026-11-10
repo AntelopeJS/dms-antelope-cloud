@@ -62,9 +62,8 @@ const storedConnectionSchema = z.discriminatedUnion("state", [
 ]);
 
 /**
- * What the module stores for one DMS workspace (tenant), whose id is `_id`.
- * No document means the workspace is not connected. `device` and `token` are
- * sealed for the tenant: until it is approved, a device code is worth a token.
+ * What the module stores for one DMS workspace (tenant), whose id is `_id`,
+ * with `device` and `token` sealed for that tenant.
  */
 export type StoredConnection = z.infer<typeof storedConnectionSchema>;
 
@@ -74,10 +73,6 @@ export type PendingConnection = z.infer<typeof pendingSchema>;
 /** A workspace signed in to Antelope Cloud. */
 export type ConnectedConnection = z.infer<typeof connectedSchema>;
 
-/**
- * The connections table. A row is a {@link StoredConnection}: the class
- * declares the fields the model's queries read or write.
- */
 @RegisterTable(CONNECTIONS_TABLE, SCHEMA_NAME)
 class ConnectionRow extends Table {
   @Field("string")

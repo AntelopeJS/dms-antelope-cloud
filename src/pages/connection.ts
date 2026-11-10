@@ -38,14 +38,13 @@ function details(route: ConnectionRoute) {
   });
 }
 
-function dangerBanner(route: ConnectionRoute) {
+function fetchedBanner(route: ConnectionRoute) {
   return Banner({
     fetchUrl: connectionRoute(route),
     realtimeTopic: CONNECTION_TOPIC,
   });
 }
 
-/** Items of a `KeyValueList` route. */
 interface Items {
   items: KeyValueListItem[];
 }
@@ -60,10 +59,7 @@ export class ConnectionPage extends PageController(
   "connection",
   navigationEntry("connection"),
 ) {
-  static banner = Banner({
-    fetchUrl: connectionRoute(CONNECTION_ROUTES.banner),
-    realtimeTopic: CONNECTION_TOPIC,
-  });
+  static banner = fetchedBanner(CONNECTION_ROUTES.banner);
 
   static connection = Guard({
     fetchUrl: connectionRoute(CONNECTION_ROUTES.state),
@@ -104,8 +100,8 @@ export class ConnectionPage extends PageController(
     .child(
       "danger",
       Section({ title: "Danger zone", danger: true })
-        .child("disconnect", dangerBanner(CONNECTION_ROUTES.disconnectBanner))
-        .child("signOut", dangerBanner(CONNECTION_ROUTES.signOutBanner)),
+        .child("disconnect", fetchedBanner(CONNECTION_ROUTES.disconnectBanner))
+        .child("signOut", fetchedBanner(CONNECTION_ROUTES.signOutBanner)),
     );
 
   static status = KeyValueList({

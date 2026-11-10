@@ -13,7 +13,6 @@ const HTTP_BAD_GATEWAY = 502;
 
 const projectChoiceSchema = z.object({ projectId: z.string().min(1) });
 
-/** Why a route refuses a request: its status, a code and a sentence for the toast. */
 interface Refusal {
   readonly status: number;
   readonly error: string;
@@ -101,7 +100,7 @@ export async function cancel(tenantId: string): Promise<void> {
 /** What the Choose project dialog sends. */
 export type ProjectChoice = z.infer<typeof projectChoiceSchema>;
 
-/** Reads the body of the Choose project dialog: `undefined` when it names no project. */
+/** Reads the body of the Choose project dialog. */
 export function parseProjectChoice(body: unknown): ProjectChoice | undefined {
   return projectChoiceSchema.safeParse(body).data;
 }

@@ -21,13 +21,11 @@ const SLOW_DOWN_S = 5;
 const RETRY_S = 5;
 const MS_PER_S = 1_000;
 
-/** A device sign-in to poll: its tenant and its sealed device code. */
 interface Flow {
   readonly tenantId: string;
   readonly device: Sealed;
 }
 
-/** What one trade of the device code for a token gave. */
 type Exchange =
   | { kind: "approved"; token: DeviceToken }
   | { kind: "pending" }
@@ -45,11 +43,8 @@ const EXCHANGE_REFUSALS = new Map<string, Exchange>([
   ["invalid_grant", EXPIRED],
 ]);
 
-/** The flows this process polls, by device ciphertext: a timer, or `null` while a poll runs. */
-const timers = new Map<string, NodeJS.Timeout | null>();
-
-/** Identifies the current start of the module; `undefined` while it is stopped. */
-let run: symbol | undefined;
+const followedFlows = new Map<string, NodeJS.Timeout | "polling">();
+let activeRun: symbol | undefined;
 
 async function exchange(deviceCode: string): Promise<Exchange> {
   try {
@@ -116,18 +111,18 @@ async function poll(flow: Flow): Promise<number | undefined> {
 }
 
 function schedule(flow: Flow, delayS: number, owner: symbol): void {
-  timers.set(
+  followedFlows.set(
     flow.device.data,
     setTimeout(() => void step(flow, owner), delayS * MS_PER_S),
   );
 }
 
 async function step(flow: Flow, owner: symbol): Promise<void> {
-  timers.set(flow.device.data, null);
+  followedFlows.set(flow.device.data, "polling");
   const delayS = await poll(flow).catch(() => RETRY_S);
-  if (owner !== run) return;
+  if (owner !== activeRun) return;
   if (delayS === undefined) {
-    timers.delete(flow.device.data);
+    followedFlows.delete(flow.device.data);
     return;
   }
   schedule(flow, delayS, owner);
@@ -135,8 +130,8 @@ async function step(flow: Flow, owner: symbol): Promise<void> {
 
 /** Polls a flow after `delayS`, unless this process polls it already. */
 function follow(flow: Flow, delayS: number): void {
-  if (!run || timers.has(flow.device.data)) return;
-  schedule(flow, delayS, run);
+  if (!activeRun || followedFlows.has(flow.device.data)) return;
+  schedule(flow, delayS, activeRun);
 }
 
 /**
@@ -171,7 +166,7 @@ export async function startDeviceFlow(
 
 /** Polls every stored sign-in still pending, as after a restart. */
 export async function resumeDeviceFlows(): Promise<void> {
-  run = Symbol("device flows");
+  activeRun = Symbol("device flows");
   for (const pending of await connections().pending()) {
     follow(
       { tenantId: pending._id, device: pending.device },
@@ -182,9 +177,9 @@ export async function resumeDeviceFlows(): Promise<void> {
 
 /** Stops polling. A stored sign-in stays pending for the next start. */
 export function stopDeviceFlows(): void {
-  run = undefined;
-  for (const timer of timers.values()) {
-    if (timer) clearTimeout(timer);
+  activeRun = undefined;
+  for (const timer of followedFlows.values()) {
+    if (timer !== "polling") clearTimeout(timer);
   }
-  timers.clear();
+  followedFlows.clear();
 }
