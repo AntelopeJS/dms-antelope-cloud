@@ -27,7 +27,7 @@ export default defineConfig({
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
         clientBaseUrl: CLIENT_URL,
-        homepage: "/modules/example/welcome",
+        homepage: "/modules/antelope-cloud/overview",
         meta: {
           title: "Antelope Cloud playground",
           description: "Develop the Antelope Cloud DMS module",
