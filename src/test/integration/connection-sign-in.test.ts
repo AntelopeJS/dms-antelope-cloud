@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
+import { z } from "zod";
 import {
   connectionPath,
   eventually,
@@ -11,11 +12,20 @@ import {
   titleOf,
   withMockCloud,
 } from "../helpers/connection";
+import { moduleDocuments } from "../helpers/mongo";
 import { MOCK_CLOUD_PORT } from "../stack";
 
 const MOCK_ORIGIN = `http://127.0.0.1:${MOCK_CLOUD_PORT}`;
 const ONE_POLL_AND_MORE_MS = 2_500;
 const ONE_MINUTE_MS = 60_000;
+const SLOW_DOWN_TEST_MS = 20_000;
+
+const storedSchema = z.array(z.object({ intervalS: z.number().optional() }));
+
+async function storedInterval(): Promise<number | undefined> {
+  const [stored] = storedSchema.parse(await moduleDocuments());
+  return stored?.intervalS;
+}
 
 describe("Connection page sign-in", () => {
   const cloud = withMockCloud();
@@ -86,6 +96,19 @@ describe("Connection page sign-in", () => {
       ["The code expired before it was approved", "Connect again"],
     ]);
     assert.deepEqual(await readState(), { connected: false });
+  });
+
+  it("polls 5 s slower once the cloud asks it to slow down, and still signs in", async function () {
+    this.timeout(SLOW_DOWN_TEST_MS);
+    cloud().slowDown(1);
+    await postRoute("/connect");
+
+    const interval = await eventually(storedInterval, (value) => value !== 1);
+    cloud().decideDevice("approve");
+    const state = await eventually(readState, ({ connected }) => connected);
+
+    assert.equal(interval, 6);
+    assert.deepEqual(state, { connected: true });
   });
 
   it("forgets a cancelled sign-in, even when its code is approved later", async () => {
