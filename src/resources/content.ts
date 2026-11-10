@@ -1,0 +1,120 @@
+import type {
+  BannerButtonAction,
+  BannerContent,
+} from "@antelopejs/interface-dms/base/banner";
+import type { NavCardItem } from "@antelopejs/interface-dms/base/nav-card-grid";
+import { dependencies } from "./format";
+import type { ResourcesRead } from "./read";
+import { environmentRoute, RESOURCES_ROUTES, resourcesPageUrl } from "./routes";
+
+function reviewPlan(environment: string): BannerButtonAction {
+  return {
+    label: "Review plan",
+    icon: "i-ph-cube",
+    target: {
+      type: "api",
+      url: environmentRoute(RESOURCES_ROUTES.apply, environment),
+      method: "POST",
+      successMessage: "Resources created",
+    },
+    confirm: {
+      from: environmentRoute(RESOURCES_ROUTES.planDialog, environment),
+    },
+  };
+}
+
+/** What the page says of an environment the project does not list. */
+export function unknownEnvironmentTexts(requested: string) {
+  return {
+    title: `No environment named ${requested}`,
+    description:
+      "The project lists no such environment. Choose one of its environments below.",
+  };
+}
+
+/**
+ * The call to action at the top of the page: how many dependencies of the
+ * environment are not running yet, and the plan to review. On a plan Cloud
+ * refuses, it warns that they cannot be created. `null` when the plan creates
+ * nothing.
+ */
+export function resourcesBanner(read: ResourcesRead): BannerContent | null {
+  if (read.kind === "unknown_environment") {
+    return {
+      tone: "warning",
+      icon: "i-ph-magnifying-glass",
+      ...unknownEnvironmentTexts(read.requested),
+    };
+  }
+  if (read.kind !== "ok" || read.plan.create.length === 0) return null;
+  const { name } = read.environment;
+  const { length } = read.plan.create;
+  const count = dependencies(length);
+  if (!read.plan.canApply) {
+    return {
+      tone: "warning",
+      icon: "i-ph-cube",
+      title: `${count} on ${name} can't be created on your plan`,
+      description:
+        "Antelope Cloud refuses this plan, so publishing does not create them. Review the plan to see why.",
+      actions: [reviewPlan(name)],
+    };
+  }
+  return {
+    tone: "info",
+    icon: "i-ph-cube",
+    title: `${count} on ${name} ${length === 1 ? "isn't" : "aren't"} running yet`,
+    description:
+      "Antelope Cloud creates them when the next version reaches this environment. Review the plan to have them ready before you publish.",
+    actions: [reviewPlan(name)],
+  };
+}
+
+/**
+ * What the next version adds to an environment, for the publish form: the
+ * databases the plan creates, named after the modules that need them, with a
+ * link to review the plan. On a plan Cloud refuses, it says the version needs
+ * them and publishing does not create them. `null` when it adds nothing.
+ */
+export function publishNote(read: ResourcesRead): BannerContent | null {
+  if (read.kind !== "ok" || read.plan.create.length === 0) return null;
+  const { create, canApply } = read.plan;
+  const { name } = read.environment;
+  const labels = create.map(({ label }) => label).join(", ");
+  const modules = create.map(({ module }) => module).join(", ");
+  const detected = `Detected from ${modules} in antelope.config.ts.`;
+  const what =
+    create.length === 1
+      ? `a dependency${canApply ? "" : " your plan refuses"}: ${labels}`
+      : `${create.length} dependencies${canApply ? "" : " your plan refuses"}: ${labels}`;
+  return {
+    tone: canApply ? "info" : "warning",
+    size: "sm",
+    icon: "i-ph-cube",
+    title: canApply
+      ? `This version adds ${what}`
+      : `This version needs ${what}`,
+    description: canApply
+      ? `${detected} Created on ${name} before the build.`
+      : `${detected} The plan of ${name} refuses ${create.length === 1 ? "it" : "them"}, so publishing does not create ${create.length === 1 ? "it" : "them"}.`,
+    actions: [
+      {
+        label: "Review plan",
+        icon: "i-ph-arrow-right",
+        to: resourcesPageUrl(name),
+      },
+    ],
+  };
+}
+
+/** The environments of the project, each a link to the page for it. */
+export function environmentItems(read: ResourcesRead): NavCardItem[] {
+  if (read.kind !== "ok" && read.kind !== "unknown_environment") return [];
+  return read.environments.map(({ id, name }) => ({
+    id,
+    title: name,
+    icon: "i-ph-stack",
+    to: resourcesPageUrl(name),
+    description: `See what Antelope Cloud runs on ${name}.`,
+  }));
+}

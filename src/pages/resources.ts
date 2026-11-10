@@ -1,0 +1,225 @@
+import { Get, Parameter, Post } from "@antelopejs/interface-api";
+import {
+  Banner,
+  type BannerContent,
+} from "@antelopejs/interface-dms/base/banner";
+import { Guard } from "@antelopejs/interface-dms/base/guard";
+import {
+  KeyValueList,
+  type KeyValueListItem,
+} from "@antelopejs/interface-dms/base/key-value-list";
+import {
+  NavCardGrid,
+  type NavCardItem,
+} from "@antelopejs/interface-dms/base/nav-card-grid";
+import { Section } from "@antelopejs/interface-dms/base/section";
+import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
+import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
+import { CONNECTION_TOPIC } from "../connection/announce";
+import { connections, type StoredConnection } from "../connection/store";
+import { applyResources } from "../resources/apply";
+import {
+  cardItem,
+  derivedItems,
+  limitItems,
+  resourceCards,
+} from "../resources/cards";
+import {
+  environmentItems,
+  publishNote,
+  resourcesBanner,
+} from "../resources/content";
+import { guardAnswer, type ResourcesGuardAnswer } from "../resources/guard";
+import { planDialog } from "../resources/plan";
+import { readResources, type ResourcesRead } from "../resources/read";
+import {
+  ENVIRONMENT_PARAMETER,
+  pageEnvironmentRoute,
+  RESOURCES_ROUTES,
+  RESOURCES_TOPIC,
+  resourcesRoute,
+} from "../resources/routes";
+import { navigationEntry } from "./navigation";
+
+const EnvironmentQuery = () => Parameter(ENVIRONMENT_PARAMETER, "query");
+
+const TOPICS = [RESOURCES_TOPIC, CONNECTION_TOPIC];
+const CARD_COLUMNS = 3;
+
+interface Items<T> {
+  items: T[];
+}
+
+function environmentList() {
+  return NavCardGrid({
+    title: "Environments",
+    description:
+      "Choose the environment whose resources you want to see. Antelope Cloud runs a set of databases for each one.",
+    fetchUrl: resourcesRoute(RESOURCES_ROUTES.environments),
+    realtimeTopic: TOPICS,
+    columns: CARD_COLUMNS,
+  });
+}
+
+function resourceGrid() {
+  return NavCardGrid({
+    fetchUrl: pageEnvironmentRoute(RESOURCES_ROUTES.cards),
+    realtimeTopic: TOPICS,
+    columns: CARD_COLUMNS,
+    empty: {
+      title: "No database to show",
+      description:
+        "Choose an environment above. An environment whose modules need no database lists none.",
+    },
+  });
+}
+
+function keyValues(
+  route: typeof RESOURCES_ROUTES.derived | typeof RESOURCES_ROUTES.limits,
+  title: string,
+) {
+  return KeyValueList({
+    title,
+    fetchUrl: pageEnvironmentRoute(route),
+    realtimeTopic: TOPICS,
+  });
+}
+
+/**
+ * What Antelope Cloud runs for each environment of the connected project,
+ * derived from the modules in the running project's `antelope.config.ts`, and
+ * the plan to review before a version adds a resource.
+ */
+@RegisterPage()
+export class ResourcesPage extends PageController(
+  "resources",
+  navigationEntry("resources"),
+) {
+  static banner = Banner({
+    fetchUrl: pageEnvironmentRoute(RESOURCES_ROUTES.banner),
+    realtimeTopic: TOPICS,
+  });
+
+  static connection = Guard({
+    fetchUrl: resourcesRoute(RESOURCES_ROUTES.state),
+    realtimeTopic: TOPICS,
+    field: "ready",
+    fallback: {
+      title: "Nothing to show",
+      description: "Antelope Cloud has nothing to show for this project yet.",
+      icon: "i-ph-cube",
+    },
+  })
+    .child("environments", environmentList())
+    .child(
+      "resources",
+      Section({
+        title: "Resources",
+        card: false,
+        description:
+          "The databases the environment runs, the ones its next version creates, and the needs Antelope Cloud cannot provide.",
+      }).child("cards", resourceGrid()),
+    )
+    .child(
+      "derived",
+      Section({
+        title: "How this is derived",
+        card: false,
+        description:
+          "Each module of antelope.config.ts and what it becomes on Antelope Cloud: you do not declare infrastructure twice.",
+      }).child("modules", keyValues(RESOURCES_ROUTES.derived, "Modules")),
+    )
+    .child(
+      "limits",
+      Section({
+        title: "Limits",
+        card: false,
+        description: "What the plan of the workspace allows this environment.",
+      }).child("ceilings", keyValues(RESOURCES_ROUTES.limits, "Plan")),
+    );
+
+  /** The DMS workspace of the request, bound by the page's registration. */
+  declare tenantId: string;
+
+  private stored(): Promise<StoredConnection | undefined> {
+    return connections().read(this.tenantId);
+  }
+
+  private async read(environment: string | undefined): Promise<ResourcesRead> {
+    return readResources(await this.stored(), environment || undefined);
+  }
+
+  @Get(RESOURCES_ROUTES.state)
+  async readState(
+    @EnvironmentQuery() environment?: string,
+  ): Promise<ResourcesGuardAnswer> {
+    return guardAnswer(await this.read(environment));
+  }
+
+  @Get(RESOURCES_ROUTES.banner)
+  async readBanner(
+    @EnvironmentQuery() environment?: string,
+  ): Promise<BannerContent | null> {
+    return resourcesBanner(await this.read(environment));
+  }
+
+  @Get(RESOURCES_ROUTES.environments)
+  async readEnvironments(
+    @EnvironmentQuery() environment?: string,
+  ): Promise<Items<NavCardItem>> {
+    return { items: environmentItems(await this.read(environment)) };
+  }
+
+  @Get(RESOURCES_ROUTES.cards)
+  async readCards(
+    @EnvironmentQuery() environment?: string,
+  ): Promise<Items<NavCardItem>> {
+    const read = await this.read(environment);
+    if (read.kind !== "ok") return { items: [] };
+    return {
+      items: resourceCards(read.resources, read.plan).map(cardItem),
+    };
+  }
+
+  @Get(RESOURCES_ROUTES.derived)
+  async readDerived(
+    @EnvironmentQuery() environment?: string,
+  ): Promise<Items<KeyValueListItem>> {
+    const read = await this.read(environment);
+    return {
+      items: read.kind === "ok" ? derivedItems(read.modules, read) : [],
+    };
+  }
+
+  @Get(RESOURCES_ROUTES.limits)
+  async readLimits(
+    @EnvironmentQuery() environment?: string,
+  ): Promise<Items<KeyValueListItem>> {
+    const read = await this.read(environment);
+    return { items: read.kind === "ok" ? limitItems(read) : [] };
+  }
+
+  @Get(RESOURCES_ROUTES.planDialog)
+  async readPlanDialog(
+    @EnvironmentQuery() environment?: string,
+  ): Promise<ConfirmDialogSerialized> {
+    return planDialog(await this.read(environment));
+  }
+
+  @Get(RESOURCES_ROUTES.publishNote)
+  async readPublishNote(
+    @EnvironmentQuery() environment?: string,
+  ): Promise<BannerContent | null> {
+    return publishNote(await this.read(environment));
+  }
+
+  @Post(RESOURCES_ROUTES.apply)
+  async apply(@EnvironmentQuery() environment?: string): Promise<object> {
+    await applyResources(
+      this.tenantId,
+      await this.stored(),
+      environment || undefined,
+    );
+    return {};
+  }
+}

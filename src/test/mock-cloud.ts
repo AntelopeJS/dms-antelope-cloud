@@ -7,6 +7,7 @@ import {
 import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
+import type { EnvironmentResource } from "@antelopejs/cloud-sdk";
 import {
   cloudReply,
   controlSchemas,
@@ -20,6 +21,10 @@ import {
   NO_LATENCY,
   type Reply,
 } from "./mock-cloud-api";
+import {
+  createResourcesState,
+  type ResourcesState,
+} from "./mock-cloud-resources";
 
 export type {
   DeviceDecision,
@@ -38,8 +43,11 @@ export type {
  * {@link HealthAnswer}, `POST /__mock/device` takes `{ decision }` for the
  * last device code, `POST /__mock/projects` takes `{ projects }`,
  * `POST /__mock/slow-down` takes `{ times }`, `POST /__mock/revoke` calls
- * {@link MockCloud.revokeTokens}, and `POST /__mock/reset` calls
- * {@link MockCloud.reset}. Those calls are not recorded.
+ * {@link MockCloud.revokeTokens}, `POST /__mock/resources` takes
+ * `{ environmentId, resources }`, `POST /__mock/tier` takes `{ tier }`,
+ * `POST /__mock/catalog` takes `{ entries }`, `POST /__mock/apply-busy`
+ * takes `{ busy }`, and `POST /__mock/reset` calls {@link MockCloud.reset}.
+ * Those calls are not recorded.
  */
 export interface MockCloud {
   /** Its base URL, such as `http://127.0.0.1:5198`. */
@@ -67,6 +75,17 @@ export interface MockCloud {
   setLatency(latency: Partial<MockLatency>): void;
   /** Answers the next `times` token trades with a 429 `slow_down`. */
   slowDown(times: number): void;
+  /** Sets the databases an environment runs, by environment id. */
+  setEnvironmentResources(
+    environmentId: string,
+    resources: EnvironmentResource[],
+  ): void;
+  /** Sets the tier of the workspace's plan: `free` refuses what the Free plan refuses. */
+  setTier(tier: ResourcesState["tier"]): void;
+  /** Replaces the catalog of modules that need a database. */
+  setCatalog(entries: ResourcesState["catalog"]): void;
+  /** Makes the apply answer 503, as when another apply holds the lock. */
+  setApplyBusy(busy: boolean): void;
   /**
    * Forgets the recorded requests, the codes and tokens it issued, and
    * answers as it did at start.
@@ -107,6 +126,7 @@ function resetState(state: MockState): void {
   state.projects = DEFAULT_PROJECTS;
   state.latency = NO_LATENCY;
   state.slowDowns = 0;
+  state.resources = createResourcesState();
 }
 
 const CONTROL_ROUTES = new Map<
@@ -153,6 +173,39 @@ const CONTROL_ROUTES = new Map<
     },
   ],
   [
+    `POST ${CONTROL_PREFIX}resources`,
+    (state, body) => {
+      const { environmentId, resources } = controlSchemas.resources.parse(
+        JSON.parse(body),
+      );
+      state.resources.resources.set(environmentId, resources);
+      return NO_CONTENT;
+    },
+  ],
+  [
+    `POST ${CONTROL_PREFIX}tier`,
+    (state, body) => {
+      state.resources.tier = controlSchemas.tier.parse(JSON.parse(body)).tier;
+      return NO_CONTENT;
+    },
+  ],
+  [
+    `POST ${CONTROL_PREFIX}catalog`,
+    (state, body) => {
+      state.resources.catalog = controlSchemas.catalog.parse(
+        JSON.parse(body),
+      ).entries;
+      return NO_CONTENT;
+    },
+  ],
+  [
+    `POST ${CONTROL_PREFIX}apply-busy`,
+    (state, body) => {
+      state.resources.busy = controlSchemas.busy.parse(JSON.parse(body)).busy;
+      return NO_CONTENT;
+    },
+  ],
+  [
     `POST ${CONTROL_PREFIX}reset`,
     (state) => {
       resetState(state);
@@ -173,7 +226,10 @@ function isNetworkAddress(
 
 async function send(response: ServerResponse, reply: Reply): Promise<void> {
   if (reply.delayMs) await sleep(reply.delayMs);
-  response.writeHead(reply.status, { "content-type": "application/json" });
+  response.writeHead(reply.status, {
+    "content-type": "application/json",
+    ...reply.headers,
+  });
   response.end(reply.body ? JSON.stringify(reply.body) : reply.text);
 }
 
@@ -222,6 +278,7 @@ export async function startMockCloud(
     projects: DEFAULT_PROJECTS,
     latency: NO_LATENCY,
     slowDowns: 0,
+    resources: createResourcesState(),
   };
   const server = createServer((request, response) => {
     const path = requestPath(request);
@@ -275,6 +332,18 @@ export async function startMockCloud(
     },
     slowDown(times) {
       state.slowDowns = times;
+    },
+    setEnvironmentResources(environmentId, resources) {
+      state.resources.resources.set(environmentId, resources);
+    },
+    setTier(tier) {
+      state.resources.tier = tier;
+    },
+    setCatalog(entries) {
+      state.resources.catalog = entries;
+    },
+    setApplyBusy(busy) {
+      state.resources.busy = busy;
     },
     reset() {
       resetState(state);

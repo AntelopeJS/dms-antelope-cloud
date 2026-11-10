@@ -5,6 +5,13 @@
 			"cloud_unreachable": "Antelope Cloud did not answer. Try again in a moment.",
 			"not_connected": "This workspace is not signed in to Antelope Cloud.",
 			"project_required": "Choose a project.",
+			"resources": {
+				"apply_in_progress": "Antelope Cloud is already applying resources to this environment. Try again in a moment.",
+				"over_database_limit": "This environment would pass the database limit of its plan. Remove a database or upgrade the plan.",
+				"over_service_limit": "This environment would pass the service limit of its plan. Remove a service or upgrade the plan.",
+				"preview_environment": "A preview environment cannot run databases on the Free plan. Upgrade the plan or apply to another environment.",
+				"unknown_environment": "Antelope Cloud has no such environment in this project."
+			},
 			"sign_in_revoked": "Antelope Cloud refused the stored sign-in. Sign in again.",
 			"unknown_project": "Antelope Cloud has no such project in this workspace."
 		},

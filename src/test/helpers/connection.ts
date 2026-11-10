@@ -172,3 +172,10 @@ export function withMockCloud(): () => MockCloud {
     return mock;
   };
 }
+
+/** Signs the workspace in on the mock and chooses its project, `prj-acme-shop`. */
+export async function connectProject(mock: MockCloud): Promise<void> {
+  await signIn(mock);
+  const choose = await postRoute("/project", { projectId: "prj-acme-shop" });
+  if (!choose.ok) throw new Error(`Choose project answered ${choose.status}`);
+}
