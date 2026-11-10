@@ -1,14 +1,13 @@
 import { randomUUID } from "node:crypto";
-import {
-  type APIRequestContext,
-  expect,
-  type Locator,
-  type Page,
-  test,
-} from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { z } from "zod";
-import { ensureOwner, saveProof, signIn } from "./session";
 import { MOCK_CLOUD_ORIGIN } from "./stack";
+import {
+  connectProject,
+  ensureOwner,
+  saveProof,
+  signInAsOwner,
+} from "./support";
 
 test.beforeAll(async ({ playwright }) => {
   const request = await playwright.request.newContext();
@@ -16,31 +15,21 @@ test.beforeAll(async ({ playwright }) => {
   await request.dispose();
 });
 
-/** The value a key-value row of the page shows for `label`. */
-function valueOf(page: Page, label: string): Locator {
-  return page
-    .getByRole("term")
-    .filter({ hasText: new RegExp(`^${label}$`) })
-    .locator("xpath=following-sibling::*[1]");
-}
-
-async function connectAcmeShop(
-  page: Page,
-  request: APIRequestContext,
-): Promise<void> {
+async function signOutIfConnected(page: Page): Promise<void> {
   await page.getByRole("link", { name: "Connection" }).click();
-  await page.getByRole("button", { name: "Connect" }).click();
-  await expect(page.getByText("MOCK-CODE")).toBeVisible();
-  const approved = await request.post(`${MOCK_CLOUD_ORIGIN}/__mock/device`, {
-    data: { decision: "approve" },
-  });
-  expect(approved.ok()).toBe(true);
-  await page.getByRole("button", { name: "Choose project" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox").click();
-  await page.getByRole("option", { name: "acme-shop" }).click();
-  await dialog.getByRole("button", { name: "Use this project" }).click();
-  await expect(valueOf(page, "Project")).toContainText("acme-shop");
+  const signOut = page.getByRole("button", { name: "Sign out" });
+  await expect(
+    page.getByRole("button", { name: "Connect", exact: true }).or(signOut),
+  ).toBeVisible();
+  if (!(await signOut.isVisible())) return;
+  await signOut.click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Sign out" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Connect", exact: true }),
+  ).toBeVisible();
 }
 
 const PLAYGROUND_HARDCODED = [
@@ -83,8 +72,9 @@ test("the owner reads each environment's variables and replaces a secret it neve
     expect((await request.post(`${MOCK_CLOUD_ORIGIN}/__mock/reset`)).ok()).toBe(
       true,
     );
-    await signIn(page);
-    await connectAcmeShop(page, request);
+    await signInAsOwner(page);
+    await signOutIfConnected(page);
+    await connectProject(page, request);
   });
 
   await test.step("Variables warns about the playground's hardcoded secrets", async () => {
