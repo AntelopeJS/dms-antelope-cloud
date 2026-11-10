@@ -1,0 +1,450 @@
+import {
+  type CloudApi,
+  CloudApiError,
+  type DeploymentHistory,
+  type EnvironmentDetail,
+  type ProjectDeployment,
+} from "@antelopejs/cloud-sdk";
+import type {
+  CommitDeployment,
+  Deployment,
+  DeploymentDetail,
+  DeploymentFailure,
+  RollbackMove,
+  RollbackOutcome,
+  RollbackPlan,
+  ShippedRevision,
+  Trigger,
+} from "./deployment";
+import {
+  BUILD_PHASES,
+  type CloudStatus,
+  isTerminal,
+  LIFECYCLE,
+  type Phase,
+  parseStatus,
+  phaseOf,
+  reachedStep,
+} from "./lifecycle";
+
+interface DeploymentRecord {
+  readonly id: string;
+  readonly environmentId: string;
+  readonly status: CloudStatus | "unknown";
+  readonly number: number | null;
+  readonly commit: string | null;
+  readonly branch: string | null;
+  readonly trigger: Trigger | null;
+  readonly createdAt: string | null;
+  readonly finishedAt: string | null;
+  readonly revisionIds: readonly string[];
+}
+
+interface ServiceSnapshot {
+  readonly id: string;
+  readonly name: string;
+  readonly history: DeploymentHistory;
+}
+
+interface EnvironmentSnapshot {
+  readonly environment: EnvironmentDetail;
+  readonly services: readonly ServiceSnapshot[];
+}
+
+const PAGE_SIZE = 100;
+const SETTLED_LIMIT = 500;
+const HTTP_NOT_FOUND = 404;
+
+const settled = new Map<string, CloudStatus | "unknown">();
+
+function remember(key: string, status: CloudStatus | "unknown"): void {
+  if (!isTerminal(status)) return;
+  settled.set(key, status);
+  const oldest = settled.keys().next();
+  if (settled.size > SETTLED_LIMIT && !oldest.done)
+    settled.delete(oldest.value);
+}
+
+function historyReader(
+  api: CloudApi,
+): (serviceId: string) => Promise<DeploymentHistory> {
+  const histories = new Map<string, Promise<DeploymentHistory>>();
+  return (serviceId) => {
+    const known = histories.get(serviceId);
+    if (known) return known;
+    const read = api.deploymentHistory(serviceId);
+    histories.set(serviceId, read);
+    return read;
+  };
+}
+
+type HistoryReader = ReturnType<typeof historyReader>;
+
+async function snapshotOf(
+  environment: EnvironmentDetail,
+  history: HistoryReader,
+): Promise<EnvironmentSnapshot> {
+  const services = await Promise.all(
+    environment.services.map(async ({ id, name }) => ({
+      id,
+      name,
+      history: await history(id),
+    })),
+  );
+  return { environment, services };
+}
+
+function fromRoute(deployment: ProjectDeployment): DeploymentRecord {
+  return {
+    id: deployment.id,
+    environmentId: deployment.environmentId,
+    status: parseStatus(deployment.status),
+    number: deployment.number,
+    commit: deployment.commit,
+    branch: deployment.branch,
+    trigger: deployment.trigger,
+    createdAt: deployment.createdAt,
+    finishedAt: deployment.finishedAt,
+    revisionIds: deployment.revisionIds,
+  };
+}
+
+function idsOf({ environment, services }: EnvironmentSnapshot): string[] {
+  const ids: (string | null | undefined)[] = [
+    environment.target?.id,
+    environment.serving?.id,
+  ];
+  for (const { history } of services) {
+    ids.push(
+      ...(history.activeBuilds ?? []).map((build) => build.deploymentId),
+    );
+    ids.push(...history.revisions.map((revision) => revision.deploymentId));
+  }
+  return [...new Set(ids.filter((id): id is string => typeof id === "string"))];
+}
+
+function revisionsOf(snapshot: EnvironmentSnapshot, deploymentId: string) {
+  return snapshot.services.flatMap(({ history }) =>
+    history.revisions.filter(
+      (revision) => revision.deploymentId === deploymentId,
+    ),
+  );
+}
+
+async function statusOf(
+  api: CloudApi,
+  snapshot: EnvironmentSnapshot,
+  deploymentId: string,
+): Promise<CloudStatus | "unknown"> {
+  const { serving, target } = snapshot.environment;
+  const known = [target, serving].find((one) => one?.id === deploymentId);
+  if (known) return parseStatus(known.status);
+  const build = snapshot.services
+    .flatMap(({ history }) => history.activeBuilds ?? [])
+    .find((one) => one.deploymentId === deploymentId);
+  const building = build ? BUILD_PHASES.get(build.status) : undefined;
+  if (building) return building;
+  const memo = settled.get(deploymentId);
+  if (memo) return memo;
+  const status = parseStatus((await api.readDeployment(deploymentId)).status);
+  remember(deploymentId, status);
+  return status;
+}
+
+async function composedRecord(
+  api: CloudApi,
+  snapshot: EnvironmentSnapshot,
+  id: string,
+): Promise<DeploymentRecord> {
+  const { serving, target } = snapshot.environment;
+  const known = [target, serving].find((one) => one?.id === id) ?? null;
+  const revisions = revisionsOf(snapshot, id);
+  const build = revisions.find((revision) => revision.build)?.build ?? null;
+  const builds = snapshot.services.flatMap(
+    ({ history }) => history.activeBuilds ?? [],
+  );
+  const createdAt = [
+    known?.createdAt,
+    ...builds
+      .filter((one) => one.deploymentId === id)
+      .map((one) => one.createdAt),
+    ...revisions.map((revision) => revision.createdAt),
+  ].find((at): at is string => typeof at === "string");
+  return {
+    id,
+    environmentId: snapshot.environment.id,
+    status: await statusOf(api, snapshot, id),
+    number: known?.number ?? null,
+    commit: known ? known.commit : (build?.commit ?? null),
+    branch: known ? known.branch : (build?.branch ?? null),
+    trigger: null,
+    createdAt: createdAt ?? null,
+    finishedAt: null,
+    revisionIds: revisions.map((revision) => revision.id),
+  };
+}
+
+function newestFirst(a: DeploymentRecord, b: DeploymentRecord): number {
+  return (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+}
+
+async function composedRecords(
+  api: CloudApi,
+  environments: readonly EnvironmentDetail[],
+  history: HistoryReader,
+): Promise<DeploymentRecord[]> {
+  const snapshots = await Promise.all(
+    environments.map((environment) => snapshotOf(environment, history)),
+  );
+  const records = await Promise.all(
+    snapshots.flatMap((snapshot) =>
+      idsOf(snapshot).map((id) => composedRecord(api, snapshot, id)),
+    ),
+  );
+  return records.sort(newestFirst);
+}
+
+async function readRecords(
+  api: CloudApi,
+  projectId: string,
+  environments: readonly EnvironmentDetail[],
+  history: HistoryReader,
+): Promise<DeploymentRecord[]> {
+  try {
+    const page = await api.projectDeployments.list(projectId, {
+      limit: PAGE_SIZE,
+    });
+    return page.deployments.map(fromRoute);
+  } catch (error) {
+    if (!(error instanceof CloudApiError) || error.status !== HTTP_NOT_FOUND) {
+      throw error;
+    }
+  }
+  return composedRecords(api, environments, history);
+}
+
+function dateOf(at: string | null): Date | null {
+  return at === null ? null : new Date(at);
+}
+
+function toDeployment(
+  record: DeploymentRecord,
+  environment: EnvironmentDetail,
+  status: CloudStatus | "unknown" = record.status,
+): Deployment {
+  return {
+    id: record.id,
+    environment: { id: environment.id, name: environment.name },
+    phase: phaseOf(status, environment.serving?.id === record.id),
+    number: record.number,
+    commit: record.commit,
+    branch: record.branch,
+    trigger: record.trigger,
+    startedAt: dateOf(record.createdAt),
+    finishedAt: dateOf(record.finishedAt),
+  };
+}
+
+function withEnvironments(
+  records: readonly DeploymentRecord[],
+  environments: readonly EnvironmentDetail[],
+): Deployment[] {
+  const byId = new Map(environments.map((one) => [one.id, one]));
+  return records.flatMap((record) => {
+    const environment = byId.get(record.environmentId);
+    return environment ? [toDeployment(record, environment)] : [];
+  });
+}
+
+/**
+ * Every deployment of the project, newest first. The seam for the Cloud
+ * project route: it reads that route, and composes the list from the
+ * environments and their services' histories only while it answers 404.
+ */
+export async function readDeployments(
+  api: CloudApi,
+  projectId: string,
+): Promise<Deployment[]> {
+  const environments = await api.environments.list(projectId);
+  const records = await readRecords(
+    api,
+    projectId,
+    environments,
+    historyReader(api),
+  );
+  return withEnvironments(records, environments);
+}
+
+function planRollback(
+  snapshot: EnvironmentSnapshot,
+  deploymentId: string,
+): RollbackPlan {
+  const { environment, services } = snapshot;
+  if (!idsOf(snapshot).includes(deploymentId)) {
+    return { kind: "refused", reason: "rollback_not_found" };
+  }
+  if (environment.serving?.id === deploymentId) {
+    return { kind: "refused", reason: "rollback_serving" };
+  }
+  const target = environment.target;
+  if (target && !isTerminal(parseStatus(target.status))) {
+    return { kind: "refused", reason: "rollback_in_progress" };
+  }
+  const moves: RollbackMove[] = [];
+  for (const { id, name, history } of services) {
+    const revision = history.revisions.find(
+      (one) => one.deploymentId === deploymentId,
+    );
+    const isBack = revision?.id === history.desiredRevisionId;
+    if (!revision || (!isBack && !revision.canRollback)) {
+      return { kind: "refused", reason: "rollback_missing_revision" };
+    }
+    if (!isBack) {
+      moves.push({ serviceId: id, serviceName: name, revisionId: revision.id });
+    }
+  }
+  if (moves.length === 0)
+    return { kind: "refused", reason: "rollback_serving" };
+  return { kind: "ready", environmentName: environment.name, moves };
+}
+
+function shippedRevisions(
+  snapshot: EnvironmentSnapshot,
+  record: DeploymentRecord,
+): ShippedRevision[] {
+  const revisionIds = new Set(record.revisionIds);
+  return snapshot.services.flatMap(({ id, name, history }) => {
+    const revision = history.revisions.find(
+      (one) => one.deploymentId === record.id || revisionIds.has(one.id),
+    );
+    return revision
+      ? [{ serviceId: id, serviceName: name, revisionNumber: revision.number }]
+      : [];
+  });
+}
+
+function queuePositionOf(
+  snapshot: EnvironmentSnapshot,
+  deploymentId: string,
+): number | null {
+  const positions = snapshot.services
+    .flatMap(({ history }) => history.activeBuilds ?? [])
+    .filter((build) => build.deploymentId === deploymentId)
+    .map((build) => build.queuePosition)
+    .filter((position): position is number => position !== null);
+  return positions.length > 0 ? Math.min(...positions) : null;
+}
+
+type CloudDeployment = Awaited<ReturnType<CloudApi["readDeployment"]>>;
+
+function failureOf(
+  phase: Phase,
+  detail: CloudDeployment,
+): DeploymentFailure | null {
+  if (phase !== "failed" && phase !== "cancelled") return null;
+  const builds = detail.builds ?? [];
+  const reason = builds.find((build) => build.failureReason)?.failureReason;
+  return {
+    step: reachedStep(builds),
+    summary: reason?.summary ?? null,
+    platform: reason?.platform ?? false,
+  };
+}
+
+async function snapshotHolding(
+  api: CloudApi,
+  projectId: string,
+  deploymentId: string,
+): Promise<{ record: DeploymentRecord; snapshot: EnvironmentSnapshot } | null> {
+  const environments = await api.environments.list(projectId);
+  const history = historyReader(api);
+  const records = await readRecords(api, projectId, environments, history);
+  const record = records.find((one) => one.id === deploymentId);
+  const environment = environments.find(
+    (one) => one.id === record?.environmentId,
+  );
+  if (!record || !environment) return null;
+  return { record, snapshot: await snapshotOf(environment, history) };
+}
+
+/** One deployment of the project, or null when no environment of the project ran it. */
+export async function readDeployment(
+  api: CloudApi,
+  projectId: string,
+  deploymentId: string,
+): Promise<DeploymentDetail | null> {
+  const held = await snapshotHolding(api, projectId, deploymentId);
+  if (!held) return null;
+  const { record, snapshot } = held;
+  const detail = await api.readDeployment(deploymentId);
+  const deployment = toDeployment(
+    record,
+    snapshot.environment,
+    parseStatus(detail.status),
+  );
+  const serving = snapshot.environment.serving;
+  return {
+    ...deployment,
+    revisions: shippedRevisions(snapshot, record),
+    reached: reachedStep(detail.builds ?? []),
+    queuePosition: queuePositionOf(snapshot, deploymentId),
+    failure: failureOf(deployment.phase, detail),
+    serving: serving ? { id: serving.id, number: serving.number } : null,
+    rollback: planRollback(snapshot, deploymentId),
+  };
+}
+
+/**
+ * Rolls the environment holding `deploymentId` back to it: reads the
+ * histories again, plans, then calls `api.rollback` service by service. A
+ * refusal comes before any write. A failure after the first move answers
+ * `partial`, and running it again moves only what is left.
+ */
+export async function rollBack(
+  api: CloudApi,
+  projectId: string,
+  deploymentId: string,
+): Promise<RollbackOutcome> {
+  const held = await snapshotHolding(api, projectId, deploymentId);
+  if (!held) return { kind: "refused", reason: "rollback_not_found" };
+  const plan = planRollback(held.snapshot, deploymentId);
+  if (plan.kind === "refused") return plan;
+  const moved: string[] = [];
+  for (const move of plan.moves) {
+    try {
+      await api.rollback(move.serviceId, move.revisionId);
+    } catch (error) {
+      if (moved.length === 0) throw error;
+      const left = plan.moves.slice(moved.length).map((one) => one.serviceName);
+      return { kind: "partial", moved, left };
+    }
+    moved.push(move.serviceName);
+  }
+  return { kind: "done", environmentName: plan.environmentName };
+}
+
+/**
+ * The deployment of `commit` on an environment, its target first, or null
+ * while the Cloud has not picked the commit up.
+ */
+export async function readCommitDeployment(
+  api: CloudApi,
+  projectId: string,
+  environmentId: string,
+  commit: string,
+): Promise<CommitDeployment | null> {
+  const environment = await api.environments.read(projectId, environmentId);
+  const found = [environment.target, environment.serving].find(
+    (one) => one?.commit === commit,
+  );
+  if (!found) return null;
+  const phase = phaseOf(
+    parseStatus(found.status),
+    environment.serving?.id === found.id,
+  );
+  if (LIFECYCLE[phase].step !== "reached") {
+    return { id: found.id, phase, reached: "queued" };
+  }
+  const detail = await api.readDeployment(found.id);
+  return { id: found.id, phase, reached: reachedStep(detail.builds ?? []) };
+}
