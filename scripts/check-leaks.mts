@@ -23,12 +23,15 @@ const BARE_HOST_DOMAINS = [
 /** The only `antelopejs.cloud` subdomain the repository may name: the production API. */
 const ALLOWED_CLOUD_HOSTS = new Set(["api.antelopejs.cloud"]);
 
+/**
+ * The host of a URL, read as host-name characters only: trailing dots and
+ * punctuation (`https://host.`, `**https://host**`) stay out of it, and a
+ * template such as `https://$STAGING_HOST` names no host.
+ */
 const URL_HOST =
-  /\b[a-z][a-z0-9+.-]*:\/\/(?:[^\s/@]*@)?([^\s/?#:"'`<>()[\]{}\\,;]+)/gi;
+  /\b[a-z][a-z0-9+.-]*:\/\/(?:[^\s/?#@]*@)?((?:\*\.)?[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)/gi;
 const DOTTED_NAME =
   /(?<![a-z0-9-])(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z0-9-]+(?![a-z0-9-])/gi;
-/** A host as DNS writes it; a template such as `$STAGING_HOST` is none. */
-const HOST_NAME = /^(?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*$/i;
 
 /** A forbidden host found in a text. */
 export interface Leak {
@@ -65,7 +68,7 @@ function isBareHost(name: string): boolean {
 function hostsIn(line: string): Set<string> {
   const hosts = new Set<string>();
   for (const [, host = ""] of line.matchAll(URL_HOST)) {
-    if (HOST_NAME.test(host)) hosts.add(host.toLowerCase());
+    hosts.add(host.toLowerCase());
   }
   for (const [name] of line.matchAll(DOTTED_NAME)) {
     if (isBareHost(name)) hosts.add(name.toLowerCase());

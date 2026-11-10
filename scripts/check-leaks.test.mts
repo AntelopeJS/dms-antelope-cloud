@@ -13,12 +13,19 @@ await test("a URL whose host names staging fails, whatever its domain", () => {
         "GET https://api-staging.example.test/health",
         "url=https://foo-staging.vercel.app",
         "see <HTTPS://Staging.Acme.Dev/status>",
+        "Staging runs at https://staging-one.acme.dev.",
+        "See **https://staging-two.acme.dev** or https://staging-three.acme.dev!",
+        "clone https://user:pw@staging-four.acme.dev/x.git",
       ].join("\n"),
     ),
     [
       ["staging host", "api-staging.example.test"],
       ["staging host", "foo-staging.vercel.app"],
       ["staging host", "staging.acme.dev"],
+      ["staging host", "staging-one.acme.dev"],
+      ["staging host", "staging-two.acme.dev"],
+      ["staging host", "staging-three.acme.dev"],
+      ["staging host", "staging-four.acme.dev"],
     ],
   );
 });
@@ -74,6 +81,7 @@ await test("an in-cluster service host fails, bare or in a URL", () => {
       [
         "redis://foo.svc.cluster.local:6379",
         "mongodb://db.foo.svc:27017/app",
+        "http://web.foo.svc./health",
         "clusterDomain: cluster.local",
         "*.svc.cluster.local",
         "NO_PROXY=localhost,.cluster.local and **foo.svc.cluster.local**",
@@ -82,6 +90,7 @@ await test("an in-cluster service host fails, bare or in a URL", () => {
     [
       ["cluster-internal host", "foo.svc.cluster.local"],
       ["cluster-internal host", "db.foo.svc"],
+      ["cluster-internal host", "web.foo.svc"],
       ["cluster-internal host", "cluster.local"],
       ["cluster-internal host", "*.svc.cluster.local"],
       ["cluster-internal host", "cluster.local"],
