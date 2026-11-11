@@ -61,6 +61,7 @@ frontend-vue/                # the module's Vue frontend package: the Publishing
 playground/                  # the development project that runs the module
 e2e/                         # Playwright tests and their configuration
 scripts/check-leaks.mts      # the leak check
+scripts/check-product-name.mts # the product-name check
 ```
 
 ## Configure the module
@@ -120,6 +121,8 @@ To run the playground against the mock cloud API instead of the production API, 
 | `pnpm e2e` | Builds, then Playwright starts the mock cloud API, an in-memory MongoDB, the playground backend and the dashboard, and drives the dashboard in Chromium |
 | `pnpm leaks` | The leak check |
 | `pnpm leaks:test` | The `node:test` suite of the leak check |
+| `pnpm product-name` | Fails on any tracked text that names the product other than "AntelopeJS Cloud". `pnpm lint` runs it |
+| `pnpm product-name:test` | The `node:test` suite of the product-name check |
 | `pnpm build` | Compiles the published module to `dist/`, without the tests |
 | `pnpm frontend:verify` | Builds and type-checks the frontend against the installed DMS |
 

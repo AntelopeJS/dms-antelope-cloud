@@ -22,7 +22,7 @@ The repository will become public. Never write a non-production cloud host in co
 
 ## Checks
 
-Finish every change with `pnpm run checks`: typecheck, lint (oxlint and the frontend's ESLint and Prettier), format, knip, `pnpm test` (the frontend's Vitest suite), size, ratchet and sync, printing only what failed. `guardrails.ratchet.json` records accepted lint findings and oversize files; its numbers only go down, and a rule listed there is checked by the ratchet instead of `oxlint`. After you remove debt, run `pnpm run ratchet:update` and commit the lowered file. The pre-commit hook rejects new findings on the lines you add. `prepare` installs the hooks only inside a git work tree: in a new project, run `pnpm install` again after `git init`.
+Finish every change with `pnpm run checks`: typecheck, lint (oxlint, the frontend's ESLint and Prettier, and `pnpm product-name`, which fails on any tracked text that names the product other than "AntelopeJS Cloud"), format, knip, `pnpm test` (the frontend's Vitest suite), size, ratchet and sync, printing only what failed. `guardrails.ratchet.json` records accepted lint findings and oversize files; its numbers only go down, and a rule listed there is checked by the ratchet instead of `oxlint`. After you remove debt, run `pnpm run ratchet:update` and commit the lowered file. The pre-commit hook rejects new findings on the lines you add. `prepare` installs the hooks only inside a git work tree: in a new project, run `pnpm install` again after `git init`.
 
 `pnpm run checks` does not cover these; CI runs all but the last:
 
