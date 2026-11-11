@@ -139,6 +139,21 @@ const PLAN_STEP: BannerContent = {
   ],
 };
 
+/**
+ * The plan step after an apply stopped because AntelopeJS Cloud cannot see
+ * the repository: what to do about it, with the plan's two actions.
+ */
+function repositoryNotVisibleStep(repository: string): BannerContent {
+  return {
+    tone: "warning",
+    icon: "i-ph-warning",
+    title: `AntelopeJS Cloud can't see ${repository}`,
+    description:
+      "The last apply stopped there and created nothing. In AntelopeJS Cloud, open the workspace settings, then GitHub: install the AntelopeJS Cloud GitHub App on the repository, or add the repository to the installation the workspace has. Then apply the plan again.",
+    actions: PLAN_STEP.actions,
+  };
+}
+
 function notOnPlanText(stages: readonly string[]): string {
   return `${stages.map(environmentLabel).join(" and ")} ${stages.length === 1 ? "is" : "are"} not on your plan: it includes no more environments. Production receives publishes directly.`;
 }
@@ -186,7 +201,13 @@ export function stepBanner({
   const step = currentStep(steps);
   if (step === "connect") return connectionBanner(facts.connection, undefined);
   if (step === "project") return PROJECT_STEP;
-  if (step === "plan") return PLAN_STEP;
+  if (step === "plan") {
+    return setup?.repositoryNotVisible
+      ? repositoryNotVisibleStep(
+          facts.repository.remote?.label ?? "this repository",
+        )
+      : PLAN_STEP;
+  }
   if (step === "done" && facts.project) {
     return doneStep(facts.project.slug, setup?.notOnPlan ?? []);
   }
