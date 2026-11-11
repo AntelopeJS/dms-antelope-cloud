@@ -2,7 +2,7 @@ import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import type { BlockLinkAction } from "@antelopejs/interface-dms/base/display";
 import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
-import { modulePageSlug } from "../pages/navigation";
+import { modulePageSlug } from "../pages/slugs";
 import type { RowMap, RowState, VariableRow } from "./model";
 import type { HardcodedSecret } from "./project-config";
 import type { VariablesRead } from "./read";
@@ -189,7 +189,7 @@ const UNAVAILABLE: Record<
 > = {
   disconnected: {
     tone: "primary",
-    title: "Not connected to Antelope Cloud",
+    title: "Not connected to AntelopeJS Cloud",
     description:
       "Connect this DMS to the project it publishes to read and set the variables of its environments.",
     actions: [CONNECTION_LINK],
@@ -202,19 +202,19 @@ const UNAVAILABLE: Record<
   },
   revoked: {
     tone: "warning",
-    title: "Your Antelope Cloud sign-in was revoked",
+    title: "Your AntelopeJS Cloud sign-in was revoked",
     description: "Sign in again to read and set the variables.",
     actions: [{ ...CONNECTION_LINK, label: "Sign in again" }],
   },
   missing: {
     tone: "warning",
-    title: "Antelope Cloud has no such project any more",
+    title: "AntelopeJS Cloud has no such project any more",
     description: "Choose the project this DMS publishes again.",
     actions: [CONNECTION_LINK],
   },
   unreachable: {
     tone: "error",
-    title: "Antelope Cloud did not answer",
+    title: "AntelopeJS Cloud did not answer",
     description: "The variables show again once it answers.",
   },
 };
@@ -285,7 +285,7 @@ export function hardcodedBanner(
     tone: "warning",
     icon: "i-ph-warning-diamond",
     title: `${count} ${count === 1 ? "secret" : "secrets"} hardcoded in antelope.config.ts`,
-    description: `${names(secrets.map(({ path }) => path))} ${count === 1 ? "has" : "have"} a value in the file and no envOverrides entry, so each environment signs with the same value. Add an envOverrides entry so Antelope Cloud takes the value from this page: ${lines}`,
+    description: `${names(secrets.map(({ path }) => path))} ${count === 1 ? "has" : "have"} a value in the file and no envOverrides entry, so each environment signs with the same value. Add an envOverrides entry so AntelopeJS Cloud takes the value from this page: ${lines}`,
   };
 }
 

@@ -1,0 +1,322 @@
+import type {
+  EnvironmentDeployment,
+  EnvironmentDetail,
+} from "@antelopejs/cloud-sdk";
+import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
+import { serializeConfirmDialog } from "@antelopejs/interface-dms/base/confirm-dialog";
+import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
+import type { GuardFallback } from "@antelopejs/interface-dms/base/guard";
+import type { CellSubline } from "@antelopejs/interface-dms/base/table-view";
+import type { ComposedText } from "@antelopejs/interface-dms/base/types/composed-text";
+import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
+import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
+import { pageRoutePath } from "@antelopejs/interface-dms/page";
+import type { CloudRead } from "../connection/cloud";
+import type { ConnectionView } from "../connection/view";
+import { modulePageSlug } from "../pages/slugs";
+import {
+  environmentLabel,
+  failedTarget,
+  pipelineOf,
+  promotionTarget,
+  shortCommit,
+} from "./pipeline";
+
+/** The routes of the Environments page, relative to it. */
+export const ENVIRONMENTS_ROUTES = {
+  state: "/state",
+  banner: "/banner",
+  rows: "/rows",
+  promoteDialog: "/promote-dialog",
+  newDialog: "/new-dialog",
+  promote: "/promote",
+  create: "/create",
+  delete: "/delete",
+} as const;
+
+/** A route of the Environments page. */
+export type EnvironmentsRoute =
+  (typeof ENVIRONMENTS_ROUTES)[keyof typeof ENVIRONMENTS_ROUTES];
+
+/** The URL of an Environments page route, as a block or a button names it. */
+export function environmentsRoute(route: EnvironmentsRoute): string {
+  return pageRoutePath(modulePageSlug("environments"), route);
+}
+
+/** The environments of a project as a page reads them, `undefined` without a project. */
+export type EnvironmentsRead = CloudRead<EnvironmentDetail[]> | undefined;
+
+/** What a page's `Guard` reads: whether the workspace has a project to show. */
+export interface ReadyAnswer {
+  ready: boolean;
+  /** Laid over the guard's fallback: why there is nothing to show. */
+  emptyState?: GuardFallback;
+}
+
+/** Whether a page about the project has one to show, and why not. */
+export function projectReadiness(view: ConnectionView): ReadyAnswer {
+  if (view.state !== "connected") return { ready: false };
+  if (view.projectId !== null) return { ready: true };
+  return {
+    ready: false,
+    emptyState: {
+      title: "No project chosen",
+      description:
+        "Choose the AntelopeJS Cloud project this DMS publishes, or create one.",
+    },
+  };
+}
+
+const UNAVAILABLE = {
+  revoked: {
+    title: "Your AntelopeJS Cloud sign-in was revoked",
+    description: "Sign in again on the Connection page.",
+  },
+  missing: {
+    title: "AntelopeJS Cloud has no such project any more",
+    description: "Choose the project this DMS publishes again.",
+  },
+  unreachable: {
+    title: "AntelopeJS Cloud did not answer",
+    description: "Try again in a moment.",
+  },
+} as const;
+
+/** Why the environments cannot be read, `null` when they can. */
+export function environmentsBanner(
+  environments: EnvironmentsRead,
+): BannerContent | null {
+  if (environments === undefined || environments.kind === "ok") return null;
+  return {
+    tone: "warning",
+    ...UNAVAILABLE[environments.kind],
+    actions: [{ label: "Open Connection", to: modulePageSlug("connection") }],
+  };
+}
+
+const STATES = {
+  live: { label: "Live", tone: "success" },
+  build: { label: "Building", tone: "info" },
+  waiting: { label: "Waiting", tone: "neutral" },
+  sleep: { label: "Sleeping", tone: "neutral" },
+  failed: { label: "Failed", tone: "error" },
+  unknown: { label: "Unknown", tone: "warning" },
+} as const satisfies Record<
+  EnvironmentDetail["state"],
+  { label: string; tone: Tone }
+>;
+
+/** How pages name an environment's state, and the tone they draw it in. */
+export function environmentState(environment: EnvironmentDetail): {
+  label: string;
+  tone: Tone;
+} {
+  return STATES[environment.state];
+}
+
+/** An environment as a row of the Environments page's table. */
+export interface EnvironmentRow {
+  _id: string;
+  /** Its stage's place in the pipeline ("01"), empty outside it. */
+  order: string;
+  /** Its name as AntelopeJS Cloud stores it, which the delete dialog asks to type. */
+  name: string;
+  label: string;
+  branch: string;
+  address: string | null;
+  /** The deployment it serves, as "#12 · 3f9c2e1"; `null` before the first one. */
+  serving: string | null;
+  servingSince: ComposedText | null;
+  state: string;
+  stateTone: Tone;
+  /** The deployment that failed while it kept serving another one. */
+  stateDetail: CellSubline | null;
+  /** The environment a promotion of it goes to. */
+  promotesTo: string | null;
+  isProtected: boolean;
+}
+
+/** What the table's route answers: every row, on one page. */
+export interface EnvironmentList {
+  results: EnvironmentRow[];
+  total: number;
+}
+
+const ORDER_DIGITS = 2;
+
+/** A stage's place in the pipeline as pages show it: "01" for the first. */
+export function stageOrder(index: number): string {
+  return String(index + 1).padStart(ORDER_DIGITS, "0");
+}
+
+/** A deployment as pages name it: its number, and its commit when it has one. */
+export function deploymentName(deployment: EnvironmentDeployment): string {
+  return deployment.commit
+    ? `#${deployment.number} · ${shortCommit(deployment.commit)}`
+    : `#${deployment.number}`;
+}
+
+/** When a deployment went live, written in the reader's language. */
+export function deployedSince(deployment: EnvironmentDeployment): ComposedText {
+  return {
+    key: "dms_antelope_cloud.environments.deployed",
+    params: { when: { type: "relative", value: deployment.createdAt } },
+  };
+}
+
+/** The line under a state: the deployment that failed, and what keeps the traffic. */
+export function failureLine(
+  environment: EnvironmentDetail,
+): CellSubline | null {
+  const failed = failedTarget(environment);
+  if (!failed) return null;
+  const kept = environment.serving
+    ? ` · #${environment.serving.number} keeps the traffic`
+    : "";
+  return { text: `#${failed.number} failed${kept}`, tone: "error" };
+}
+
+function row(
+  environment: EnvironmentDetail,
+  order: string,
+  environments: readonly EnvironmentDetail[],
+): EnvironmentRow {
+  const { id, name, branch, url, serving, isProtected } = environment;
+  const next = promotionTarget(environments, id);
+  const state = environmentState(environment);
+  return {
+    _id: id,
+    order,
+    name,
+    label: environmentLabel(name),
+    branch: branch ?? "No branch",
+    address: url,
+    serving: serving ? deploymentName(serving) : null,
+    servingSince: serving ? deployedSince(serving) : null,
+    state: state.label,
+    stateTone: state.tone,
+    stateDetail: failureLine(environment),
+    promotesTo: next ? environmentLabel(next.name) : null,
+    isProtected,
+  };
+}
+
+/**
+ * The rows of the Environments page: the pipeline's stages in order, then
+ * the other durable environments.
+ */
+export function environmentRows(
+  environments: readonly EnvironmentDetail[],
+): EnvironmentRow[] {
+  const { stages, others } = pipelineOf(environments);
+  return [
+    ...stages.map((environment, index) =>
+      row(environment, stageOrder(index), environments),
+    ),
+    ...others.map((environment) => row(environment, "", environments)),
+  ];
+}
+
+function unavailableDialog(
+  environments: Exclude<EnvironmentsRead, { kind: "ok" }>,
+): ConfirmDialogSerialized {
+  return serializeConfirmDialog({
+    ...(environments === undefined
+      ? {
+          title: "No AntelopeJS Cloud project",
+          description: "Choose the project this DMS publishes first.",
+        }
+      : UNAVAILABLE[environments.kind]),
+    blocked: true,
+  });
+}
+
+function promotionDialog(
+  environments: readonly EnvironmentDetail[],
+  environmentId: string,
+): ConfirmDialogSerialized {
+  const from = environments.find(({ id }) => id === environmentId);
+  if (!from) {
+    return serializeConfirmDialog({
+      title: "AntelopeJS Cloud has no such environment",
+      description: "It may have been deleted meanwhile.",
+      blocked: true,
+    });
+  }
+  const fromLabel = environmentLabel(from.name);
+  const to = promotionTarget(environments, from.id);
+  if (!to) {
+    return serializeConfirmDialog({
+      title: `${fromLabel} is the last stage`,
+      description: "Nothing comes after it in the pipeline.",
+      blocked: true,
+    });
+  }
+  const toLabel = environmentLabel(to.name);
+  if (!from.serving?.commit) {
+    return serializeConfirmDialog({
+      title: "Nothing to promote",
+      description: `${fromLabel} serves no version built from a commit yet.`,
+      blocked: true,
+    });
+  }
+  const version = deploymentName(from.serving);
+  return serializeConfirmDialog({
+    title: `Promote #${from.serving.number} to ${toLabel}?`,
+    description: `${toLabel} builds and serves what ${fromLabel} serves today: ${version}. The version ${toLabel} serves keeps the traffic until the new one passes its health check.`,
+    icon: "i-ph-arrow-fat-lines-up",
+    confirmLabel: `Promote to ${toLabel}`,
+  });
+}
+
+/** The dialog the Promote button of an environment opens. */
+export function promoteDialog(
+  environments: EnvironmentsRead,
+  environmentId: string,
+): ConfirmDialogSerialized {
+  if (environments?.kind !== "ok") return unavailableDialog(environments);
+  return promotionDialog(environments.value, environmentId);
+}
+
+/** The dialog the New environment button opens: its name, branch and services. */
+export function newEnvironmentDialog(
+  environments: EnvironmentsRead,
+): ConfirmDialogSerialized {
+  if (environments?.kind !== "ok") return unavailableDialog(environments);
+  const { stages, others } = pipelineOf(environments.value);
+  const durable = [...stages, ...others];
+  const production = durable.find(({ name }) => name === "production");
+  return serializeConfirmDialog({
+    title: "New environment",
+    description:
+      "An environment is a branch that AntelopeJS Cloud builds and serves, with its own resources.",
+    icon: "i-ph-stack",
+    confirmLabel: "Create environment",
+    fields: [
+      {
+        id: "name",
+        label: "Name",
+        required: true,
+        type: new DefaultDataTypes.StringType({ placeholder: "staging" }),
+      },
+      {
+        id: "branch",
+        label: "Branch",
+        hint: "The branch AntelopeJS Cloud builds. Empty, it is env/ followed by the name.",
+        type: new DefaultDataTypes.StringType({ placeholder: "env/staging" }),
+      },
+      {
+        id: "cloneFrom",
+        label: "Copy services from",
+        type: new DefaultDataTypes.SelectType({
+          deselectable: true,
+          items: durable.map(({ id, name }) => ({
+            label: environmentLabel(name),
+            value: id,
+          })),
+        }),
+        defaultValue: production?.id ?? null,
+      },
+    ],
+  });
+}

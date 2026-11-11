@@ -24,7 +24,10 @@ import {
 } from "../git/publish-input";
 import { currentJob, startPublish } from "../git/publisher";
 import type { Refusal } from "../git/refusal";
-import { modulePageSlug, navigationEntry } from "./navigation";
+import { RESOURCES_ROUTES, resourcesRoute } from "../resources/routes";
+import { DEPLOYMENTS_ROUTES } from "./deployments";
+import { navigationEntry } from "./navigation";
+import { modulePageSlug } from "./slugs";
 
 const SUMMARY_ROUTE = "/summary";
 const PUBLISH_ROUTE = "/publish";
@@ -32,6 +35,7 @@ const REFUSAL_ROUTE = "/refusal";
 const SLUG = modulePageSlug("changes");
 const SUMMARY_URL = pageRoutePath(SLUG, SUMMARY_ROUTE);
 const PUBLISH_URL = pageRoutePath(SLUG, PUBLISH_ROUTE);
+const DEPLOYMENTS_SLUG = modulePageSlug("deployments");
 const FILES_SPAN = 2;
 
 /** The banner title of each refusal that comes from the repository itself. */
@@ -80,6 +84,12 @@ export class ChangesPage extends PageController(
             summaryUrl: SUMMARY_URL,
             publishUrl: PUBLISH_URL,
             statusUrl: PUBLISH_URL,
+            publishNoteUrl: resourcesRoute(RESOURCES_ROUTES.publishNote),
+            cloudStepsUrl: pageRoutePath(
+              DEPLOYMENTS_SLUG,
+              DEPLOYMENTS_ROUTES.publishSteps,
+            ),
+            deploymentsUrl: DEPLOYMENTS_SLUG,
           })
           .meta({
             name: "$dms_antelope_cloud.publish_form.name",

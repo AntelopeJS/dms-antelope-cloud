@@ -1,9 +1,15 @@
 import { join } from "node:path";
-import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import {
+  type APIRequestContext,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { z } from "zod";
 import { API_ORIGIN, SETUP_TOKEN } from "./stack";
 
-const OWNER = {
+/** The platform owner every spec signs in as. */
+export const OWNER = {
   firstName: "Test",
   lastName: "Owner",
   email: "owner@test.local",
@@ -48,4 +54,12 @@ export async function signIn(page: Page): Promise<void> {
   await page.getByRole("textbox", { name: "Password" }).fill(OWNER.password);
   await page.getByRole("button", { name: "Login" }).click();
   await expect(page).toHaveURL(/\/modules\/antelope-cloud\/overview$/);
+}
+
+/** The value a key-value row of the page shows for `label`. */
+export function valueOf(page: Page, label: string): Locator {
+  return page
+    .getByRole("term")
+    .filter({ hasText: new RegExp(`^${label}$`) })
+    .locator("xpath=following-sibling::*[1]");
 }

@@ -54,7 +54,7 @@ function environmentList() {
   return NavCardGrid({
     title: "Environments",
     description:
-      "Choose the environment whose resources you want to see. Antelope Cloud runs a set of databases for each one.",
+      "Choose the environment whose resources you want to see. AntelopeJS Cloud runs a set of databases for each one.",
     fetchUrl: resourcesRoute(RESOURCES_ROUTES.environments),
     realtimeTopic: TOPICS,
     columns: CARD_COLUMNS,
@@ -86,7 +86,7 @@ function keyValues(
 }
 
 /**
- * What Antelope Cloud runs for each environment of the connected project,
+ * What AntelopeJS Cloud runs for each environment of the connected project,
  * derived from the modules in the running project's `antelope.config.ts`, and
  * the plan to review before a version adds a resource.
  */
@@ -106,7 +106,7 @@ export class ResourcesPage extends PageController(
     field: "ready",
     fallback: {
       title: "Nothing to show",
-      description: "Antelope Cloud has nothing to show for this project yet.",
+      description: "AntelopeJS Cloud has nothing to show for this project yet.",
       icon: "i-ph-cube",
     },
   })
@@ -117,7 +117,7 @@ export class ResourcesPage extends PageController(
         title: "Resources",
         card: false,
         description:
-          "The databases the environment runs, the ones its next version creates, and the needs Antelope Cloud cannot provide.",
+          "The databases the environment runs, the ones its next version creates, and the needs AntelopeJS Cloud cannot provide.",
       }).child("cards", resourceGrid()),
     )
     .child(
@@ -126,7 +126,7 @@ export class ResourcesPage extends PageController(
         title: "How this is derived",
         card: false,
         description:
-          "Each module of antelope.config.ts and what it becomes on Antelope Cloud: you do not declare infrastructure twice.",
+          "Each module of antelope.config.ts and what it becomes on AntelopeJS Cloud: you do not declare infrastructure twice.",
       }).child("modules", keyValues(RESOURCES_ROUTES.derived, "Modules")),
     )
     .child(

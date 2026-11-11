@@ -1,7 +1,6 @@
 import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-list";
 import type {
-  CommitDeployment,
   Deployment,
   DeploymentDetail,
   RollbackPlan,
@@ -229,6 +228,23 @@ export function stepItems(detail: DeploymentDetail): KeyValueListItem[] {
   });
 }
 
+/** How a failure names the step a deployment stopped at. */
+const FAILED_STEPS: Readonly<Record<StepId, string>> = {
+  queued: "the queue",
+  build: "the build",
+  check: "the health check",
+  switch: "the traffic switch",
+  live: "going live",
+};
+
+/** The title of a cancelled deployment. */
+export const CANCELLED_TITLE = "This deployment was cancelled";
+
+/** "Failed at the health check": the step a failed deployment stopped at. */
+export function failedAt(step: StepId): string {
+  return `Failed at ${FAILED_STEPS[step]}`;
+}
+
 function stillServing(detail: DeploymentDetail): string {
   const environment = detail.environment.name;
   if (detail.serving === null)
@@ -244,18 +260,18 @@ export function failureBanner(detail: DeploymentDetail): BannerContent | null {
   if (detail.phase === "cancelled") {
     return {
       tone: "warning",
-      title: "This deployment was cancelled",
+      title: CANCELLED_TITLE,
       description: stillServing(detail),
     };
   }
   if (detail.phase !== "failed" || detail.failure === null) return null;
   const { step, summary, platform } = detail.failure;
   const retry = platform
-    ? " Antelope Cloud failed, not your code: deploy the same commit again."
+    ? " AntelopeJS Cloud failed, not your code: deploy the same commit again."
     : "";
   return {
     tone: "error",
-    title: `Failed at ${STEP_LABELS[step]}`,
+    title: failedAt(step),
     description: `${summary === null ? "" : `${summary}. `}${stillServing(detail)}${retry}`,
   };
 }
@@ -310,72 +326,5 @@ export function rollbackBanner(
     tone: "info",
     title: "No rollback to this deployment",
     description: `$dms_antelope_cloud.errors.${plan.reason}`,
-  };
-}
-
-/** A Cloud step of a publish, as PR #3's publish route draws it. */
-type PublishStepId = "provision" | "build" | "health" | "switch";
-
-/** How a Cloud step of a publish stands. */
-type PublishStepStatus = "todo" | "running" | "done" | "skipped" | "failed";
-
-/** The Cloud steps of one publish: `waiting` until the Cloud picks its commit up. */
-export interface PublishSteps {
-  readonly state: "waiting" | "following";
-  readonly deploymentId: string | null;
-  readonly steps: readonly {
-    readonly id: PublishStepId;
-    readonly status: PublishStepStatus;
-  }[];
-}
-
-const PUBLISH_STEPS: Readonly<
-  Record<Exclude<PublishStepId, "provision">, StepId>
-> = {
-  build: "build",
-  health: "check",
-  switch: "switch",
-};
-
-const PUBLISH_STATUSES: Readonly<Record<StepState, PublishStepStatus>> = {
-  done: "done",
-  current: "running",
-  todo: "todo",
-  failed: "failed",
-  skipped: "skipped",
-};
-
-const WAITING: PublishSteps = {
-  state: "waiting",
-  deploymentId: null,
-  steps: [
-    { id: "provision", status: "todo" },
-    { id: "build", status: "todo" },
-    { id: "health", status: "todo" },
-    { id: "switch", status: "todo" },
-  ],
-};
-
-/**
- * The four Cloud steps of a publish, read from the deployment of its
- * commit. No Cloud signal reports provisioning: it is skipped once the
- * deployment left the queue, and waits before.
- */
-export function publishSteps(found: CommitDeployment | null): PublishSteps {
-  if (found === null) return WAITING;
-  const states = new Map(stepsOf(found).map(({ id, state }) => [id, state]));
-  const status = (id: StepId) => PUBLISH_STATUSES[states.get(id) ?? "todo"];
-  return {
-    state: "following",
-    deploymentId: found.id,
-    steps: [
-      {
-        id: "provision",
-        status: status("queued") === "running" ? "todo" : "skipped",
-      },
-      { id: "build", status: status(PUBLISH_STEPS.build) },
-      { id: "health", status: status(PUBLISH_STEPS.health) },
-      { id: "switch", status: status(PUBLISH_STEPS.switch) },
-    ],
   };
 }

@@ -31,7 +31,7 @@ interface DialogText {
 
 const UNAVAILABLE: Record<Exclude<VariablesRead["kind"], "ok">, DialogText> = {
   disconnected: {
-    title: "Not connected to Antelope Cloud",
+    title: "Not connected to AntelopeJS Cloud",
     description: "Connect this DMS on the Connection page first.",
   },
   no_project: {
@@ -40,22 +40,22 @@ const UNAVAILABLE: Record<Exclude<VariablesRead["kind"], "ok">, DialogText> = {
       "Choose the project this DMS publishes on the Connection page first.",
   },
   revoked: {
-    title: "Your Antelope Cloud sign-in was revoked",
+    title: "Your AntelopeJS Cloud sign-in was revoked",
     description: "Sign in again on the Connection page.",
   },
   missing: {
-    title: "Antelope Cloud has no such project any more",
+    title: "AntelopeJS Cloud has no such project any more",
     description: "Choose the project this DMS publishes again.",
   },
   unreachable: {
-    title: "Antelope Cloud did not answer",
+    title: "AntelopeJS Cloud did not answer",
     description: "Try again in a moment.",
   },
 };
 
 const GONE: DialogText = {
   title: "This variable is gone",
-  description: "Antelope Cloud no longer lists it here.",
+  description: "AntelopeJS Cloud no longer lists it here.",
 };
 
 function blocked(text: DialogText): ConfirmDialogSerialized {
@@ -104,13 +104,13 @@ function serviceField(
 const VALUE_DIALOGS: DialogTable = {
   wired: (row) => ({
     title: `${row.key} follows ${row.publisherName} · ${row.publishedKey}`,
-    description: `Antelope Cloud sets it from what ${row.publisherName} publishes. Remove it from ${row.serviceName} to provide a value of your own.`,
+    description: `AntelopeJS Cloud sets it from what ${row.publisherName} publishes. Remove it from ${row.serviceName} to provide a value of your own.`,
     icon: "i-ph-link",
     blocked: true,
   }),
   secret: (row) => ({
     title: `Replace ${row.key}`,
-    description: `${where(row)} Antelope Cloud never sends a secret back, so the current value stays hidden.`,
+    description: `${where(row)} AntelopeJS Cloud never sends a secret back, so the current value stays hidden.`,
     icon: "i-ph-lock-key",
     confirmLabel: "Save secret",
     fields: [secretValueField()],
@@ -159,7 +159,7 @@ const VALUE_DIALOGS: DialogTable = {
 
 const REMOVE_WARNINGS: Record<Exclude<RowState, "missing">, string> = {
   wired:
-    "Antelope Cloud stops wiring it; the service no longer receives the resource's value.",
+    "AntelopeJS Cloud stops wiring it; the service no longer receives the resource's value.",
   secret: "The value cannot be recovered.",
   plain: "The service no longer receives this value.",
 };

@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-/** Where the mock Antelope Cloud API of the e2e run listens. */
+/** Where the mock AntelopeJS Cloud API of the e2e run listens. */
 export const MOCK_CLOUD_ORIGIN = "http://127.0.0.1:4010";
 
 /** The in-memory MongoDB of the e2e run. */

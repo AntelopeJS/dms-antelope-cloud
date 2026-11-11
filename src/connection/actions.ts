@@ -1,71 +1,31 @@
 import { createDevice, type DeviceAuthorization } from "@antelopejs/cloud-sdk";
-import { HTTPResult } from "@antelopejs/interface-api";
 import { z } from "zod";
 import { stopFollowing } from "../deployments/follow";
-import { announce } from "./announce";
-import { type CloudRead, endpoint, readCloud } from "./cloud";
+import { setups } from "../setup/store";
+import { announce, announceProject } from "./announce";
+import { endpoint, readCloud } from "./cloud";
 import { DEVICE_NAME, startDeviceFlow } from "./device-flow";
+import {
+  badRequest,
+  CLOUD_UNREACHABLE,
+  type CloudRefusals,
+  conflict,
+  NOT_CONNECTED,
+  refuse,
+  refuseCloud,
+  unprocessable,
+} from "./refusals";
 import { connections } from "./store";
-
-const HTTP_BAD_REQUEST = 400;
-const HTTP_CONFLICT = 409;
-const HTTP_UNPROCESSABLE = 422;
-const HTTP_BAD_GATEWAY = 502;
 
 const projectChoiceSchema = z.object({ projectId: z.string().min(1) });
 
-/** A refusal of an action: its HTTP status and its error code, which names its i18n key. */
-export interface Refusal {
-  readonly status: number;
-  readonly error: string;
-}
-
-const MESSAGE_KEY_PREFIX = "$dms_antelope_cloud.errors.";
-
-export const CLOUD_UNREACHABLE: Refusal = {
-  status: HTTP_BAD_GATEWAY,
-  error: "cloud_unreachable",
+/** How a page refuses a read of a project: a project the workspace lacks is unknown. */
+export const PROJECT_REFUSALS: CloudRefusals = {
+  missing: unprocessable("unknown_project"),
 };
 
-export const CLOUD_REFUSALS = new Map<CloudRead<unknown>["kind"], Refusal>([
-  [
-    "revoked",
-    {
-      status: HTTP_CONFLICT,
-      error: "sign_in_revoked",
-    },
-  ],
-  [
-    "missing",
-    {
-      status: HTTP_UNPROCESSABLE,
-      error: "unknown_project",
-    },
-  ],
-]);
-
-export const NOT_CONNECTED: Refusal = {
-  status: HTTP_CONFLICT,
-  error: "not_connected",
-};
-
-const ALREADY_CONNECTED: Refusal = {
-  status: HTTP_CONFLICT,
-  error: "already_connected",
-};
-
-export const NO_PROJECT_CHOSEN: Refusal = {
-  status: HTTP_BAD_REQUEST,
-  error: "project_required",
-};
-
-/** The error an action throws to refuse with `refusal`: the dashboard translates its message key. */
-export function refuse({ status, error }: Refusal): HTTPResult {
-  return new HTTPResult(status, {
-    error,
-    message: `${MESSAGE_KEY_PREFIX}${error}`,
-  });
-}
+const ALREADY_CONNECTED = conflict("already_connected");
+const NO_PROJECT_CHOSEN = badRequest("project_required");
 
 async function authorizeDevice(): Promise<DeviceAuthorization> {
   try {
@@ -77,7 +37,7 @@ async function authorizeDevice(): Promise<DeviceAuthorization> {
 
 /**
  * Starts a device sign-in for the tenant, in place of a pending or failed
- * one. A signed-in tenant is refused unless Antelope Cloud refuses its token,
+ * one. A signed-in tenant is refused unless AntelopeJS Cloud refuses its token,
  * and so is a tenant signed in while the sign-in starts.
  */
 export async function connect(
@@ -112,8 +72,8 @@ export function parseProjectChoice(body: unknown): ProjectChoice | undefined {
 }
 
 /**
- * Sets the project this DMS publishes, once Antelope Cloud confirms the
- * workspace has it. When Antelope Cloud refuses the token, the open pages
+ * Sets the project this DMS publishes, once AntelopeJS Cloud confirms the
+ * workspace has it. When AntelopeJS Cloud refuses the token, the open pages
  * read the connection again and show the sign-in as revoked.
  */
 export async function chooseProject(
@@ -128,10 +88,10 @@ export async function chooseProject(
     api.readProject(choice.projectId),
   );
   if (project.kind !== "ok") {
-    if (project.kind === "revoked") await announce(tenantId);
-    throw refuse(CLOUD_REFUSALS.get(project.kind) ?? CLOUD_UNREACHABLE);
+    throw await refuseCloud(tenantId, project, PROJECT_REFUSALS);
   }
   await model.setProject(tenantId, project.value.id);
+  await setups().clearCreation(tenantId);
   await announce(tenantId);
 }
 
@@ -139,12 +99,20 @@ export async function chooseProject(
 export async function disconnect(tenantId: string): Promise<void> {
   stopFollowing(tenantId);
   await connections().setProject(tenantId, null);
+  await setups().clearCreation(tenantId);
   await announce(tenantId);
 }
 
-/** Deletes whatever the module stores for the tenant, its token included. */
+/**
+ * Deletes whatever the module stores for the tenant, its token and its
+ * first-run setup included.
+ */
 export async function signOut(tenantId: string): Promise<void> {
   stopFollowing(tenantId);
-  await connections().delete(tenantId);
+  await Promise.all([
+    connections().delete(tenantId),
+    setups().delete(tenantId),
+  ]);
   await announce(tenantId);
+  await announceProject(tenantId);
 }

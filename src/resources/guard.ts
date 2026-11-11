@@ -1,5 +1,5 @@
 import type { GuardFallback } from "@antelopejs/interface-dms/base/guard";
-import { modulePageSlug } from "../pages/navigation";
+import { modulePageSlug } from "../pages/slugs";
 import type { ResourcesRead } from "./read";
 
 /** What the Resources page's `Guard` reads: whether there is anything to show, and why not. */
@@ -19,9 +19,9 @@ interface GuardText {
 
 const GUARD_TEXTS = {
   not_connected: {
-    title: "Not connected to Antelope Cloud",
+    title: "Not connected to AntelopeJS Cloud",
     description:
-      "Connect this DMS to an Antelope Cloud workspace to see what runs for each environment.",
+      "Connect this DMS to an AntelopeJS Cloud workspace to see what runs for each environment.",
     icon: "i-ph-plugs-connected",
   },
   no_project: {
@@ -31,19 +31,19 @@ const GUARD_TEXTS = {
     icon: "i-ph-folder-simple",
   },
   revoked: {
-    title: "Your Antelope Cloud sign-in was revoked",
+    title: "Your AntelopeJS Cloud sign-in was revoked",
     description: "Sign in again to read what runs for each environment.",
     icon: "i-ph-key",
   },
   unreachable: {
-    title: "Antelope Cloud did not answer",
+    title: "AntelopeJS Cloud did not answer",
     description: "Try again in a moment.",
     icon: "i-ph-cloud-slash",
   },
   missing: {
     title: "This project has no environment",
     description:
-      "Antelope Cloud lists no environment for the chosen project, or the project is gone. Choose a project again.",
+      "AntelopeJS Cloud lists no environment for the chosen project, or the project is gone. Choose a project again.",
     icon: "i-ph-magnifying-glass",
   },
 } as const satisfies Record<Unavailable, GuardText>;

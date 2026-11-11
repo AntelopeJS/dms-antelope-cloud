@@ -54,6 +54,7 @@ const jobSchema = z.object({
       origin: z.array(z.object({ ref: z.string(), reached: z.boolean() })),
     })
     .nullable(),
+  commit: z.string().nullable(),
   startedAt: z.string(),
   finishedAt: z.string().nullable(),
 });

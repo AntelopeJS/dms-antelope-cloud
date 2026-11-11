@@ -1,28 +1,63 @@
 {
 	"dms_antelope_cloud": {
 		"errors": {
-			"already_connected": "This workspace is already signed in to Antelope Cloud.",
-			"cloud_unreachable": "Antelope Cloud did not answer. Try again in a moment.",
+			"already_connected": "This workspace is already signed in to AntelopeJS Cloud.",
+			"already_serving": "The next environment already serves this version, so there is nothing to promote.",
+			"branch_of_another_environment": "The next environment tracks the env/ branch of another environment, and a promotion pushes only the branch named after the environment it goes to. Point it at its own env/ branch to promote to it.",
+			"cloud_refused": "AntelopeJS Cloud refused this change.",
+			"cloud_unreachable": "AntelopeJS Cloud did not answer. Try again in a moment.",
+			"commit_not_found": "The repository no longer has this commit, so AntelopeJS Cloud cannot build it.",
+			"commit_not_local": "The repository this DMS publishes does not have the commit to promote. Fetch origin, then promote again.",
+			"environment_limit": "Your plan includes no more environments. Free runs Production only; Hobby adds Staging.",
+			"environment_name_required": "Name the environment.",
+			"environment_name_taken": "This project already has an environment with that name.",
+			"environment_protected": "This environment is protected: AntelopeJS Cloud refuses to delete it.",
+			"environment_required": "Choose an environment.",
+			"invalid_branch": "That is not a branch name git accepts.",
+			"invalid_environment_name": "Name the environment with letters, digits and dashes.",
+			"invalid_project_slug": "Name the project with lowercase letters, digits and dashes.",
+			"invalid_promotion": "AntelopeJS Cloud could not read this promotion.",
+			"invalid_stages": "Tick the environments to add beside Production.",
 			"invalid_variable": "Give the variable a name of letters, digits and underscores, a service and a value.",
-			"not_connected": "This workspace is not signed in to Antelope Cloud.",
+			"no_github_remote": "This project has no GitHub remote. Add one as origin, then apply the plan again.",
+			"no_next_stage": "This environment is the last stage of the pipeline: nothing comes after it.",
+			"no_origin": "The repository this DMS publishes has no origin that answers, so the promotion cannot move the next environment's branch.",
+			"no_project": "This DMS has no AntelopeJS Cloud project yet. Choose one, or create one in the first-run setup.",
+			"no_repository": "This project builds from no repository, so AntelopeJS Cloud has nothing to build the commit from. Apply the first-run setup to link it.",
+			"no_target_services": "No service of the next environment builds from the project's repository, so the promotion has nothing to deploy.",
+			"not_a_repository": "The folder this DMS publishes is not the root of a git repository, so the promotion cannot move the next environment's branch.",
+			"not_an_environment_branch": "The next environment tracks a branch that is not an env/ branch, and publishing moves only env/ branches. Point it at its env/ branch to promote to it.",
+			"not_connected": "This workspace is not signed in to AntelopeJS Cloud.",
+			"nothing_to_promote": "This environment serves no version built from a commit, so there is nothing to promote.",
+			"plan_changed": "The plan changed while it was applied. Apply it again.",
+			"project_limit": "Your plan includes no more projects.",
+			"project_name_required": "Name the project.",
+			"project_published": "This DMS already publishes a project: disconnect it on the Connection page first.",
 			"project_required": "Choose a project.",
+			"project_slug_taken": "This workspace already has a project with that name: link it instead, or choose another name.",
+			"publish_running": "A publish is running. Wait for it to finish, then promote again.",
+			"push_refused": "Origin refused to move the next environment's branch: it moved since this server read it, or this server cannot push there. Promote again.",
+			"repository_not_visible": "AntelopeJS Cloud can't see this repository yet: install the AntelopeJS Cloud GitHub App on it, then apply the plan again.",
 			"resources": {
-				"apply_in_progress": "Antelope Cloud is already applying resources to this environment. Try again in a moment.",
+				"apply_in_progress": "AntelopeJS Cloud is already applying resources to this environment. Try again in a moment.",
 				"over_database_limit": "This environment would pass the database limit of its plan. Remove a database or upgrade the plan.",
 				"over_service_limit": "This environment would pass the service limit of its plan. Remove a service or upgrade the plan.",
 				"preview_environment": "A preview environment cannot run databases on the Free plan. Upgrade the plan or apply to another environment.",
-				"unknown_environment": "Antelope Cloud has no such environment in this project."
+				"unknown_environment": "AntelopeJS Cloud has no such environment in this project."
 			},
 			"rollback_in_progress": "A newer deployment is still rolling out on this environment. Wait until it ends.",
 			"rollback_missing_revision": "A service of this environment has no revision of this deployment to go back to.",
 			"rollback_not_found": "This project ran no such deployment.",
 			"rollback_partial": "Some services went back and others did not. Roll back again to finish.",
 			"rollback_serving": "This environment already runs this deployment.",
-			"sign_in_revoked": "Antelope Cloud refused the stored sign-in. Sign in again.",
-			"unknown_project": "Antelope Cloud has no such project in this workspace.",
-			"unknown_variable": "Antelope Cloud has no such variable on this project any more.",
+			"shared_environment_branch": "Another environment of this project tracks the next environment's branch too, so the push would deploy it as well. Point each environment at its own env/ branch to promote to it.",
+			"sign_in_revoked": "AntelopeJS Cloud refused the stored sign-in. Sign in again.",
+			"unknown_environment": "AntelopeJS Cloud has no such environment in this project.",
+			"unknown_project": "AntelopeJS Cloud has no such project in this workspace.",
+			"unknown_region": "AntelopeJS Cloud does not run projects in that region.",
+			"unknown_variable": "AntelopeJS Cloud has no such variable on this project any more.",
 			"variable_exists": "This service already holds a variable with this name.",
-			"variable_refused": "Antelope Cloud refused this change to the variable."
+			"variable_refused": "AntelopeJS Cloud refused this change to the variable."
 		},
 		"changed_files": {
 			"name": "Changed files",
@@ -34,7 +69,14 @@
 		},
 		"log_viewer": {
 			"name": "Log viewer",
-			"description": "The lines an environment's app prints, streamed live from Antelope Cloud, with a search and a level filter."
+			"description": "The lines an environment's app prints, streamed live from AntelopeJS Cloud, with a search and a level filter."
+		},
+		"environments": {
+			"deployed": "Deployed {when}"
+		},
+		"dashboard_environments": {
+			"name": "What's live",
+			"description": "Each environment of the AntelopeJS Cloud project with the version it serves, its state and its address, read again every 15 seconds."
 		}
 	}
 }

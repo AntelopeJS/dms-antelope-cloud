@@ -77,7 +77,7 @@ interface HeldRow extends RowBase {
  * publishes; `secret` and `plain` were set by hand, `overridden` when another
  * service of the environment holds the same key wired from a resource;
  * `missing` is an `envOverrides` key no service of the environment holds. A
- * secret row has no value: Antelope Cloud never sends one back. `feeds` are
+ * secret row has no value: AntelopeJS Cloud never sends one back. `feeds` are
  * the config paths `envOverrides` maps the key to.
  */
 export type VariableRow =

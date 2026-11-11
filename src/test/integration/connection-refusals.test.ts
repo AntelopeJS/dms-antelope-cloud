@@ -21,7 +21,7 @@ const REFUSALS: Refusal[] = [
       return postRoute("/connect");
     },
     status: 502,
-    text: "Antelope Cloud did not answer. Try again in a moment.",
+    text: "AntelopeJS Cloud did not answer. Try again in a moment.",
   },
   {
     request: "a Connect while the workspace is signed in",
@@ -30,7 +30,7 @@ const REFUSALS: Refusal[] = [
       return postRoute("/connect");
     },
     status: 409,
-    text: "This workspace is already signed in to Antelope Cloud.",
+    text: "This workspace is already signed in to AntelopeJS Cloud.",
   },
   {
     request: "a project choice without a project",
@@ -42,7 +42,7 @@ const REFUSALS: Refusal[] = [
     request: "a project choice while the workspace is not signed in",
     send: () => postRoute("/project", { projectId: "prj-acme-shop" }),
     status: 409,
-    text: "This workspace is not signed in to Antelope Cloud.",
+    text: "This workspace is not signed in to AntelopeJS Cloud.",
   },
   {
     request: "a project choice once the cloud revoked the sign-in",
@@ -52,7 +52,7 @@ const REFUSALS: Refusal[] = [
       return postRoute("/project", { projectId: "prj-acme-shop" });
     },
     status: 409,
-    text: "Antelope Cloud refused the stored sign-in. Sign in again.",
+    text: "AntelopeJS Cloud refused the stored sign-in. Sign in again.",
   },
   {
     request: "a project the workspace does not have",
@@ -61,7 +61,7 @@ const REFUSALS: Refusal[] = [
       return postRoute("/project", { projectId: "prj-unknown" });
     },
     status: 422,
-    text: "Antelope Cloud has no such project in this workspace.",
+    text: "AntelopeJS Cloud has no such project in this workspace.",
   },
 ];
 

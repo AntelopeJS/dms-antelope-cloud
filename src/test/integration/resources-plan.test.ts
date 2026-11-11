@@ -74,7 +74,7 @@ describe("Resources page plan", () => {
       {
         icon: "i-ph-prohibit",
         label:
-          "PostgreSQL for @antelopejs/postgres: Antelope Cloud cannot provide it",
+          "PostgreSQL for @antelopejs/postgres: AntelopeJS Cloud cannot provide it",
       },
     ]);
     assert.equal(
@@ -151,7 +151,7 @@ describe("Resources page plan", () => {
 
     const dialog = await readPlanDialog("production");
 
-    assert.equal(dialog.title, "Your Antelope Cloud sign-in was revoked");
+    assert.equal(dialog.title, "Your AntelopeJS Cloud sign-in was revoked");
     assert.equal(dialog.blocked, true);
   });
 });

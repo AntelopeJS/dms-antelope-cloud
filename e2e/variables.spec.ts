@@ -6,6 +6,7 @@ import {
   connectProject,
   ensureOwner,
   saveProof,
+  sidebarLink,
   signInAsOwner,
 } from "./support";
 
@@ -19,7 +20,7 @@ const OVERVIEW = "/modules/antelope-cloud/overview";
 
 /** Signs the workspace out when an earlier spec left it signed in, then returns to the overview. */
 async function signOutIfConnected(page: Page): Promise<void> {
-  await page.getByRole("link", { name: "Connection" }).click();
+  await sidebarLink(page, "Connection").click();
   const signOut = page.getByRole("button", { name: "Sign out" });
   await expect(
     page.getByRole("button", { name: "Connect", exact: true }).or(signOut),
@@ -83,7 +84,7 @@ test("the owner reads each environment's variables and replaces a secret it neve
   });
 
   await test.step("Variables warns about the playground's hardcoded secrets", async () => {
-    await page.getByRole("link", { name: "Variables" }).click();
+    await sidebarLink(page, "Variables").click();
     await expect(
       page.getByText("3 secrets hardcoded in antelope.config.ts"),
     ).toBeVisible();
@@ -138,12 +139,12 @@ test("the owner reads each environment's variables and replaces a secret it neve
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Replace STRIPE_SECRET_KEY")).toBeVisible();
     await expect(
-      dialog.getByText("Antelope Cloud never sends a secret back"),
+      dialog.getByText("AntelopeJS Cloud never sends a secret back"),
     ).toBeVisible();
     await dialog.getByLabel("Value").fill(secret);
     await saveProof(page, "variables-set-value");
     await dialog.getByRole("button", { name: "Save secret" }).click();
-    await expect(page.getByText("Value saved")).toBeVisible();
+    await expect(page.getByText("Value saved", { exact: true })).toBeVisible();
     await expect(dialog).toBeHidden();
     await expect(row).toContainText("Secret · write-only");
     await saveProof(page, "variables-saved");

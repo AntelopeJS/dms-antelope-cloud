@@ -4,13 +4,12 @@ import {
   type ResourcePlanRefusal,
 } from "@antelopejs/cloud-sdk";
 import {
-  CLOUD_REFUSALS,
-  CLOUD_UNREACHABLE,
-  NO_PROJECT_CHOSEN,
+  badRequest,
+  cloudRefusal,
   NOT_CONNECTED,
   type Refusal,
   refuse,
-} from "../connection/actions";
+} from "../connection/refusals";
 import { announce } from "../connection/announce";
 import { readCloud } from "../connection/cloud";
 import type { StoredConnection } from "../connection/store";
@@ -28,6 +27,8 @@ type ApplyAnswer =
   | { kind: "refused"; refusal: ResourcePlanRefusal }
   | { kind: "busy" }
   | { kind: "missing" };
+
+const NO_PROJECT_CHOSEN = badRequest("project_required");
 
 const APPLY_REFUSALS = {
   busy: { status: HTTP_UNAVAILABLE, error: "resources.apply_in_progress" },
@@ -69,7 +70,7 @@ function refusalOf(answer: Exclude<ApplyAnswer, { kind: "applied" }>): Refusal {
 }
 
 /**
- * Asks Antelope Cloud, signed in with the tenant's stored token, to create
+ * Asks AntelopeJS Cloud, signed in with the tenant's stored token, to create
  * the databases the running project's modules need on an environment, named
  * by name or id, or the project's first one. Cloud computes the plan again
  * and refuses before any write when it cannot be applied. The tenant's open
@@ -96,7 +97,7 @@ export async function applyResources(
   if (outcome.kind === "revoked") await announce(tenantId);
   if (outcome.kind === "missing") throw refuse(APPLY_REFUSALS.missing);
   if (outcome.kind !== "ok") {
-    throw refuse(CLOUD_REFUSALS.get(outcome.kind) ?? CLOUD_UNREACHABLE);
+    throw refuse(cloudRefusal(outcome, APPLY_REFUSALS));
   }
   if (outcome.value.kind !== "applied") throw refuse(refusalOf(outcome.value));
   await announceResources(tenantId);

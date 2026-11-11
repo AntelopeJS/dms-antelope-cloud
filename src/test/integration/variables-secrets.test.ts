@@ -82,7 +82,7 @@ async function pageAnswers(): Promise<string[]> {
 describe("Variables page secrets", () => {
   const cloud = withMockCloud();
 
-  it("never sends a secret's value back, nor prints it, even when Antelope Cloud lists it", async () => {
+  it("never sends a secret's value back, nor prints it, even when AntelopeJS Cloud lists it", async () => {
     const secret = `sk_live_${randomUUID()}`;
 
     const { result: answers, lines } = await capturingOutput(async () => {

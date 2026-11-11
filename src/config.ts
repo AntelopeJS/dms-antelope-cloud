@@ -5,10 +5,10 @@ import { deriveSealingKey } from "./connection/seal";
 
 /** The module's options in a project's `antelope.config.ts`. */
 export interface AntelopeCloudConfig {
-  /** Base URL of the Antelope Cloud API. Defaults to `https://api.antelopejs.cloud`. */
+  /** Base URL of the AntelopeJS Cloud API. Defaults to `https://api.antelopejs.cloud`. */
   apiUrl?: string;
   /**
-   * The secret the Antelope Cloud tokens this server stores are encrypted
+   * The secret the AntelopeJS Cloud tokens this server stores are encrypted
    * with: at least 32 characters. Required. Changing it makes the stored
    * tokens unreadable, so every workspace signs in again.
    */
@@ -19,6 +19,13 @@ export interface AntelopeCloudConfig {
    * working directory, which is also the default.
    */
   repositoryPath?: string;
+  /**
+   * How the module follows the deployment a promotion starts, so that open
+   * pages show it build, then serve or fail: it reads the environment every
+   * `intervalMs` milliseconds, for at most `limitMs`. Defaults to every 5
+   * seconds for 10 minutes.
+   */
+  promotionFollow?: { intervalMs?: number; limitMs?: number };
 }
 
 /** The module's options, parsed once at startup. */
@@ -29,6 +36,11 @@ export interface AntelopeCloudSettings {
   readonly sealingKey: KeyObject;
   /** Absolute path of the project's git work tree. */
   readonly repositoryPath: string;
+  /** How often and how long the module reads an environment it promoted to, in milliseconds. */
+  readonly promotionFollow: {
+    readonly intervalMs: number;
+    readonly limitMs: number;
+  };
 }
 
 const DEFAULT_API_URL = "https://api.antelopejs.cloud";
@@ -58,11 +70,34 @@ function parseSecretKey(secretKey: string | undefined): KeyObject {
   return deriveSealingKey(parsed.data);
 }
 
+const FOLLOW_INTERVAL_MS = 5_000;
+const FOLLOW_LIMIT_MS = 600_000;
+
+const promotionFollowSchema = z
+  .object({
+    intervalMs: z.number().int().positive().default(FOLLOW_INTERVAL_MS),
+    limitMs: z.number().int().positive().default(FOLLOW_LIMIT_MS),
+  })
+  .default({});
+
+function parsePromotionFollow(
+  promotionFollow: AntelopeCloudConfig["promotionFollow"],
+): AntelopeCloudSettings["promotionFollow"] {
+  const parsed = promotionFollowSchema.safeParse(promotionFollow);
+  if (!parsed.success) {
+    throw new Error(
+      "antelope-cloud: the promotionFollow option takes positive whole numbers of milliseconds",
+    );
+  }
+  return parsed.data;
+}
+
 /**
  * Parses the module's options.
  *
  * @throws When `apiUrl` is not an absolute http or https URL, or `secretKey`
- * is missing or shorter than 32 characters.
+ * is missing or shorter than 32 characters, or `promotionFollow` holds
+ * other than positive whole numbers.
  */
 export function parseConfig(
   config: AntelopeCloudConfig,
@@ -71,6 +106,7 @@ export function parseConfig(
     apiUrl: parseApiUrl(config.apiUrl ?? DEFAULT_API_URL),
     sealingKey: parseSecretKey(config.secretKey),
     repositoryPath: resolve(config.repositoryPath ?? "."),
+    promotionFollow: parsePromotionFollow(config.promotionFollow),
   };
 }
 

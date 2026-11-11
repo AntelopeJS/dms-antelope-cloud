@@ -168,7 +168,7 @@ describe("Variables page dialogs", () => {
       [wired.title, wired.description],
       [
         "Remove MONGODB_URL from web on production?",
-        "Antelope Cloud stops wiring it; the service no longer receives the resource's value.",
+        "AntelopeJS Cloud stops wiring it; the service no longer receives the resource's value.",
       ],
     );
     assert.deepEqual(
@@ -204,7 +204,7 @@ describe("Variables page without the project", () => {
     {
       state: "not connected",
       reach: () => Promise.resolve(),
-      title: "Not connected to Antelope Cloud",
+      title: "Not connected to AntelopeJS Cloud",
     },
     {
       state: "signed in without a project",
@@ -217,7 +217,7 @@ describe("Variables page without the project", () => {
         await connectProject(cloud());
         cloud().revokeTokens();
       },
-      title: "Your Antelope Cloud sign-in was revoked",
+      title: "Your AntelopeJS Cloud sign-in was revoked",
     },
     {
       state: "connected while the cloud is down",
@@ -225,7 +225,7 @@ describe("Variables page without the project", () => {
         await connectProject(cloud());
         await cloud().close();
       },
-      title: "Antelope Cloud did not answer",
+      title: "AntelopeJS Cloud did not answer",
     },
   ];
 

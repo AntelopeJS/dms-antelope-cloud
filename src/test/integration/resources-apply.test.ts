@@ -88,7 +88,7 @@ describe("Resources page apply", () => {
     assert.equal(apply.status, 503);
     assert.equal(
       englishText(refusal.message),
-      "Antelope Cloud is already applying resources to this environment. Try again in a moment.",
+      "AntelopeJS Cloud is already applying resources to this environment. Try again in a moment.",
     );
   });
 
@@ -101,7 +101,7 @@ describe("Resources page apply", () => {
     assert.equal(apply.status, 422);
     assert.equal(
       englishText(refusal.message),
-      "Antelope Cloud has no such environment in this project.",
+      "AntelopeJS Cloud has no such environment in this project.",
     );
   });
 
@@ -112,7 +112,7 @@ describe("Resources page apply", () => {
     assert.equal(apply.status, 409);
     assert.equal(
       englishText(refusal.message),
-      "This workspace is not signed in to Antelope Cloud.",
+      "This workspace is not signed in to AntelopeJS Cloud.",
     );
     assert.deepEqual(cloud().requests, []);
   });
@@ -127,7 +127,7 @@ describe("Resources page apply", () => {
     assert.equal(apply.status, 409);
     assert.equal(
       englishText(refusal.message),
-      "Antelope Cloud refused the stored sign-in. Sign in again.",
+      "AntelopeJS Cloud refused the stored sign-in. Sign in again.",
     );
   });
 });

@@ -14,7 +14,7 @@ const READ_PATHS = [
   deploymentsPath("/list"),
   deploymentsPath(
     "/publish-steps",
-    `?environment=env-preview&commit=${"c".repeat(40)}`,
+    `?environment=preview&commit=${"c".repeat(40)}`,
   ),
   deploymentPath("dep-production-2", "/facts"),
   deploymentPath("dep-production-2", "/steps"),
@@ -27,7 +27,7 @@ const READ_PATHS = [
 describe("Deployments and Logs secrecy", () => {
   const cloud = withMockCloud();
 
-  it("never sends the workspace's Antelope Cloud token to the browser", async () => {
+  it("never sends the workspace's AntelopeJS Cloud token to the browser", async () => {
     await connectProject(cloud());
 
     const answers = await Promise.all(

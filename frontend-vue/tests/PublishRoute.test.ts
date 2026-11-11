@@ -1,10 +1,56 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import PublishRoute from '../app/components/PublishRoute.vue'
+import type { PublishSteps, StepState } from '../app/types/publishing'
 import { installDms, job, step } from './helpers/dms'
 
 function stepNode(wrapper: ReturnType<typeof mount>, id: string) {
 	return wrapper.find(`[data-testid="route-step-${id}"]`)
+}
+
+const PUSHED = job({
+	status: 'succeeded',
+	commit: '4be81a2'.padEnd(40, '0'),
+	steps: [
+		step('commit', 'done'),
+		step('tag', 'done'),
+		step('move', 'done'),
+		step('push', 'done'),
+	],
+})
+
+const CLOUD_IDS = ['provision', 'build', 'health', 'switch'] as const
+
+function following(
+	outcome: 'running' | 'live' | 'failed',
+	states: StepState[],
+): PublishSteps {
+	return {
+		state: 'following',
+		deploymentId: 'dep-preview-6',
+		deploymentUrl: '/modules/antelope-cloud/deployment/dep-preview-6',
+		steps: CLOUD_IDS.map((id, index) => ({
+			id,
+			status: states[index] ?? 'todo',
+		})),
+		outcome,
+		failure: null,
+	}
+}
+
+/** Each Cloud step as `id state title detail`. */
+function cloudSteps(wrapper: ReturnType<typeof mount>): string[] {
+	return wrapper
+		.find('[data-testid="route-cloud-group"]')
+		.findAll('li')
+		.map((item) =>
+			[
+				item.attributes('data-testid')?.replace('route-cloud-', ''),
+				item.attributes('data-state'),
+				item.find('b').text(),
+				item.find('small').text(),
+			].join(' '),
+		)
 }
 
 describe('PublishRoute', () => {
@@ -12,6 +58,7 @@ describe('PublishRoute', () => {
 		installDms()
 		const wrapper = mount(PublishRoute, {
 			props: {
+				cloud: null,
 				job: job({
 					steps: [
 						step('commit', 'done'),
@@ -39,7 +86,7 @@ describe('PublishRoute', () => {
 
 	it('shows the icon of its own step for a step that has not run', () => {
 		installDms()
-		const wrapper = mount(PublishRoute, { props: { job: job() } })
+		const wrapper = mount(PublishRoute, { props: { cloud: null, job: job() } })
 		const icons = ['commit', 'tag', 'move', 'push'].map((id) =>
 			stepNode(wrapper, id).find('i').attributes('data-icon'),
 		)
@@ -59,6 +106,7 @@ describe('PublishRoute', () => {
 		}
 		const wrapper = mount(PublishRoute, {
 			props: {
+				cloud: null,
 				job: job({
 					steps: [
 						skipped,
@@ -72,40 +120,109 @@ describe('PublishRoute', () => {
 		expect(stepNode(wrapper, 'commit').text()).toContain('nothing to commit')
 	})
 
-	it('keeps the four Antelope Cloud steps muted and marked "Not connected yet"', () => {
+	it('waits for the push, then for AntelopeJS Cloud, before the Cloud reports a deployment', () => {
+		installDms()
+		const pushing = mount(PublishRoute, {
+			props: { cloud: null, job: job() },
+		})
+		const pushed = mount(PublishRoute, {
+			props: { cloud: { state: 'waiting', steps: [] }, job: PUSHED },
+		})
+		expect(cloudSteps(pushing)).toEqual([
+			'provision todo Provision resources After the push',
+			'build todo Build image After the push',
+			'health todo Health check After the push',
+			'switch todo Switch traffic After the push',
+		])
+		expect(cloudSteps(pushed)).toEqual([
+			'provision todo Provision resources Waiting for AntelopeJS Cloud',
+			'build todo Build image Waiting for AntelopeJS Cloud',
+			'health todo Health check Waiting for AntelopeJS Cloud',
+			'switch todo Switch traffic Waiting for AntelopeJS Cloud',
+		])
+	})
+
+	it('draws each Cloud step as the Cloud reports it, with the spinner on the running one', () => {
 		installDms()
 		const wrapper = mount(PublishRoute, {
 			props: {
-				job: job({
-					steps: [
-						step('commit', 'done'),
-						step('tag', 'done'),
-						step('move', 'done'),
-						step('push', 'done'),
-					],
-					status: 'succeeded',
-				}),
+				job: PUSHED,
+				cloud: following('running', ['skipped', 'done', 'running', 'todo']),
 			},
 		})
-		const cloud = wrapper.find('[data-testid="route-cloud-group"]')
-		const titles = cloud.findAll('li').map((item) => item.find('b').text())
-		expect(titles).toEqual([
-			'Provision resources',
-			'Build image',
-			'Health check',
-			'Switch traffic',
+		expect(cloudSteps(wrapper)).toEqual([
+			'provision skipped Provision resources Skipped',
+			'build done Build image Done',
+			'health running Health check In progress',
+			'switch todo Switch traffic Waiting',
 		])
-		for (const item of cloud.findAll('li')) {
-			expect(item.text()).toContain('Not connected yet')
-			expect(item.classes()).toContain('opacity-50')
-		}
-		expect(cloud.find('[data-testid="route-spinner"]').exists()).toBe(false)
+		const health = wrapper.find('[data-testid="route-cloud-health"]')
+		expect(health.find('[data-testid="route-cloud-spinner"]').exists()).toBe(
+			true,
+		)
+		expect(
+			wrapper
+				.find('[data-testid="route-cloud-build"] i')
+				.attributes('data-icon'),
+		).toBe('i-ph-check-light')
+		expect(wrapper.find('[data-testid="route-cloud-failure"]').exists()).toBe(
+			false,
+		)
+	})
+
+	it('says what visitors see and links the deployment when the Cloud deployment failed', () => {
+		installDms()
+		const wrapper = mount(PublishRoute, {
+			props: {
+				job: PUSHED,
+				cloud: {
+					...following('failed', ['skipped', 'done', 'failed', 'skipped']),
+					failure: {
+						title: 'Failed at the health check',
+						visitors:
+							'Visitors still see v15 on Preview: AntelopeJS Cloud kept it serving.',
+					},
+				},
+			},
+		})
+		const failure = wrapper.find('[data-testid="route-cloud-failure"]')
+		expect(failure.find('b').text()).toBe('Failed at the health check')
+		expect(failure.text()).toContain(
+			'Visitors still see v15 on Preview: AntelopeJS Cloud kept it serving.',
+		)
+		expect(
+			failure.find('[data-testid="route-cloud-deployment"]').attributes('href'),
+		).toBe('/modules/antelope-cloud/deployment/dep-preview-6')
+		expect(
+			wrapper
+				.find('[data-testid="route-cloud-health"] i')
+				.attributes('data-icon'),
+		).toBe('i-ph-x-light')
+	})
+
+	it('says why the Cloud steps are not followed, under the group, and leaves them to do', () => {
+		installDms()
+		const message =
+			'No AntelopeJS Cloud environment builds env/qa, so nothing deploys this version.'
+		const wrapper = mount(PublishRoute, {
+			props: {
+				job: PUSHED,
+				cloud: { state: 'unavailable', reason: 'untracked', message },
+			},
+		})
+		expect(wrapper.find('[data-testid="route-cloud-unavailable"]').text()).toBe(
+			message,
+		)
+		expect(cloudSteps(wrapper)[0]).toBe(
+			'provision todo Provision resources Not followed here',
+		)
 	})
 
 	it('shows the log of the running step', () => {
 		installDms()
 		const wrapper = mount(PublishRoute, {
 			props: {
+				cloud: null,
 				job: job({
 					steps: [
 						step('commit', 'done', '$ git commit'),
@@ -125,6 +242,7 @@ describe('PublishRoute', () => {
 		installDms()
 		const wrapper = mount(PublishRoute, {
 			props: {
+				cloud: null,
 				job: job({
 					status: 'succeeded',
 					steps: [
@@ -143,6 +261,7 @@ describe('PublishRoute', () => {
 		installDms()
 		const wrapper = mount(PublishRoute, {
 			props: {
+				cloud: null,
 				job: job({
 					status: 'failed',
 					steps: [
@@ -175,6 +294,7 @@ describe('PublishRoute', () => {
 		installDms()
 		const wrapper = mount(PublishRoute, {
 			props: {
+				cloud: null,
 				job: job({
 					status: 'failed',
 					steps: [
@@ -207,6 +327,7 @@ describe('PublishRoute', () => {
 		installDms()
 		const wrapper = mount(PublishRoute, {
 			props: {
+				cloud: null,
 				job: job({
 					status: 'failed',
 					steps: [
@@ -230,6 +351,7 @@ describe('PublishRoute', () => {
 		installDms()
 		const wrapper = mount(PublishRoute, {
 			props: {
+				cloud: null,
 				job: job({
 					status: 'failed',
 					steps: [
@@ -251,7 +373,7 @@ describe('PublishRoute', () => {
 
 	it('draws no failure alert for a running job', () => {
 		installDms()
-		const wrapper = mount(PublishRoute, { props: { job: job() } })
+		const wrapper = mount(PublishRoute, { props: { cloud: null, job: job() } })
 		expect(wrapper.find('[data-testid="route-failure"]').exists()).toBe(false)
 	})
 })

@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { cloudSettings } from "../config";
 
 const execFileAsync = promisify(execFile);
 
@@ -65,11 +66,20 @@ async function git(cwd: string, args: string[]): Promise<string | null> {
   }
 }
 
-/** The `origin` remote and the current branch of the repository `cwd` is in. */
+/**
+ * The `origin` remote and the current branch of the repository `cwd` is in.
+ * Origin's URL is read as the owner configured it, before an `insteadOf`
+ * mapping rewrites it.
+ */
 export async function readRepository(cwd: string): Promise<Repository> {
   const [remote, branch] = await Promise.all([
-    git(cwd, ["remote", "get-url", "origin"]),
+    git(cwd, ["config", "--get", "remote.origin.url"]),
     git(cwd, ["branch", "--show-current"]),
   ]);
   return { remote: remote === null ? null : parseRemote(remote), branch };
+}
+
+/** The repository the module publishes, at its `repositoryPath` option. */
+export function readPublishedRepository(): Promise<Repository> {
+  return readRepository(cloudSettings().repositoryPath);
 }

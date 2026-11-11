@@ -50,7 +50,7 @@ describe("Deployment page", () => {
     ]);
     assert.deepEqual(failure, {
       tone: "error",
-      title: "Failed at Build image",
+      title: "Failed at the build",
       description: `${BUILD_FAILURE}. preview still serves #4.`,
     });
   });

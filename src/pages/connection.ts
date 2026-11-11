@@ -24,10 +24,11 @@ import {
   connectionRoute,
   type GuardAnswer,
 } from "../connection/content";
-import { readRepository } from "../connection/repository";
+import { readPublishedRepository } from "../connection/repository";
 import { connections, type StoredConnection } from "../connection/store";
 import { type ConnectionView, toView } from "../connection/view";
 import { navigationEntry } from "./navigation";
+import { SETUP_PAGE_SLUG } from "./slugs";
 
 const STATUS_ROWS = 3;
 
@@ -50,7 +51,7 @@ interface Items {
 }
 
 /**
- * How this project reaches Antelope Cloud: the device sign-in, the workspace
+ * How this project reaches AntelopeJS Cloud: the device sign-in, the workspace
  * and project it publishes to, the repository it builds from, and the API it
  * talks to. The workspace's token stays on the server.
  */
@@ -68,8 +69,9 @@ export class ConnectionPage extends PageController(
     fallback: {
       title: "Not connected",
       description:
-        "Connect this DMS to an Antelope Cloud workspace to choose the project it publishes. The workspace token stays encrypted on this server.",
+        "Connect this DMS to an AntelopeJS Cloud workspace to choose the project it publishes. The workspace token stays encrypted on this server.",
       icon: "i-ph-plugs-connected",
+      actions: [{ label: "Start the first-run setup", to: SETUP_PAGE_SLUG }],
     },
   })
     .child(
@@ -94,7 +96,7 @@ export class ConnectionPage extends PageController(
         title: "Repository",
         card: false,
         description:
-          "Antelope Cloud builds each environment from its branch on GitHub.",
+          "AntelopeJS Cloud builds each environment from its branch on GitHub.",
       }).child("details", details(CONNECTION_ROUTES.repository)),
     )
     .child(
@@ -105,7 +107,7 @@ export class ConnectionPage extends PageController(
     );
 
   static status = KeyValueList({
-    title: "Antelope Cloud API",
+    title: "AntelopeJS Cloud API",
     fetchUrl: connectionRoute(CONNECTION_ROUTES.apiStatus),
     skeletonCount: STATUS_ROWS,
   });
@@ -161,7 +163,7 @@ export class ConnectionPage extends PageController(
   @Get(CONNECTION_ROUTES.repository)
   async readRepository(): Promise<Items> {
     return {
-      items: content.repositoryItems(await readRepository(process.cwd())),
+      items: content.repositoryItems(await readPublishedRepository()),
     };
   }
 

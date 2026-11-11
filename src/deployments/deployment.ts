@@ -4,7 +4,7 @@ import type { Phase, StepId } from "./lifecycle";
 export type Trigger = "push" | "promotion" | "rollback" | "upload" | "restart";
 
 /**
- * One deployment Antelope Cloud ran on an environment of the project.
+ * One deployment AntelopeJS Cloud ran on an environment of the project.
  * `number`, `commit`, `branch`, `trigger` and the times are null when the
  * Cloud API does not say.
  */
@@ -92,4 +92,6 @@ export interface CommitDeployment {
   readonly phase: Phase;
   /** The step it got to, read from its builds when the phase does not say. */
   readonly reached: StepId;
+  /** Null unless it failed or was cancelled. */
+  readonly failure: DeploymentFailure | null;
 }

@@ -2,6 +2,7 @@ const ENVIRONMENT_PREFIX = "env/";
 const RELEASE_PREFIX = "release/v";
 const RELEASE_TAG = /^release\/v([1-9]\d{0,8})$/u;
 const ENVIRONMENT_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/u;
+const OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
 const BRANCH_REFS = "refs/heads/";
 const SHORT_SHA = 7;
 const TAG_REFS = "refs/tags/";
@@ -9,6 +10,7 @@ const TAG_REFS = "refs/tags/";
 declare const workBranchBrand: unique symbol;
 declare const releaseTagBrand: unique symbol;
 declare const environmentNameBrand: unique symbol;
+declare const commitIdBrand: unique symbol;
 
 /** A branch the publish commits on: any branch but an `env/*` one. */
 export type WorkBranch = string & { readonly [workBranchBrand]: true };
@@ -21,11 +23,16 @@ export type EnvironmentName = string & {
   readonly [environmentNameBrand]: true;
 };
 
+/** A full commit id, as {@link commitId} reads it. */
+export type CommitId = string & { readonly [commitIdBrand]: true };
+
 /**
  * A ref the publish pushes to origin. A branch or a tag is pushed only as a
  * fast-forward or a creation. An environment branch alone may move to an
  * unrelated commit, and only while origin still holds `lease`, the commit
- * read before the publish started (`null`: origin had no such branch).
+ * read before the publish started (`null`: origin had no such branch). It
+ * gets `commit`, a full commit id, or the local branch of the same name when
+ * `commit` is `null`.
  */
 export type PushTarget =
   | { readonly kind: "branch"; readonly branch: WorkBranch }
@@ -34,6 +41,7 @@ export type PushTarget =
       readonly kind: "environment";
       readonly environment: EnvironmentName;
       readonly lease: string | null;
+      readonly commit: string | null;
     };
 
 function isWorkBranch(name: string): name is WorkBranch {
@@ -48,6 +56,10 @@ function isReleaseTag(name: string): name is ReleaseTag {
 
 function isEnvironmentName(name: string): name is EnvironmentName {
   return ENVIRONMENT_NAME.test(name);
+}
+
+function isCommitId(raw: string): raw is CommitId {
+  return OBJECT_ID.test(raw);
 }
 
 /**
@@ -119,6 +131,16 @@ export function isEnvironmentBranch(branch: string): boolean {
   return branch.startsWith(ENVIRONMENT_PREFIX);
 }
 
+/**
+ * Reads a full commit id, 40 or 64 lowercase hexadecimal digits.
+ *
+ * @returns The id, or `undefined` for anything else, such as a short id or a
+ * ref name.
+ */
+export function commitId(raw: string | null | undefined): CommitId | undefined {
+  return raw && isCommitId(raw) ? raw : undefined;
+}
+
 /** The first characters of a commit id, as git shows it: `4be81a2`. */
 export function shortSha(commit: string): string {
   return commit.slice(0, SHORT_SHA);
@@ -149,12 +171,26 @@ export function tagTarget(name: string): PushTarget {
   return { kind: "tag", tag: releaseTag(name) };
 }
 
-/** An environment branch pushed to origin while origin still holds `lease`. */
+/**
+ * An environment branch pushed to origin while origin still holds `lease`:
+ * to `commit`, or to the local branch of the same name.
+ *
+ * @throws When `commit` is not a full commit id.
+ */
 export function environmentTarget(
   name: string,
   lease: string | null,
+  commit: string | null = null,
 ): PushTarget {
-  return { kind: "environment", environment: environmentName(name), lease };
+  if (commit !== null && !isCommitId(commit)) {
+    throw new Error(`"${commit}" is not a full commit id`);
+  }
+  return {
+    kind: "environment",
+    environment: environmentName(name),
+    lease,
+    commit,
+  };
 }
 
 /** The full ref a target writes on origin, `refs/heads/env/preview`. */
@@ -177,7 +213,11 @@ export function pushArguments(targets: readonly PushTarget[]): string[] {
   );
   const refspecs = targets.map((target) => {
     const ref = targetRef(target);
-    return `${ref}:${ref}`;
+    const source =
+      target.kind === "environment" && target.commit !== null
+        ? target.commit
+        : ref;
+    return `${source}:${ref}`;
   });
   return ["push", "--atomic", "--porcelain", ...leases, "origin", ...refspecs];
 }

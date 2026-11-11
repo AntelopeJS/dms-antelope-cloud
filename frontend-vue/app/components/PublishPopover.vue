@@ -60,7 +60,7 @@ const heading = computed(
 			</p>
 		</div>
 
-		<PublishRoute v-if="job" :job="job" />
+		<PublishRoute v-if="job" :job="job" :cloud="null" />
 
 		<UAlert
 			v-if="notice"

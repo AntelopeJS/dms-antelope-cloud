@@ -1,6 +1,6 @@
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
-import { modulePageSlug } from "../pages/navigation";
+import { modulePageSlug } from "../pages/slugs";
 
 /** The routes of the Resources page, relative to it. */
 export const RESOURCES_ROUTES = {

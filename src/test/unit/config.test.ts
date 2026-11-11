@@ -6,7 +6,7 @@ import { open, seal } from "../../connection/seal";
 const SECRET_KEY = "a-secret-key-of-thirty-two-chars";
 
 describe("apiUrl option", () => {
-  it("defaults to the production Antelope Cloud API", () => {
+  it("defaults to the production AntelopeJS Cloud API", () => {
     assert.equal(
       parseConfig({ secretKey: SECRET_KEY }).apiUrl.href,
       "https://api.antelopejs.cloud/",
@@ -75,4 +75,22 @@ describe("repositoryPath option", () => {
       join(process.cwd(), "projects", "shop"),
     );
   });
+});
+
+describe("promotionFollow option", () => {
+  it("reads a promoted environment every 5 seconds for 10 minutes by default", () => {
+    assert.deepEqual(parseConfig({ secretKey: SECRET_KEY }).promotionFollow, {
+      intervalMs: 5_000,
+      limitMs: 600_000,
+    });
+  });
+
+  for (const promotionFollow of [{ intervalMs: 0 }, { limitMs: 1.5 }]) {
+    it(`rejects ${JSON.stringify(promotionFollow)} at startup, naming the option`, () => {
+      assert.throws(
+        () => parseConfig({ secretKey: SECRET_KEY, promotionFollow }),
+        /promotionFollow/,
+      );
+    });
+  }
 });

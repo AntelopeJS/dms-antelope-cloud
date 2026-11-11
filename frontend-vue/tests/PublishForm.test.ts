@@ -1,33 +1,8 @@
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PublishForm from '../app/components/PublishForm.vue'
-import type { PublishEnvironment } from '../app/types/publishing'
 import { dms, installDms, job, step, summary } from './helpers/dms'
-
-const PROPS = {
-	summaryUrl: '/dms/pages/modules/antelope-cloud/changes/summary',
-	publishUrl: '/dms/pages/modules/antelope-cloud/changes/publish',
-	statusUrl: '/dms/pages/modules/antelope-cloud/changes/publish',
-}
-
-const ENVIRONMENTS: PublishEnvironment[] = [
-	{
-		name: 'preview',
-		branch: 'env/preview',
-		commit: 'a'.repeat(40),
-		version: 15,
-	},
-	{ name: 'qa', branch: 'env/qa', commit: null, version: null },
-]
-
-function form(wrapper: VueWrapper) {
-	return {
-		message: wrapper.find('[data-testid="publish-message"]'),
-		versionName: wrapper.find('[data-testid="publish-version-name"]'),
-		notes: wrapper.find('[data-testid="publish-release-notes"]'),
-		submit: wrapper.find('[data-testid="publish-submit"]'),
-	}
-}
+import { DONE_STEPS, ENVIRONMENTS, form, PROPS } from './helpers/publish-form'
 
 function fetchError(status: number, body: unknown) {
 	return Object.assign(new Error(`status ${status}`), {
@@ -35,13 +10,6 @@ function fetchError(status: number, body: unknown) {
 		data: body,
 	})
 }
-
-const DONE_STEPS = [
-	step('commit', 'done'),
-	step('tag', 'done'),
-	step('move', 'done'),
-	step('push', 'done'),
-]
 
 describe('PublishForm', () => {
 	beforeEach(() => {

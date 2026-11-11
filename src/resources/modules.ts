@@ -19,7 +19,7 @@ function byName(left: string, right: string): number {
 }
 
 /**
- * Sorts a project's module declarations into the packages Antelope Cloud
+ * Sorts a project's module declarations into the packages AntelopeJS Cloud
  * plans for and the modules that run inside the app. A disabled module runs
  * nothing, so it is in neither.
  */

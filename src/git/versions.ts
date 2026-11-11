@@ -13,7 +13,7 @@ import {
   originObject,
 } from "./repository";
 
-/** An `env/<name>` branch: what Antelope Cloud builds for that environment. */
+/** An `env/<name>` branch: what AntelopeJS Cloud builds for that environment. */
 export type Environment = {
   /** The environment's name, `preview`. */
   readonly name: string;
@@ -175,6 +175,17 @@ export function publishedReleases(
   if (origin.kind !== "reachable") return releases;
   return releases.filter(
     (release) => originObject(origin, tagRef(release.tag)) === release.object,
+  );
+}
+
+/** The number of the newest published version whose tagged commit is `commit`, else `null`. */
+export function publishedVersionOf(
+  snapshot: RepositorySnapshot,
+  commit: string,
+): number | null {
+  return (
+    publishedReleases(snapshot).find((release) => release.commit === commit)
+      ?.number ?? null
   );
 }
 

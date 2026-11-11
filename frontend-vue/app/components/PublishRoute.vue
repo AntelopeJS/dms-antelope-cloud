@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { PublishJob, PublishStep } from '../types/publishing'
+import type {
+	PublishJob,
+	PublishStep,
+	PublishSteps,
+	StepState,
+} from '../types/publishing'
 import {
-	CLOUD_STEPS,
+	type CloudStepView,
+	cloudStepViews,
 	failureTitle,
 	isSavedLocally,
 	logStep,
@@ -13,25 +19,37 @@ import {
 
 /**
  * The route of one publish: the four git steps with their live state, the four
- * Antelope Cloud steps as placeholders, the failure when there is one, and the
- * log of the step at work, scrolled within a box of about twelve lines. It
- * draws the `job` it is given and reads nothing.
+ * AntelopeJS Cloud steps as `cloud` reports them, the failure when there is
+ * one, and the log of the step at work, scrolled within a box of about twelve
+ * lines. It draws the `job` and `cloud` it is given and reads nothing.
  */
-const props = defineProps<{ job: PublishJob }>()
+const props = defineProps<{ job: PublishJob; cloud: PublishSteps | null }>()
 
+const cloudSteps = computed(() => cloudStepViews(props.job, props.cloud))
+const cloudFailure = computed(() =>
+	props.cloud?.state === 'following' && props.cloud.failure
+		? { ...props.cloud.failure, url: props.cloud.deploymentUrl }
+		: null,
+)
 const log = computed(() => logStep(props.job))
 const reached = computed(() => reachedRefs(props.job))
 const isFailed = computed(
 	() => props.job.status === 'failed' && props.job.failure !== null,
 )
 
-function stepIcon(step: PublishStep): string {
-	if (step.state === 'todo' || step.state === 'running')
-		return STEP_ICONS[step.id]
-	return STATE_ICONS[step.state]
+function markIcon(state: StepState, idle: string): string {
+	return state === 'todo' || state === 'running' ? idle : STATE_ICONS[state]
 }
 
-const STEP_TONES: Record<PublishStep['state'], string> = {
+function stepIcon(step: PublishStep): string {
+	return markIcon(step.state, STEP_ICONS[step.id])
+}
+
+function cloudIcon(step: CloudStepView): string {
+	return markIcon(step.state, step.icon)
+}
+
+const STEP_TONES: Record<StepState, string> = {
 	todo: 'opacity-60',
 	running: 'border-primary/40 ring-primary/20 ring-2',
 	done: '',
@@ -39,7 +57,7 @@ const STEP_TONES: Record<PublishStep['state'], string> = {
 	failed: 'border-error/40 bg-error/10',
 }
 
-const MARK_TONES: Record<PublishStep['state'], string> = {
+const MARK_TONES: Record<StepState, string> = {
 	todo: 'text-muted',
 	running: 'text-primary border-primary/40',
 	done: 'text-primary bg-primary/10 border-primary/40',
@@ -93,31 +111,68 @@ const MARK_TONES: Record<PublishStep['state'], string> = {
 		<div class="flex flex-col gap-2" data-testid="route-cloud-group">
 			<span class="text-muted flex items-center gap-1.5 text-xs font-medium">
 				<UIcon name="i-ph-cloud-light" class="size-3.5" />
-				On Antelope Cloud
+				On AntelopeJS Cloud
 			</span>
 			<ol class="m-0 grid list-none grid-cols-2 gap-2 p-0">
 				<li
-					v-for="step in CLOUD_STEPS"
+					v-for="step in cloudSteps"
 					:key="step.id"
-					class="border-default bg-default flex min-w-0 items-start gap-2 rounded-md border border-dashed p-2.5 opacity-50"
+					class="border-default bg-default flex min-w-0 items-start gap-2 rounded-md border p-2.5"
+					:class="STEP_TONES[step.state]"
 					:data-testid="`route-cloud-${step.id}`"
+					:data-state="step.state"
 				>
 					<span
-						class="text-muted grid size-[22px] shrink-0 place-items-center rounded-full border text-xs"
+						class="grid size-[22px] shrink-0 place-items-center rounded-full border text-xs"
+						:class="MARK_TONES[step.state]"
 					>
-						<UIcon :name="step.icon" class="size-3.5" />
+						<UIcon
+							v-if="step.state === 'running'"
+							name="i-ph-circle-notch"
+							class="size-3.5 animate-spin"
+							data-testid="route-cloud-spinner"
+						/>
+						<UIcon v-else :name="cloudIcon(step)" class="size-3.5" />
 					</span>
 					<span class="min-w-0 text-[12.5px] leading-tight">
 						<b class="text-highlighted block truncate font-semibold">
 							{{ step.title }}
 						</b>
 						<small class="text-dimmed mt-0.5 block truncate text-[10.5px]">
-							Not connected yet
+							{{ step.detail }}
 						</small>
 					</span>
 				</li>
 			</ol>
+			<p
+				v-if="props.cloud?.state === 'unavailable'"
+				class="text-muted m-0 text-xs"
+				data-testid="route-cloud-unavailable"
+			>
+				{{ props.cloud.message }}
+			</p>
 		</div>
+
+		<UAlert
+			v-if="cloudFailure"
+			color="error"
+			variant="subtle"
+			icon="i-ph-warning-circle-light"
+			:title="cloudFailure.title"
+			data-testid="route-cloud-failure"
+		>
+			<template #description>
+				<p class="m-0">{{ cloudFailure.visitors }}</p>
+				<DmsLink
+					:to="cloudFailure.url"
+					class="text-primary mt-1 inline-flex items-center gap-1 text-[12.5px] font-medium"
+					data-testid="route-cloud-deployment"
+				>
+					View deployment
+					<UIcon name="i-ph-arrow-right-light" class="size-3.5" />
+				</DmsLink>
+			</template>
+		</UAlert>
 
 		<UAlert
 			v-if="isFailed && props.job.failure"

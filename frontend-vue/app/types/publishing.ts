@@ -63,6 +63,8 @@ export interface PublishJob {
 	environment: string
 	steps: PublishStep[]
 	failure: PublishFailure | null
+	/** The commit the publish pushes, known once the commit step ended. */
+	commit: string | null
 	startedAt: string
 	finishedAt: string | null
 }
@@ -92,3 +94,56 @@ export interface PublishInput {
 
 /** The state the navbar chip draws. */
 export type ChipState = 'pending' | 'publishing' | 'published' | 'failed'
+
+/** The four AntelopeJS Cloud steps of a publish, after the git steps. */
+export type CloudStepId = 'provision' | 'build' | 'health' | 'switch'
+
+interface CloudStep {
+	id: CloudStepId
+	status: StepState
+}
+
+/**
+ * The Cloud steps of one publish, as the Deployments page's
+ * `publish-steps` route answers them.
+ */
+export type PublishSteps =
+	| {
+			state: 'unavailable'
+			reason: 'not_connected' | 'no_project' | 'untracked' | 'unreachable'
+			message: string
+	  }
+	| { state: 'waiting'; steps: CloudStep[] }
+	| {
+			state: 'following'
+			deploymentId: string
+			deploymentUrl: string
+			steps: CloudStep[]
+			outcome: 'running' | 'live' | 'failed'
+			failure: { title: string; visitors: string } | null
+	  }
+
+/** What the next version adds to an environment, as the Resources page's `publish-note` route answers it. */
+export interface PublishNote {
+	tone?: string
+	title?: string
+	description?: string
+	icon?: string
+	actions?: { label: string; to?: string }[]
+}
+
+/** One environment and what it serves, for the "What's live" widget. */
+export interface EnvironmentLive {
+	id: string
+	name: string
+	label: string
+	version: string | null
+	state: 'live' | 'building' | 'sleeping' | 'failed' | 'waiting' | 'unknown'
+	url: string | null
+	logsUrl: string
+}
+
+/** What the "What's live" widget's route answers. */
+export type EnvironmentsLive =
+	| { state: 'unavailable'; message: string }
+	| { state: 'ok'; environments: EnvironmentLive[] }

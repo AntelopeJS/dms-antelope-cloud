@@ -10,12 +10,12 @@ const healthSchema = z.object({
   revision: z.string().nullable(),
 });
 
-/** What a probe of the Antelope Cloud API found. */
+/** What a probe of the AntelopeJS Cloud API found. */
 export type CloudStatus =
   | { state: "online"; revision: string | null }
   | { state: "unreachable"; reason: string };
 
-/** Asks the health route of the Antelope Cloud API whether the API is up. */
+/** Asks the health route of the AntelopeJS Cloud API whether the API is up. */
 export async function probeCloud(apiUrl: URL): Promise<CloudStatus> {
   let response: Response;
   try {
@@ -39,7 +39,7 @@ export async function probeCloud(apiUrl: URL): Promise<CloudStatus> {
   if (!health.success) {
     return {
       state: "unreachable",
-      reason: "Not an Antelope Cloud health answer",
+      reason: "Not an AntelopeJS Cloud health answer",
     };
   }
   return { state: "online", revision: health.data.revision };

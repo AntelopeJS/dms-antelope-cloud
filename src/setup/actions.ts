@@ -1,0 +1,181 @@
+import { z } from "zod";
+import { PROJECT_REFUSALS } from "../connection/actions";
+import { announceProject } from "../connection/announce";
+import { readCloud } from "../connection/cloud";
+import {
+  badRequest,
+  callOrRefuse,
+  conflict,
+  NOT_CONNECTED,
+  refuse,
+} from "../connection/refusals";
+import { readPublishedRepository } from "../connection/repository";
+import { connections, type StoredConnection } from "../connection/store";
+import { toView } from "../connection/view";
+import { slugify } from "../slug";
+import {
+  type SetupFacts,
+  type SetupProject,
+  type SetupState,
+  setupSteps,
+} from "./steps";
+import { EXTRA_STAGES, setups, type StoredSetup } from "./store";
+
+const PROJECT_NAME_REQUIRED = badRequest("project_name_required");
+const PROJECT_REQUIRED = conflict("project_required");
+const PROJECT_SLUG_TAKEN = conflict("project_slug_taken");
+const INVALID_STAGES = badRequest("invalid_stages");
+const PROJECT_PUBLISHED = conflict("project_published");
+
+const newProjectSchema = z.object({
+  slug: z.string(),
+  region: z.string().min(1),
+});
+
+const existingProjectSchema = z.object({ projectId: z.string().min(1) });
+
+const stagesSchema = z.object({
+  preview: z.boolean().nullish(),
+  staging: z.boolean().nullish(),
+});
+
+/** What the New project dialog sends. */
+export type NewProjectInput = z.infer<typeof newProjectSchema>;
+
+/** Reads the body of the New project dialog. */
+export function parseNewProject(body: unknown): NewProjectInput | undefined {
+  return newProjectSchema.safeParse(body).data;
+}
+
+/** What the Link existing project dialog sends. */
+export type ExistingProjectInput = z.infer<typeof existingProjectSchema>;
+
+/** Reads the body of the Link existing project dialog. */
+export function parseExistingProject(
+  body: unknown,
+): ExistingProjectInput | undefined {
+  return existingProjectSchema.safeParse(body).data;
+}
+
+/** What the Environments dialog sends: whether each stage is ticked. */
+export type StagesInput = z.infer<typeof stagesSchema>;
+
+/** Reads the body of the Environments dialog. */
+export function parseStages(body: unknown): StagesInput | undefined {
+  return stagesSchema.safeParse(body).data;
+}
+
+async function requirePlannable(tenantId: string, projectId?: string) {
+  const stored = await connections().read(tenantId);
+  if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
+  if (stored.projectId !== null && stored.projectId !== projectId) {
+    throw refuse(PROJECT_PUBLISHED);
+  }
+  return stored;
+}
+
+/**
+ * Plans a new project, named by the dialog's `slug` and placed in its
+ * `region`. Nothing is created on AntelopeJS Cloud before the plan is applied.
+ *
+ * @throws The refusal of a name a project of the workspace already has, or of
+ * a DMS that publishes a project already.
+ */
+export async function planNewProject(
+  tenantId: string,
+  input: NewProjectInput | undefined,
+): Promise<void> {
+  const slug = input ? slugify(input.slug) : "";
+  if (!input || slug === "") throw refuse(PROJECT_NAME_REQUIRED);
+  const { projects } = await callOrRefuse(
+    await requirePlannable(tenantId),
+    (api) => api.listProjects(),
+    PROJECT_REFUSALS,
+  );
+  if (projects.some((project) => project.slug === slug)) {
+    throw refuse(PROJECT_SLUG_TAKEN);
+  }
+  await setups().chooseProject(tenantId, {
+    kind: "new",
+    slug,
+    region: input.region,
+  });
+  await announceProject(tenantId);
+}
+
+/**
+ * Plans to publish a project the workspace has, once AntelopeJS Cloud confirms
+ * it. The connection uses it once the plan is applied.
+ *
+ * @throws The refusal of a DMS that publishes another project already.
+ */
+export async function planExistingProject(
+  tenantId: string,
+  input: ExistingProjectInput | undefined,
+): Promise<void> {
+  if (!input) throw refuse(badRequest("project_required"));
+  const project = await callOrRefuse(
+    await requirePlannable(tenantId, input.projectId),
+    (api) => api.readProject(input.projectId),
+    PROJECT_REFUSALS,
+  );
+  await setups().chooseProject(tenantId, {
+    kind: "existing",
+    projectId: project.id,
+  });
+  await announceProject(tenantId);
+}
+
+/**
+ * Plans the stages the dialog ticks beside Production.
+ *
+ * @throws The refusal of a body that is not the dialog's: the stages chosen
+ * stay as they were.
+ */
+export async function planStages(
+  tenantId: string,
+  ticked: StagesInput | undefined,
+): Promise<void> {
+  if (!ticked) throw refuse(INVALID_STAGES);
+  const stages = EXTRA_STAGES.filter((stage) => ticked[stage] === true);
+  if (!(await setups().chooseEnvironments(tenantId, stages))) {
+    throw refuse(PROJECT_REQUIRED);
+  }
+  await announceProject(tenantId);
+}
+
+async function resolveProject(
+  stored: StoredConnection | undefined,
+  setup: StoredSetup | undefined,
+): Promise<SetupProject | null> {
+  const draft = setup?.project;
+  const planned = draft?.kind === "new" ? { ...draft, isNew: true } : null;
+  if (stored?.state !== "connected") return planned;
+  const projectId =
+    stored.projectId ?? (draft?.kind === "existing" ? draft.projectId : null);
+  if (projectId === null) return planned;
+  const project = await readCloud(stored, (api) => api.readProject(projectId));
+  return project.kind === "ok"
+    ? { slug: project.value.slug, region: project.value.region, isNew: false }
+    : { slug: projectId, region: null, isNew: false };
+}
+
+/**
+ * The tenant's first-run setup: its facts, read from the connection, the
+ * stored plan, the repository the module publishes and AntelopeJS Cloud, the
+ * plan the owner chose, and the steps they give.
+ */
+export async function readSetupState(tenantId: string): Promise<SetupState> {
+  const [stored, setup, repository] = await Promise.all([
+    connections().read(tenantId),
+    setups().read(tenantId),
+    readPublishedRepository(),
+  ]);
+  const facts: SetupFacts = {
+    connection: toView(stored, new Date()),
+    project: await resolveProject(stored, setup),
+    repository,
+    appliedTo: setup?.applied?.projectId ?? null,
+  };
+  return { facts, setup, steps: setupSteps(facts) };
+}

@@ -90,7 +90,7 @@ export function checkRepository(snapshot: RepositorySnapshot): RepositoryCheck {
     return {
       kind: "refused",
       refusal: noOrigin(
-        "This repository has no origin remote. Add the remote Antelope Cloud builds from as origin.",
+        "This repository has no origin remote. Add the remote AntelopeJS Cloud builds from as origin.",
       ),
     };
   }

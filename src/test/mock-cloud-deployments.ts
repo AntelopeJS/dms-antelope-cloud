@@ -1,9 +1,15 @@
 import { z } from "zod";
 import type { MockState, Reply } from "./mock-cloud-api";
+import {
+  type CommitPush,
+  commitPushSchema,
+  deployCommit,
+} from "./mock-cloud-commits";
 import { createFeed, type MockFeed } from "./mock-cloud-feed";
 import { DEFAULT_DEPLOYMENTS, DEFAULT_LOGS } from "./mock-cloud-story";
 
-const STATUSES = [
+/** Every deployment status, in the order a deployment moves through them. */
+export const STATUSES = [
   "queued",
   "building",
   "checking",
@@ -75,6 +81,8 @@ export interface MockDeploymentState {
   rollbacks: { serviceId: string; revisionId: string }[];
   /** One entry per stream open now: `progress <id>` or `logs <serviceId>`. */
   openStreams: string[];
+  /** Whether the build of the next promotion or push fails. */
+  failNextBuild: boolean;
 }
 
 /**
@@ -99,6 +107,8 @@ export interface MockDeployments {
   set(deployments: MockDeployment[]): void;
   /** Moves a deployment to `status`; its open progress streams hear it. */
   advance(deploymentId: string, status: MockStatus): void;
+  /** Starts a queued deployment of a pushed commit and answers its id. */
+  deployCommit(push: CommitPush): string;
   /** Appends a line to a service's logs; its open log streams get it. */
   log(serviceId: string, line: { level: string; message: string }): void;
   /** Ends a service's log streams for good, with the Cloud's `end` event. */
@@ -131,8 +141,9 @@ export const TERMINAL = new Set<MockStatus>([
 export const BUILDING = new Set<MockStatus>(["queued", "building"]);
 const NO_CONTENT: Reply = { status: 204 };
 
+/** Orders deployments newest first, the higher number first among those made at once. */
 export function newestFirst(a: MockDeployment, b: MockDeployment): number {
-  return b.createdAt.localeCompare(a.createdAt);
+  return b.createdAt.localeCompare(a.createdAt) || b.number - a.number;
 }
 
 export function feedOf<T>(
@@ -181,6 +192,7 @@ export function createDeploymentState(
     logReads: [],
     rollbacks: [],
     openStreams: [],
+    failNextBuild: false,
   };
   settle(state);
   for (const [serviceId, lines] of DEFAULT_LOGS) {
@@ -204,6 +216,82 @@ export function environmentDeployments(
   return state.deployments
     .filter((deployment) => deployment.environmentId === environmentId)
     .sort(newestFirst);
+}
+
+/** The number of an environment's next deployment: the Cloud counts them up within each environment. */
+function nextNumber(state: MockDeploymentState, environmentId: string): number {
+  const numbers = environmentDeployments(state, environmentId).map(
+    ({ number }) => number,
+  );
+  return Math.max(0, ...numbers) + 1;
+}
+
+/** A build of `commit` that a promotion or a push asks of an environment. */
+export interface MockBuild {
+  environmentId: string;
+  branch: string | null;
+  /** The services it ships a revision to. */
+  serviceIds: readonly string[];
+  commit: string;
+  trigger: MockTrigger;
+}
+
+const FAILED_BUILD = "The build failed";
+
+/**
+ * Records `build` as a deployment that ended at once: it fails when
+ * {@link MockDeploymentState.failNextBuild} says so, and the environment
+ * keeps serving what it served, else it goes live.
+ */
+export function deploy(
+  state: MockDeploymentState,
+  build: MockBuild,
+): MockDeployment {
+  const number = nextNumber(state, build.environmentId);
+  const failed = state.failNextBuild;
+  state.failNextBuild = false;
+  const now = new Date().toISOString();
+  const deployment: MockDeployment = {
+    id: `dep-${build.environmentId}-${number}`,
+    number,
+    environmentId: build.environmentId,
+    status: failed ? "failed" : "succeeded",
+    trigger: build.trigger,
+    commit: build.commit,
+    branch: build.branch,
+    createdAt: now,
+    finishedAt: now,
+    revisions: failed
+      ? []
+      : build.serviceIds.map((serviceId) => ({
+          serviceId,
+          revisionId: `rev-${serviceId}-${number}`,
+          number,
+        })),
+  };
+  if (failed) deployment.buildFailure = FAILED_BUILD;
+  state.deployments.push(deployment);
+  if (!failed) goLive(state, deployment);
+  return deployment;
+}
+
+/**
+ * Replaces the deployments of the environments `environmentIds` names with
+ * `deployments`; what every environment serves and runs follows again from
+ * the succeeded ones.
+ */
+export function replaceDeployments(
+  state: MockDeploymentState,
+  environmentIds: ReadonlySet<string>,
+  deployments: MockDeployment[],
+): void {
+  state.deployments = [
+    ...state.deployments.filter(
+      ({ environmentId }) => !environmentIds.has(environmentId),
+    ),
+    ...deployments,
+  ];
+  settle(state);
 }
 
 function advance(
@@ -251,7 +339,7 @@ export function rollServiceBack(
   const now = new Date().toISOString();
   const rollback: MockDeployment = {
     id: `dep-rollback-${state.deployments.length + 1}`,
-    number: Math.max(0, ...deployments.map(({ number }) => number)) + 1,
+    number: nextNumber(state, move.environmentId),
     environmentId: move.environmentId,
     status: "succeeded",
     trigger: "rollback",
@@ -274,6 +362,9 @@ export function deploymentControls(state: MockState): MockDeployments {
     },
     advance(deploymentId, status) {
       advance(deployments(), deploymentId, status);
+    },
+    deployCommit(push) {
+      return deployCommit(state, push);
     },
     log(serviceId, line) {
       feedOf(deployments().logs, serviceId).push({
@@ -354,6 +445,17 @@ export const DEPLOYMENT_CONTROLS = new Map<
       deploymentControls(state).advance(deploymentId, status);
       return NO_CONTENT;
     },
+  ],
+  [
+    "POST /__mock/deployments/commit",
+    (state, body) => ({
+      status: 200,
+      body: {
+        deploymentId: deploymentControls(state).deployCommit(
+          commitPushSchema.parse(JSON.parse(body)),
+        ),
+      },
+    }),
   ],
   [
     "POST /__mock/deployments/log",

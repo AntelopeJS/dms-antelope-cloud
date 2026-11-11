@@ -26,6 +26,7 @@ describe('the frontend module', () => {
 				.sort(),
 		).toEqual([
 			'ChangedFiles',
+			'DashboardEnvironments',
 			'LogViewer',
 			'PublishChipIcon',
 			'PublishForm',
