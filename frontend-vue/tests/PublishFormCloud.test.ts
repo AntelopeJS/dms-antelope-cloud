@@ -217,6 +217,49 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		expect(cloudReads()).toBe(6)
 	})
 
+	it('shows the Cloud steps of a new publish as after the push while its git steps run, not those of the publish before', async () => {
+		installDms({ data: summary() })
+		const posted = [PUSHED, NEXT_RUNNING]
+		dms.authFetch.mockImplementation(
+			async (url: string, options?: { method?: string }) => {
+				if (options?.method === 'POST') return { job: posted.shift() }
+				if (url === PROPS.statusUrl) return { job: NEXT_RUNNING }
+				return following('live')
+			},
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+		expect(heading(wrapper)).toBe('v16 is live on Preview')
+		await wrapper.find('[role="dialog"] button').trigger('click')
+
+		await publish(wrapper)
+
+		const switchStep = wrapper.find('[data-testid="route-cloud-switch"]')
+		expect(switchStep.attributes('data-state')).toBe('todo')
+		expect(switchStep.text()).toContain('After the push')
+	})
+
+	it('shows the Cloud steps of a publish started elsewhere as after the push, not those of the publish before', async () => {
+		const stub = installDms({ data: summary() })
+		dms.authFetch.mockImplementation(
+			async (url: string, options?: { method?: string }) => {
+				if (options?.method === 'POST') return { job: PUSHED }
+				if (url === PROPS.statusUrl) return { job: NEXT_RUNNING }
+				return following('live')
+			},
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+		expect(heading(wrapper)).toBe('v16 is live on Preview')
+
+		stub.data.value = summary({ job: NEXT_RUNNING })
+		await flushPromises()
+
+		const switchStep = wrapper.find('[data-testid="route-cloud-switch"]')
+		expect(switchStep.attributes('data-state')).toBe('todo')
+		expect(switchStep.text()).toContain('After the push')
+	})
+
 	it('drops a late answer about the publish before once it follows the next one', async () => {
 		installDms({ data: summary() })
 		const posted = [PUSHED, NEXT_RUNNING]

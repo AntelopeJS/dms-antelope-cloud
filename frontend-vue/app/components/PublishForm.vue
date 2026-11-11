@@ -209,11 +209,21 @@ async function readCloud(
 	)
 }
 
-/** Follows the Cloud steps of a publish this form saw push its commit. */
-function followCloud(pushed: PublishJob): void {
+function forgetCloud(): void {
 	stopFollowing()
 	cloud.value = null
 	cloudLost.value = null
+}
+
+/** Shows a new publish, with its Cloud steps after the push until it pushes. */
+function showNew(next: PublishJob): void {
+	forgetCloud()
+	job.value = next
+}
+
+/** Follows the Cloud steps of a publish this form saw push its commit. */
+function followCloud(pushed: PublishJob): void {
+	forgetCloud()
 	if (pushed.status !== 'succeeded' || pushed.commit === null) return
 	const query = new URLSearchParams({
 		environment: pushed.environment,
@@ -288,8 +298,7 @@ async function poll(failures: number): Promise<void> {
 
 function adopt(latest: PublishJob | null | undefined): void {
 	if (latest?.status !== 'running' || isRunning.value) return
-	stopFollowing()
-	job.value = latest
+	showNew(latest)
 	isInterrupted.value = false
 	schedulePoll(0)
 }
@@ -309,7 +318,7 @@ async function submit(): Promise<void> {
 			method: 'POST',
 			body: buildInput(name),
 		})
-		job.value = answer.job
+		showNew(answer.job)
 		isDialogOpen.value = true
 		if (answer.job.status === 'running') schedulePoll(0)
 		else await finish()
