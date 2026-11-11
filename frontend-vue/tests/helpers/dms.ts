@@ -1,4 +1,4 @@
-import { ref, type Ref } from 'vue'
+import { type MaybeRefOrGetter, ref, type Ref, toValue, watch } from 'vue'
 import { vi } from 'vitest'
 import type {
 	ChangesSummary,
@@ -22,16 +22,71 @@ export interface ApiDataStub {
 	refresh: ReturnType<typeof vi.fn>
 }
 
-/** Installs the DMS globals; every read answers `data`, or fails with `error`. */
+/** What a routed read answers for a URL; throwing makes the read fail. */
+export type ApiRoute = (url: URL) => unknown
+
+/** The URLs the routed reads asked, in order. */
+export const routedReads: string[] = []
+
+function routeOf(
+	routes: Readonly<Record<string, ApiRoute>>,
+	url: string | null | undefined,
+): ApiRoute | undefined {
+	if (url == null) return undefined
+	const { pathname } = new URL(url, 'http://dms.test')
+	return Object.hasOwn(routes, pathname) ? routes[pathname] : undefined
+}
+
+function routedStub(
+	source: MaybeRefOrGetter<string | null | undefined>,
+	routes: Readonly<Record<string, ApiRoute>>,
+): ApiDataStub {
+	const stub: ApiDataStub = {
+		data: ref(null),
+		error: ref(null),
+		refresh: vi.fn().mockResolvedValue(undefined),
+	}
+	watch(
+		() => toValue(source),
+		(url) => {
+			const route = routeOf(routes, url)
+			if (url == null || !route) return
+			routedReads.push(url)
+			try {
+				stub.data.value = route(new URL(url, 'http://dms.test'))
+				stub.error.value = null
+			} catch (error) {
+				stub.error.value = error
+			}
+		},
+		{ immediate: true },
+	)
+	return stub
+}
+
+/**
+ * Installs the DMS globals. A read of a URL whose path `routes` names answers
+ * what its route returns, again each time the URL changes; every other read
+ * answers `data`, or fails with `error`.
+ */
 export function installDms(
-	answer: { data?: unknown; error?: unknown } = {},
+	answer: {
+		data?: unknown
+		error?: unknown
+		routes?: Record<string, ApiRoute>
+	} = {},
 ): ApiDataStub {
 	const stub: ApiDataStub = {
 		data: ref(answer.data ?? null),
 		error: ref(answer.error ?? null),
 		refresh: vi.fn().mockResolvedValue(undefined),
 	}
-	dms.useApiData.mockReturnValue(stub)
+	const routes = answer.routes ?? {}
+	routedReads.length = 0
+	dms.useApiData.mockImplementation(
+		(source: MaybeRefOrGetter<string | null | undefined>) =>
+			routeOf(routes, toValue(source)) ? routedStub(source, routes) : stub,
+	)
 	dms.refreshPageBlocks.mockResolvedValue(undefined)
 	vi.stubGlobal('useApiData', dms.useApiData)
 	vi.stubGlobal('useAuthFetch', () => ({ $authFetch: dms.authFetch }))
@@ -71,6 +126,7 @@ export function job(overrides: Partial<PublishJob> = {}): PublishJob {
 			step('push', 'todo'),
 		],
 		failure: null,
+		commit: null,
 		startedAt: '2026-11-05T10:00:00.000Z',
 		finishedAt: null,
 		...overrides,

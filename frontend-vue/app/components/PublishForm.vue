@@ -4,12 +4,18 @@ import type {
 	ChangesSummary,
 	PublishInput,
 	PublishJob,
+	PublishNote,
+	PublishSteps,
 } from '../types/publishing'
 import {
+	CLOUD_FOLLOW_MS,
+	CLOUD_POLL_MS,
 	environmentLabel,
 	environmentRoute,
+	isCloudSettled,
 	isRetry,
 	pendingNotice,
+	publishHeading,
 	refusalOf,
 	RUNNING_POLL_MS,
 } from '../utils/publish-state'
@@ -17,20 +23,31 @@ import PublishRoute from './PublishRoute.vue'
 
 /**
  * Publishes the working copy as a version: a commit message, an optional
- * version name and release notes, and the environment to deploy to. A version
- * saved locally that origin lacks shows above the form; when the next publish
- * pushes it again, the form asks only for the environment. Submitting
- * posts to `publishUrl`, opens the route of the job in a dialog and reads
- * `statusUrl` until the job is over. A publish already running when the page
- * opens is read the same way.
+ * version name and release notes, and the environment to deploy to, with what
+ * the version adds there read from `publishNoteUrl`. A version saved locally
+ * that origin lacks shows above the form; when the next publish pushes it
+ * again, the form asks only for the environment. Submitting posts to
+ * `publishUrl`, opens the route of the job in a dialog and reads `statusUrl`
+ * until the job is over. A publish already running when the page opens is
+ * read the same way. Once such a publish pushed, the dialog follows its
+ * AntelopeJS Cloud steps from `cloudStepsUrl` until they end.
  */
 const props = defineProps<{
 	summaryUrl: string
 	publishUrl: string
 	statusUrl: string
+	publishNoteUrl: string
+	cloudStepsUrl: string
+	deploymentsUrl: string
 }>()
 
 const MAX_POLL_FAILURES = 5
+
+/** Why the dialog stopped following the Cloud steps before they ended. */
+const CLOUD_LOST: Record<'unreadable' | 'timeout', string> = {
+	unreadable: 'The AntelopeJS Cloud steps could not be read.',
+	timeout: 'AntelopeJS Cloud is still deploying after 20 minutes.',
+}
 
 const { $authFetch } = useAuthFetch()
 const { data: summary, refresh: refreshSummary } =
@@ -47,6 +64,9 @@ const isInterrupted = ref(false)
 const job = ref<PublishJob | null>(null)
 const isDialogOpen = ref(false)
 const isSubmitting = ref(false)
+const cloud = ref<PublishSteps | null>(null)
+const isFollowing = ref(false)
+const cloudLost = ref<keyof typeof CLOUD_LOST | null>(null)
 
 const environment = computed({
 	get: () =>
@@ -61,6 +81,18 @@ const environmentItems = computed(() =>
 		label: env.branch,
 		description: environmentRoute(env, summary.value?.nextVersion.number ?? 0),
 	})),
+)
+const noteUrl = computed(() =>
+	environment.value === null
+		? null
+		: `${props.publishNoteUrl}?environment=${encodeURIComponent(environment.value)}`,
+)
+const { data: noteData, error: noteError } = useApiData<PublishNote | null>(
+	noteUrl,
+	{ default: () => null },
+)
+const note = computed(() =>
+	noteError.value || !noteData.value?.title ? null : noteData.value,
 )
 const isRunning = computed(() => job.value?.status === 'running')
 const isUpToDate = computed(
@@ -96,32 +128,80 @@ const versionHint = computed(() => {
 		: `Tagged as release/v${next}. Leave empty for “Version ${next}”.`
 })
 
-const dialogTitle = computed(() => {
-	const current = job.value
-	if (!current) return ''
-	if (current.status === 'succeeded') {
-		return `v${current.version.number} is published to ${environmentLabel(current.environment)}`
-	}
-	return current.status === 'failed' ? 'Publish failed' : 'Publishing'
-})
-const dialogDescription = computed(() => {
-	const current = job.value
-	if (!current) return ''
-	if (current.status === 'running') {
-		return `${current.version.name} → ${environmentLabel(current.environment)}`
-	}
-	if (current.status !== 'failed') return `Tagged ${current.version.tag}`
-	const failed = current.steps.find(({ id }) => id === current.failure?.step)
-	return failed ? `${failed.title} failed` : ''
-})
+const heading = computed(() =>
+	job.value
+		? publishHeading(job.value, cloud.value, isFollowing.value)
+		: { title: '', description: '' },
+)
+const isBusy = computed(() => isRunning.value || isFollowing.value)
 
 let pollTimer: ReturnType<typeof setTimeout> | undefined
+let cloudTimer: ReturnType<typeof setTimeout> | undefined
 let isMounted = true
 
 onBeforeUnmount(() => {
 	isMounted = false
 	clearTimeout(pollTimer)
+	clearTimeout(cloudTimer)
 })
+
+function stopFollowing(): void {
+	clearTimeout(cloudTimer)
+	isFollowing.value = false
+}
+
+async function readCloud(
+	url: string,
+	deadline: number,
+	failures: number,
+): Promise<void> {
+	let failed = failures
+	try {
+		const answer = await $authFetch<PublishSteps>(url)
+		if (!isMounted || !isFollowing.value) return
+		cloud.value = answer
+		if (isCloudSettled(answer)) {
+			stopFollowing()
+			return
+		}
+		failed = 0
+	} catch {
+		if (!isMounted || !isFollowing.value) return
+		failed += 1
+		if (failed >= MAX_POLL_FAILURES) {
+			stopFollowing()
+			cloudLost.value = 'unreadable'
+			return
+		}
+	}
+	if (Date.now() + CLOUD_POLL_MS > deadline) {
+		stopFollowing()
+		cloudLost.value = 'timeout'
+		return
+	}
+	cloudTimer = setTimeout(
+		() => void readCloud(url, deadline, failed),
+		CLOUD_POLL_MS,
+	)
+}
+
+/** Follows the Cloud steps of a publish this form saw push its commit. */
+function followCloud(pushed: PublishJob): void {
+	stopFollowing()
+	cloud.value = null
+	cloudLost.value = null
+	if (pushed.status !== 'succeeded' || pushed.commit === null) return
+	isFollowing.value = true
+	const query = new URLSearchParams({
+		environment: pushed.environment,
+		commit: pushed.commit,
+	})
+	void readCloud(
+		`${props.cloudStepsUrl}?${query.toString()}`,
+		Date.now() + CLOUD_FOLLOW_MS,
+		0,
+	)
+}
 
 function buildInput(name: string): PublishInput {
 	if (retryTag.value !== null) return { environment: name }
@@ -142,6 +222,7 @@ async function finish(): Promise<void> {
 		versionName.value = ''
 		releaseNotes.value = ''
 	}
+	if (job.value) followCloud(job.value)
 	await refreshPageBlocks()
 }
 
@@ -183,6 +264,7 @@ async function poll(failures: number): Promise<void> {
 
 function adopt(latest: PublishJob | null | undefined): void {
 	if (latest?.status !== 'running' || isRunning.value) return
+	stopFollowing()
 	job.value = latest
 	isInterrupted.value = false
 	schedulePoll(0)
@@ -197,6 +279,7 @@ async function submit(): Promise<void> {
 	isSubmitting.value = true
 	refusalMessage.value = null
 	isInterrupted.value = false
+	stopFollowing()
 	try {
 		const answer = await $authFetch<{ job: PublishJob }>(props.publishUrl, {
 			method: 'POST',
@@ -287,6 +370,28 @@ async function submit(): Promise<void> {
 					/>
 				</UFormField>
 			</template>
+			<UAlert
+				v-if="note"
+				:color="note.tone === 'warning' ? 'warning' : 'info'"
+				variant="subtle"
+				:icon="note.icon ?? 'i-ph-cube'"
+				:title="note.title"
+				data-testid="publish-note"
+			>
+				<template #description>
+					<p class="m-0">{{ note.description }}</p>
+					<DmsLink
+						v-for="action in note.actions?.filter((one) => one.to)"
+						:key="action.label"
+						:to="action.to"
+						class="text-primary mt-1 inline-flex items-center gap-1 text-[12.5px] font-medium"
+						data-testid="publish-note-action"
+					>
+						{{ action.label }}
+						<UIcon name="i-ph-arrow-right-light" class="size-3.5" />
+					</DmsLink>
+				</template>
+			</UAlert>
 			<UFormField label="Deploy to">
 				<URadioGroup
 					v-model="environment"
@@ -302,7 +407,7 @@ async function submit(): Promise<void> {
 				:title="refusalMessage"
 				data-testid="publish-refusal"
 			/>
-			<div>
+			<div class="flex flex-wrap items-center gap-2">
 				<UButton
 					type="submit"
 					icon="i-ph-rocket-launch-light"
@@ -311,23 +416,53 @@ async function submit(): Promise<void> {
 					:loading="isSubmitting"
 					data-testid="publish-submit"
 				/>
+				<UButton
+					v-if="job && !isDialogOpen"
+					color="neutral"
+					variant="ghost"
+					icon="i-ph-list-checks-light"
+					:label="isBusy ? 'Show progress' : 'Show last publish'"
+					data-testid="publish-show"
+					@click="isDialogOpen = true"
+				/>
 			</div>
 		</form>
 
 		<UModal
 			v-model:open="isDialogOpen"
-			:title="dialogTitle"
-			:description="dialogDescription"
+			:title="heading.title"
+			:description="heading.description"
 		>
 			<template #body>
-				<PublishRoute v-if="job" :job="job" />
+				<div class="flex flex-col gap-3">
+					<PublishRoute v-if="job" :job="job" :cloud="cloud" />
+					<UAlert
+						v-if="cloudLost"
+						color="warning"
+						variant="subtle"
+						icon="i-ph-cloud-slash-light"
+						:title="CLOUD_LOST[cloudLost]"
+						data-testid="publish-cloud-lost"
+					>
+						<template #description>
+							<DmsLink
+								:to="props.deploymentsUrl"
+								class="text-primary inline-flex items-center gap-1 text-[12.5px] font-medium"
+								data-testid="publish-cloud-deployments"
+							>
+								Follow it on Deployments
+								<UIcon name="i-ph-arrow-right-light" class="size-3.5" />
+							</DmsLink>
+						</template>
+					</UAlert>
+				</div>
 			</template>
 			<template #footer>
 				<div class="flex w-full items-center justify-end gap-2">
 					<UButton
 						color="neutral"
 						variant="outline"
-						:label="job?.status === 'running' ? 'Run in background' : 'Close'"
+						:label="isBusy ? 'Run in background' : 'Close'"
 						@click="isDialogOpen = false"
 					/>
 				</div>

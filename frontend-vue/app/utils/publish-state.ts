@@ -1,9 +1,11 @@
 import type {
 	ChangesSummary,
 	ChipState,
+	CloudStepId,
 	PublishEnvironment,
 	PublishJob,
 	PublishStep,
+	PublishSteps,
 	Refusal,
 	StepId,
 	StepState,
@@ -14,6 +16,8 @@ export const CHANGES_PAGE_PATH = '/modules/antelope-cloud/changes'
 
 export const IDLE_POLL_MS = 15_000
 export const RUNNING_POLL_MS = 750
+export const CLOUD_POLL_MS = 2_000
+export const CLOUD_FOLLOW_MS = 20 * 60_000
 
 /** Icons of a step that has not run yet. */
 export const STEP_ICONS: Record<StepId, string> = {
@@ -32,9 +36,9 @@ export const STATE_ICONS: Record<
 	skipped: 'i-ph-minus-light',
 }
 
-/** The steps that happen on AntelopeJS Cloud, which no task connects yet. */
-export const CLOUD_STEPS: readonly {
-	id: string
+/** The steps that happen on AntelopeJS Cloud after the push, in order. */
+const CLOUD_STEPS: readonly {
+	id: CloudStepId
 	title: string
 	icon: string
 }[] = [
@@ -47,6 +51,104 @@ export const CLOUD_STEPS: readonly {
 		icon: 'i-ph-arrows-left-right-light',
 	},
 ]
+
+/** What a Cloud step says under its title while it is followed. */
+const CLOUD_DETAILS: Record<StepState, string> = {
+	todo: 'Waiting',
+	running: 'In progress',
+	done: 'Done',
+	skipped: 'Not needed',
+	failed: 'Failed',
+}
+
+/** A Cloud step of the publish dialog: what it draws, whatever the Cloud said. */
+export interface CloudStepView {
+	id: CloudStepId
+	title: string
+	icon: string
+	state: StepState
+	detail: string
+}
+
+/** Whether the git steps pushed the version, so that the Cloud can build it. */
+function isPushed(job: PublishJob): boolean {
+	return job.steps.some((step) => step.id === 'push' && step.state === 'done')
+}
+
+function waitingDetail(job: PublishJob, cloud: PublishSteps | null): string {
+	if (cloud?.state === 'unavailable') return 'Not followed here'
+	return isPushed(job) ? 'Waiting for AntelopeJS Cloud' : 'After the push'
+}
+
+/**
+ * The four Cloud steps of a publish: each as the Cloud reports it while its
+ * deployment is followed, else still to do, waiting for the push or for the
+ * Cloud.
+ */
+export function cloudStepViews(
+	job: PublishJob,
+	cloud: PublishSteps | null,
+): CloudStepView[] {
+	const reported = new Map(
+		cloud?.state === 'following'
+			? cloud.steps.map((step) => [step.id, step.status])
+			: [],
+	)
+	return CLOUD_STEPS.map((step) => {
+		const state = reported.get(step.id)
+		return state === undefined
+			? { ...step, state: 'todo', detail: waitingDetail(job, cloud) }
+			: { ...step, state, detail: CLOUD_DETAILS[state] }
+	})
+}
+
+/** The publish dialog's title and description. */
+export interface PublishHeading {
+	title: string
+	description: string
+}
+
+/**
+ * The publish dialog's heading: the git steps' while they run or after they
+ * failed; once pushed, `Publishing` while the Cloud deployment is followed,
+ * then whether it went live or failed; `published` when it is not followed.
+ */
+export function publishHeading(
+	job: PublishJob,
+	cloud: PublishSteps | null,
+	isFollowing: boolean,
+): PublishHeading {
+	const target = environmentLabel(job.environment)
+	const version = `v${job.version.number}`
+	if (job.status === 'running')
+		return {
+			title: 'Publishing',
+			description: `${job.version.name} → ${target}`,
+		}
+	if (job.status === 'failed') {
+		const failed = job.steps.find(({ id }) => id === job.failure?.step)
+		return {
+			title: 'Publish failed',
+			description: failed ? `${failed.title} failed` : '',
+		}
+	}
+	const tagged = `Tagged ${job.version.tag}`
+	if (cloud?.state === 'following' && cloud.outcome === 'live')
+		return { title: `${version} is live on ${target}`, description: tagged }
+	if (cloud?.state === 'following' && cloud.outcome === 'failed')
+		return { title: `${version} failed on ${target}`, description: tagged }
+	if (isFollowing)
+		return { title: 'Publishing', description: `${version} → ${target}` }
+	return { title: `${version} is published to ${target}`, description: tagged }
+}
+
+/** Whether nothing more comes of a publish's Cloud steps: it went live, failed, or cannot be followed. */
+export function isCloudSettled(cloud: PublishSteps): boolean {
+	return (
+		cloud.state === 'unavailable' ||
+		(cloud.state === 'following' && cloud.outcome !== 'running')
+	)
+}
 
 /** Refusals of the summary route that leave the chip without anything to say. */
 const UNUSABLE_REPOSITORY_CODES: ReadonlySet<string> = new Set([

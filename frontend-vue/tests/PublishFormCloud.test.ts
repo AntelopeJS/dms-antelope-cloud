@@ -1,0 +1,198 @@
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import PublishForm from '../app/components/PublishForm.vue'
+import type { PublishSteps } from '../app/types/publishing'
+import { dms, installDms, job, summary } from './helpers/dms'
+import { DONE_STEPS, form, PROPS } from './helpers/publish-form'
+
+describe('PublishForm AntelopeJS Cloud steps', () => {
+	beforeEach(() => {
+		vi.useFakeTimers()
+	})
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	const COMMIT = '4be81a2'.padEnd(40, '0')
+	const PUSHED = job({
+		status: 'succeeded',
+		steps: DONE_STEPS,
+		commit: COMMIT,
+		finishedAt: '2026-11-05T10:00:05.000Z',
+	})
+	const STEPS_URL = `${PROPS.cloudStepsUrl}?environment=preview&commit=${COMMIT}`
+
+	function following(
+		outcome: 'running' | 'live' | 'failed',
+		failure: { title: string; visitors: string } | null = null,
+	): PublishSteps {
+		return {
+			state: 'following',
+			deploymentId: 'dep-preview-6',
+			deploymentUrl: '/modules/antelope-cloud/deployment/dep-preview-6',
+			steps: [
+				{ id: 'provision', status: 'skipped' },
+				{ id: 'build', status: 'done' },
+				{
+					id: 'health',
+					status:
+						outcome === 'running'
+							? 'running'
+							: outcome === 'live'
+								? 'done'
+								: 'failed',
+				},
+				{ id: 'switch', status: outcome === 'live' ? 'done' : 'todo' },
+			],
+			outcome,
+			failure,
+		}
+	}
+
+	/** Answers the publish with `PUSHED`, then each Cloud read with the next answer; an Error fails the read. */
+	function cloudAnswers(...answers: (PublishSteps | Error)[]) {
+		const queue = [...answers]
+		dms.authFetch.mockImplementation(async (url: string) => {
+			if (url === PROPS.publishUrl) return { job: PUSHED }
+			const next = queue.length > 1 ? queue.shift() : queue[0]
+			if (next instanceof Error) throw next
+			return next
+		})
+	}
+
+	function cloudReads(): number {
+		return dms.authFetch.mock.calls.filter(([url]) => url === STEPS_URL).length
+	}
+
+	async function publish(wrapper: VueWrapper): Promise<void> {
+		await form(wrapper).message.setValue('Go')
+		await wrapper.find('form').trigger('submit')
+		await flushPromises()
+	}
+
+	function heading(wrapper: VueWrapper): string {
+		return wrapper.find('[role="dialog"] h3').text()
+	}
+
+	it('follows the deployment of the pushed commit every 2 s until it is live, and stops there', async () => {
+		installDms({ data: summary() })
+		cloudAnswers(
+			{ state: 'waiting', steps: [] },
+			following('running'),
+			following('live'),
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+
+		expect(cloudReads()).toBe(1)
+		expect(heading(wrapper)).toBe('Publishing')
+		expect(wrapper.find('[role="dialog"] > p').text()).toBe('v16 → Preview')
+
+		await vi.advanceTimersByTimeAsync(2000)
+		expect(cloudReads()).toBe(2)
+		expect(
+			wrapper
+				.find('[data-testid="route-cloud-health"]')
+				.attributes('data-state'),
+		).toBe('running')
+
+		await vi.advanceTimersByTimeAsync(2000)
+		expect(heading(wrapper)).toBe('v16 is live on Preview')
+		expect(wrapper.find('button[type="button"]').text()).toBe('Close')
+
+		await vi.advanceTimersByTimeAsync(10_000)
+		expect(cloudReads()).toBe(3)
+	})
+
+	it('says the deployment failed, at which step, and what visitors still see', async () => {
+		installDms({ data: summary() })
+		cloudAnswers(
+			following('failed', {
+				title: 'Failed at the health check',
+				visitors:
+					'Visitors still see v15 on Preview: AntelopeJS Cloud kept it serving.',
+			}),
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+
+		expect(heading(wrapper)).toBe('v16 failed on Preview')
+		const failure = wrapper.find('[data-testid="route-cloud-failure"]')
+		expect(failure.find('b').text()).toBe('Failed at the health check')
+		expect(failure.text()).toContain(
+			'Visitors still see v15 on Preview: AntelopeJS Cloud kept it serving.',
+		)
+		await vi.advanceTimersByTimeAsync(10_000)
+		expect(cloudReads()).toBe(1)
+	})
+
+	it('stops after five failed reads in a row, and points to Deployments', async () => {
+		installDms({ data: summary() })
+		cloudAnswers(
+			following('running'),
+			new Error('502'),
+			new Error('502'),
+			new Error('502'),
+			new Error('502'),
+			new Error('502'),
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+		await vi.advanceTimersByTimeAsync(4 * 2000)
+		expect(wrapper.find('[data-testid="publish-cloud-lost"]').exists()).toBe(
+			false,
+		)
+
+		await vi.advanceTimersByTimeAsync(2000)
+		const lost = wrapper.find('[data-testid="publish-cloud-lost"]')
+		expect(lost.find('b').text()).toBe(
+			'The AntelopeJS Cloud steps could not be read.',
+		)
+		expect(
+			lost.find('[data-testid="publish-cloud-deployments"]').attributes('href'),
+		).toBe(PROPS.deploymentsUrl)
+		expect(cloudReads()).toBe(6)
+
+		await vi.advanceTimersByTimeAsync(10_000)
+		expect(cloudReads()).toBe(6)
+	})
+
+	it('keeps following while the dialog is closed, and shows where it got when it opens again', async () => {
+		installDms({ data: summary() })
+		cloudAnswers(following('running'), following('live'))
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+		await wrapper.find('[role="dialog"] button').trigger('click')
+		expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+
+		await vi.advanceTimersByTimeAsync(2000)
+		await wrapper.find('[data-testid="publish-show"]').trigger('click')
+
+		expect(cloudReads()).toBe(2)
+		expect(heading(wrapper)).toBe('v16 is live on Preview')
+	})
+
+	it('gives up following after 20 minutes', async () => {
+		installDms({ data: summary() })
+		cloudAnswers(following('running'))
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+
+		await vi.advanceTimersByTimeAsync(20 * 60_000)
+		const reads = cloudReads()
+		await vi.advanceTimersByTimeAsync(10_000)
+
+		expect(cloudReads()).toBe(reads)
+		expect(wrapper.find('[data-testid="publish-cloud-lost"] b').text()).toBe(
+			'AntelopeJS Cloud is still deploying after 20 minutes.',
+		)
+	})
+
+	it('does not follow a publish that had already ended when the page opened', async () => {
+		installDms({ data: summary({ job: PUSHED }) })
+		mount(PublishForm, { props: PROPS })
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(dms.authFetch).not.toHaveBeenCalled()
+	})
+})
