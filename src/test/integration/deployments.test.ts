@@ -245,7 +245,7 @@ describe("Deployments page gate and publish steps", () => {
       emptyState: {
         title: "No project chosen",
         description:
-          "Choose the Antelope Cloud project this DMS publishes on the Connection page.",
+          "Choose the AntelopeJS Cloud project this DMS publishes on the Connection page.",
         icon: "i-ph-folder-simple",
         actions: [
           {

@@ -144,7 +144,7 @@ describe("Environments page promotion, followed until it serves or fails", () =>
     for (const unsubscribe of unsubscribes) unsubscribe();
   });
 
-  it("tells open pages nothing while Antelope Cloud has not deployed the push, then once Production serves it, and stops reading Production", async () => {
+  it("tells open pages nothing while AntelopeJS Cloud has not deployed the push, then once Production serves it, and stops reading Production", async () => {
     await promoteStaging();
     listenToProjectPages();
     await eventually(
@@ -222,7 +222,7 @@ describe("Environments page promotion", () => {
     cloud().setEnvironments(PROJECT, pipeline(commits, PRODUCTION_BRANCH));
   });
 
-  it("moves origin's env/production to the commit Staging serves, and asks Antelope Cloud for no second build", async () => {
+  it("moves origin's env/production to the commit Staging serves, and asks AntelopeJS Cloud for no second build", async () => {
     const promote = await postTo(
       "environments",
       "/promote?environment=env-staging",
@@ -263,7 +263,7 @@ describe("Environments page promotion", () => {
     );
   });
 
-  it("lists the version Production serves once Antelope Cloud deploys the push", async () => {
+  it("lists the version Production serves once AntelopeJS Cloud deploys the push", async () => {
     await postTo("environments", "/promote?environment=env-staging");
     await deliverPush(cloud());
 
@@ -294,7 +294,7 @@ describe("Environments page promotion", () => {
     );
   });
 
-  it("asks Antelope Cloud to deploy the commit on a Production that tracks no branch, and leaves origin as it is", async () => {
+  it("asks AntelopeJS Cloud to deploy the commit on a Production that tracks no branch, and leaves origin as it is", async () => {
     cloud().setEnvironments(PROJECT, pipeline(commits, null));
 
     const promote = await postTo(

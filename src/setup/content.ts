@@ -87,7 +87,7 @@ const APPLY: BannerButtonAction = {
     title: "Apply the plan?",
     component: Form({
       description:
-        "Antelope Cloud creates what the plan lists. Running it again creates only what is missing.",
+        "AntelopeJS Cloud creates what the plan lists. Running it again creates only what is missing.",
       kind: "action",
       submitUrl: setupRoute(SETUP_ROUTES.apply),
       submitUrlMethod: HttpMethod.post,
@@ -103,7 +103,7 @@ const PROJECT_STEP: BannerContent = {
   icon: "i-ph-folder-simple",
   title: "Choose the project",
   description:
-    "Create a project, or link one this workspace has. Nothing is created on Antelope Cloud before you apply the plan.",
+    "Create a project, or link one this workspace has. Nothing is created on AntelopeJS Cloud before you apply the plan.",
   actions: [
     {
       label: "Create a project",
@@ -150,7 +150,7 @@ function doneStep(
   return {
     tone: "success",
     icon: "i-ph-check-circle",
-    title: `${slug} is ready on Antelope Cloud`,
+    title: `${slug} is ready on AntelopeJS Cloud`,
     description:
       notOnPlan.length === 0
         ? "Its environments exist and build from the repository. Promote a version from the Environments page."
@@ -217,7 +217,7 @@ function stageItem(
   };
 }
 
-/** What applying the plan creates or links on Antelope Cloud, in order. */
+/** What applying the plan creates or links on AntelopeJS Cloud, in order. */
 export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
   const { project, repository } = facts;
   if (!project) return [];
@@ -230,7 +230,7 @@ export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
       type: "mono",
       detail: project.isNew
         ? `Created in ${project.region ?? "the default region"}.`
-        : "Exists on Antelope Cloud.",
+        : "Exists on AntelopeJS Cloud.",
     },
     {
       id: "production",
@@ -248,7 +248,7 @@ export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
           value: remote.label,
           type: "mono",
           detail:
-            "Linked to the project: Antelope Cloud builds each environment from its branch.",
+            "Linked to the project: AntelopeJS Cloud builds each environment from its branch.",
         }
       : {
           id: "repository",
@@ -260,20 +260,20 @@ export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
   ];
 }
 
-/** What Antelope Cloud lets a new project be, as it answers it. */
+/** What AntelopeJS Cloud lets a new project be, as it answers it. */
 export type Onboarding = Awaited<ReturnType<CloudApi["onboardingState"]>>;
 
 const UNAVAILABLE = {
   revoked: {
-    title: "Your Antelope Cloud sign-in was revoked",
+    title: "Your AntelopeJS Cloud sign-in was revoked",
     description: "Sign in again on the Connection page.",
   },
   missing: {
-    title: "Antelope Cloud did not say where projects go",
+    title: "AntelopeJS Cloud did not say where projects go",
     description: "Try again in a moment.",
   },
   unreachable: {
-    title: "Antelope Cloud did not answer",
+    title: "AntelopeJS Cloud did not answer",
     description: "Try again in a moment.",
   },
 } as const;
@@ -285,7 +285,7 @@ export function newProjectDialog(
 ): ConfirmDialogSerialized {
   if (onboarding === undefined) {
     return serializeConfirmDialog({
-      title: "Not connected to Antelope Cloud",
+      title: "Not connected to AntelopeJS Cloud",
       description: "Connect this DMS before you plan a project.",
       blocked: true,
     });
@@ -307,7 +307,7 @@ export function newProjectDialog(
   return serializeConfirmDialog({
     title: "Create a project",
     description:
-      "Nothing is created on Antelope Cloud before you apply the plan.",
+      "Nothing is created on AntelopeJS Cloud before you apply the plan.",
     icon: "i-ph-plus",
     confirmLabel: "Plan this project",
     fields: [

@@ -87,7 +87,7 @@ async function linkedProject(tenantId: string): Promise<LinkedProject> {
 
 /**
  * The environments of the project a stored connection publishes, as
- * Antelope Cloud lists them: `undefined` without a signed-in workspace and
+ * AntelopeJS Cloud lists them: `undefined` without a signed-in workspace and
  * its project.
  */
 export async function readEnvironments(
@@ -109,7 +109,7 @@ function callProject<T>(
 }
 
 /**
- * The environments of the project the tenant publishes, as Antelope Cloud
+ * The environments of the project the tenant publishes, as AntelopeJS Cloud
  * lists them.
  *
  * @throws The refusal of a tenant without a project, or of a failed read.
@@ -138,9 +138,9 @@ export function parseEnvironmentId(raw: unknown): string {
 
 /**
  * What a promotion started: the push of the branch the next stage tracks,
- * which Antelope Cloud deploys, the deployment Antelope Cloud started for
+ * which AntelopeJS Cloud deploys, the deployment AntelopeJS Cloud started for
  * it, or the deployment of the commit already under way, whose id is `null`
- * while Antelope Cloud has not started the one an earlier push asked for.
+ * while AntelopeJS Cloud has not started the one an earlier push asked for.
  */
 export type PromotionAnswer =
   | { readonly via: "push"; readonly branch: string; readonly commit: string }
@@ -219,10 +219,10 @@ async function reachNextStage(
 /**
  * Puts, on the next stage of the pipeline, the commit the environment
  * `fromEnvironmentId` serves. A stage that tracks an `env/<name>` branch gets
- * it by a push of that branch, which Antelope Cloud deploys; a stage that
+ * it by a push of that branch, which AntelopeJS Cloud deploys; a stage that
  * tracks no branch, or whose branch on origin holds the commit already, gets
- * it from Antelope Cloud directly, unless a deployment of it is under way or
- * an earlier promotion pushed it and Antelope Cloud has not started it yet.
+ * it from AntelopeJS Cloud directly, unless a deployment of it is under way or
+ * an earlier promotion pushed it and AntelopeJS Cloud has not started it yet.
  * What the next stage serves keeps the traffic until the new version passes
  * its health check. Promotions that push run one after the other, and none
  * while a publish runs.
@@ -294,7 +294,7 @@ export async function createEnvironment(
   await announceProject(tenantId);
 }
 
-/** Deletes an environment of the project. Antelope Cloud refuses a protected one. */
+/** Deletes an environment of the project. AntelopeJS Cloud refuses a protected one. */
 export async function deleteEnvironment(
   tenantId: string,
   environmentId: string,

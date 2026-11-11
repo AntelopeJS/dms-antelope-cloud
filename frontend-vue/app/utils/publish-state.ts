@@ -32,7 +32,7 @@ export const STATE_ICONS: Record<
 	skipped: 'i-ph-minus-light',
 }
 
-/** The steps that happen on Antelope Cloud, which no task connects yet. */
+/** The steps that happen on AntelopeJS Cloud, which no task connects yet. */
 export const CLOUD_STEPS: readonly {
 	id: string
 	title: string

@@ -40,7 +40,7 @@ const creatingSchema = z.object({
 });
 
 /**
- * The new project runs of apply asked Antelope Cloud to create for this
+ * The new project runs of apply asked AntelopeJS Cloud to create for this
  * plan. `runs` counts the runs whose creation may have made it: those that
  * wait for their answer, and those whose answer was the project or was lost.
  */
@@ -57,7 +57,7 @@ const setupSchema = z.object({
 
 /**
  * The first-run setup of one DMS workspace (tenant), whose id is `_id`:
- * what the owner chose, nothing of which exists on Antelope Cloud before the
+ * what the owner chose, nothing of which exists on AntelopeJS Cloud before the
  * plan is applied. `applied` is `null` until then. `notOnPlan` lists the
  * chosen stages the plan refused at the last apply. `creating` is `null`
  * while no run of apply that may have made the new project counts.
@@ -119,7 +119,7 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
   }
 
   /**
-   * Counts a run of apply that is about to ask Antelope Cloud for the new
+   * Counts a run of apply that is about to ask AntelopeJS Cloud for the new
    * project `slug`, while the plan names it.
    *
    * @returns Whether it counted the run: `false` once the plan names another
@@ -158,7 +158,7 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
 
   /**
    * Stops counting a run whose creation of the new project `slug` did not
-   * make it: Antelope Cloud refused it, or the project with that slug is not
+   * make it: AntelopeJS Cloud refused it, or the project with that slug is not
    * this plan's. The record goes once it counts no run.
    */
   async forgetCreation(tenantId: string, slug: string): Promise<void> {

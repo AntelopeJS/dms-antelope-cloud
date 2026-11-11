@@ -53,7 +53,7 @@ function route(path: string): string {
 }
 
 /**
- * What each environment's app prints, streamed live from Antelope Cloud,
+ * What each environment's app prints, streamed live from AntelopeJS Cloud,
  * one service at a time. The browser reaches the Cloud through this page's
  * stream route only: it never holds the workspace's token.
  */

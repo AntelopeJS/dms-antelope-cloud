@@ -102,7 +102,7 @@ const REFUSALS: Refusal[] = [
     text: "The repository this DMS publishes does not have the commit to promote. Fetch origin, then promote again.",
   },
   ...NOT_COMMIT_IDS.map(([what, serving]): Refusal => ({
-    request: `a promotion of a version Antelope Cloud names by ${what}`,
+    request: `a promotion of a version AntelopeJS Cloud names by ${what}`,
     arrange: async (_repository, commits, cloud) => {
       cloud.setEnvironments(
         PROJECT,
@@ -211,7 +211,7 @@ describe("Environments page promotion refusals", () => {
     );
   });
 
-  it("refuses when origin's env/production moves between its read and the push, and asks Antelope Cloud nothing", async () => {
+  it("refuses when origin's env/production moves between its read and the push, and asks AntelopeJS Cloud nothing", async () => {
     await beforeOriginAnswers(
       repository,
       "receive-pack",

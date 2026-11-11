@@ -69,7 +69,7 @@ const CASES: [string, SetupFacts, SetupStepId, string, string][] = [
     { ...READY, connection: { state: "disconnected" }, project: null },
     "connect",
     "cbbbbb",
-    "Sign in with your Antelope Cloud account",
+    "Sign in with your AntelopeJS Cloud account",
   ],
   [
     "a pending sign-in stays at Connect while the code waits",
@@ -97,28 +97,28 @@ const CASES: [string, SetupFacts, SetupStepId, string, string][] = [
     READY,
     "plan",
     "dddcbb",
-    "Review what Antelope Cloud creates",
+    "Review what AntelopeJS Cloud creates",
   ],
   [
     "a plan applied to the project the workspace publishes is done",
     APPLIED,
     "done",
     "dddddd",
-    "acme-shop is ready on Antelope Cloud",
+    "acme-shop is ready on AntelopeJS Cloud",
   ],
   [
     "a plan applied to another project than the one published is back at Plan",
     { ...APPLIED, connection: connected("prj-acme-news") },
     "plan",
     "dddcbb",
-    "Review what Antelope Cloud creates",
+    "Review what AntelopeJS Cloud creates",
   ],
   [
     "an applied plan whose workspace signed out is back at Connect",
     { ...APPLIED, connection: { state: "disconnected" } },
     "connect",
     "cbbbbb",
-    "Sign in with your Antelope Cloud account",
+    "Sign in with your AntelopeJS Cloud account",
   ],
 ];
 
@@ -147,7 +147,7 @@ describe("first-run setup steps", () => {
         ["Repository", "acme/acme-shop · develop"],
         ["Plan", "Applied"],
         ["Apply", "Done: running it again creates only what is missing"],
-        ["Done", "acme-shop is ready on Antelope Cloud"],
+        ["Done", "acme-shop is ready on AntelopeJS Cloud"],
       ],
     );
   });

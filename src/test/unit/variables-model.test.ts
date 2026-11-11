@@ -175,7 +175,7 @@ describe("variables model", () => {
 });
 
 describe("variables model secrets and row ids", () => {
-  it("keeps no value on a secret row, even one Antelope Cloud answered with a value", () => {
+  it("keeps no value on a secret row, even one AntelopeJS Cloud answered with a value", () => {
     const [row] = deriveRows(
       [
         {

@@ -67,6 +67,6 @@ describe("First-run setup, once the plan is applied", () => {
       [409, PUBLISHED],
       [409, PUBLISHED],
     ]);
-    assert.equal(banner?.title, "acme-blog is ready on Antelope Cloud");
+    assert.equal(banner?.title, "acme-blog is ready on AntelopeJS Cloud");
   });
 });

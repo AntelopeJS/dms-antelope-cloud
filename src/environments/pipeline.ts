@@ -17,7 +17,7 @@ export interface Pipeline {
   /** The environments named after a stage, in stage order. */
   readonly stages: readonly EnvironmentDetail[];
   /**
-   * The other durable environments, in the order Antelope Cloud lists them.
+   * The other durable environments, in the order AntelopeJS Cloud lists them.
    * None of them promotes, nor is promoted to.
    */
   readonly others: readonly EnvironmentDetail[];
@@ -67,8 +67,8 @@ export type RouteRefusal =
 /**
  * How a promotion reaches the environment it goes to. One that alone tracks
  * its own `env/<name>` branch is reached by pushing that branch, which
- * Antelope Cloud deploys (`push`). One that tracks no branch, as the CLI
- * deploys, is reached by asking Antelope Cloud to deploy the commit
+ * AntelopeJS Cloud deploys (`push`). One that tracks no branch, as the CLI
+ * deploys, is reached by asking AntelopeJS Cloud to deploy the commit
  * (`cloud`). Any other is not reached (`refused`).
  */
 export type PromotionRoute =
@@ -119,7 +119,7 @@ export function environmentLabel(name: string): string {
   return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
-/** The branch Antelope Cloud builds an environment named `name` from by default. */
+/** The branch AntelopeJS Cloud builds an environment named `name` from by default. */
 export function defaultBranch(name: string): string {
   return `env/${name}`;
 }

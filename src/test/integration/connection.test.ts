@@ -106,13 +106,13 @@ describe("Connection page status", () => {
         label: "Status",
         value: "Unreachable",
         tone: "error",
-        detail: "Not an Antelope Cloud health answer",
+        detail: "Not an AntelopeJS Cloud health answer",
       },
       {
         label: "Status",
         value: "Unreachable",
         tone: "error",
-        detail: "Not an Antelope Cloud health answer",
+        detail: "Not an AntelopeJS Cloud health answer",
       },
     ]);
   });

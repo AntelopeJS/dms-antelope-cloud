@@ -78,7 +78,7 @@ const FAILURES = {
   denied: {
     title: "The sign-in was refused",
     description:
-      "The code was declined in Antelope Cloud. Connect again to get a new one.",
+      "The code was declined in AntelopeJS Cloud. Connect again to get a new one.",
   },
   expired: {
     title: "The code expired before it was approved",
@@ -98,9 +98,9 @@ export function connectionBanner(
   if (view.state === "disconnected") {
     return {
       tone: "primary",
-      title: "Not connected to Antelope Cloud",
+      title: "Not connected to AntelopeJS Cloud",
       description:
-        "Sign in with your Antelope Cloud account to link this DMS to a workspace and a project.",
+        "Sign in with your AntelopeJS Cloud account to link this DMS to a workspace and a project.",
       actions: [CONNECT],
     };
   }
@@ -131,7 +131,7 @@ export function connectionBanner(
   if (access === "revoked") {
     return {
       tone: "warning",
-      title: "Your Antelope Cloud sign-in was revoked",
+      title: "Your AntelopeJS Cloud sign-in was revoked",
       description:
         "Publishing still pushes to GitHub, but can't show build status or manage environments.",
       actions: [{ ...CONNECT, label: "Sign in again" }],
@@ -166,7 +166,7 @@ export function guardAnswer(view: ConnectionView): GuardAnswer {
     emptyState: {
       title: "Your code",
       description:
-        "Open the link and confirm this code, signed in to your Antelope Cloud workspace.",
+        "Open the link and confirm this code, signed in to your AntelopeJS Cloud workspace.",
       icon: "i-ph-device-mobile",
       code: { content: view.userCode },
       actions: [
@@ -198,15 +198,15 @@ export function accountItems(view: ConnectionView): KeyValueListItem[] {
       type: "status",
       tone: "success",
       detail:
-        "A workspace token issued by the device flow. Revoke it from your Antelope Cloud profile.",
+        "A workspace token issued by the device flow. Revoke it from your AntelopeJS Cloud profile.",
     },
   ];
 }
 
 const PROJECT_UNAVAILABLE = {
-  revoked: "Antelope Cloud refused the stored sign-in",
-  missing: "Antelope Cloud has no such project any more",
-  unreachable: "Antelope Cloud did not answer",
+  revoked: "AntelopeJS Cloud refused the stored sign-in",
+  missing: "AntelopeJS Cloud has no such project any more",
+  unreachable: "AntelopeJS Cloud did not answer",
 } as const;
 
 function projectItems(
@@ -292,7 +292,7 @@ export function repositoryItems(repository: Repository): KeyValueListItem[] {
         value: "No origin remote",
         type: "status",
         tone: "warning",
-        detail: "Antelope Cloud builds from a GitHub repository.",
+        detail: "AntelopeJS Cloud builds from a GitHub repository.",
       };
   if (remote?.webUrl) remoteItem.to = remote.webUrl;
   return [
@@ -316,7 +316,7 @@ export interface RemoteAnswer {
 const DEFAULT_BRANCH = "main";
 
 /**
- * Whether Antelope Cloud can build the repository the module publishes: its
+ * Whether AntelopeJS Cloud can build the repository the module publishes: its
  * origin is on GitHub. When it is not, the git commands that make it so.
  */
 export function remoteAnswer(repository: Repository): RemoteAnswer {
@@ -338,7 +338,7 @@ export function remoteAnswer(repository: Repository): RemoteAnswer {
 export const NO_GITHUB_REMOTE: GuardFallback = {
   title: "This project has no GitHub remote",
   description:
-    "Antelope Cloud builds from GitHub: each environment follows a branch. Create a repository, then add it as origin.",
+    "AntelopeJS Cloud builds from GitHub: each environment follows a branch. Create a repository, then add it as origin.",
   icon: "i-ph-github-logo",
 };
 
@@ -350,7 +350,7 @@ export function disconnectBanner(view: ConnectionView): BannerContent | null {
     size: "sm",
     title: "Disconnect this project",
     description:
-      "Removes the link to the project. Your environments keep running on Antelope Cloud; reconnect at any time.",
+      "Removes the link to the project. Your environments keep running on AntelopeJS Cloud; reconnect at any time.",
     actions: [
       {
         label: "Disconnect",
@@ -359,7 +359,7 @@ export function disconnectBanner(view: ConnectionView): BannerContent | null {
         confirm: {
           title: "Disconnect this project?",
           description:
-            "Nothing is deleted on Antelope Cloud: your environments keep running. The sign-in is kept.",
+            "Nothing is deleted on AntelopeJS Cloud: your environments keep running. The sign-in is kept.",
           icon: "i-ph-link-break",
           color: "warning",
           confirmLabel: "Disconnect",
@@ -375,18 +375,21 @@ export function signOutBanner(view: ConnectionView): BannerContent | null {
   return {
     tone: "error",
     size: "sm",
-    title: "Sign out of Antelope Cloud",
+    title: "Sign out of AntelopeJS Cloud",
     description:
-      "Deletes the token this server stores. Revoke it from your Antelope Cloud profile as well.",
+      "Deletes the token this server stores. Revoke it from your AntelopeJS Cloud profile as well.",
     actions: [
       {
         label: "Sign out",
         color: "error",
-        target: post(CONNECTION_ROUTES.signOut, "Signed out of Antelope Cloud"),
+        target: post(
+          CONNECTION_ROUTES.signOut,
+          "Signed out of AntelopeJS Cloud",
+        ),
         confirm: {
-          title: "Sign out of Antelope Cloud?",
+          title: "Sign out of AntelopeJS Cloud?",
           description:
-            "This DMS forgets the project and the workspace token. Nothing is deleted on Antelope Cloud.",
+            "This DMS forgets the project and the workspace token. Nothing is deleted on AntelopeJS Cloud.",
           icon: "i-ph-sign-out",
           color: "error",
           confirmLabel: "Sign out",
@@ -398,15 +401,15 @@ export function signOutBanner(view: ConnectionView): BannerContent | null {
 
 const BLOCKED_PROJECT_DIALOGS = {
   revoked: {
-    title: "Your Antelope Cloud sign-in was revoked",
+    title: "Your AntelopeJS Cloud sign-in was revoked",
     description: "Sign in again to choose a project.",
   },
   missing: {
-    title: "Antelope Cloud did not list the projects",
+    title: "AntelopeJS Cloud did not list the projects",
     description: "Try again in a moment.",
   },
   unreachable: {
-    title: "Antelope Cloud did not answer",
+    title: "AntelopeJS Cloud did not answer",
     description: "Try again in a moment.",
   },
 } as const;
@@ -417,7 +420,7 @@ export function projectDialog(
 ): ConfirmDialogSerialized {
   if (projects === undefined) {
     return serializeConfirmDialog({
-      title: "Not connected to Antelope Cloud",
+      title: "Not connected to AntelopeJS Cloud",
       description: "Connect this DMS before you choose a project.",
       blocked: true,
     });
@@ -431,7 +434,7 @@ export function projectDialog(
   if (projects.value.projects.length === 0) {
     return serializeConfirmDialog({
       title: "This workspace has no project yet",
-      description: "Create a project in Antelope Cloud, then choose it here.",
+      description: "Create a project in AntelopeJS Cloud, then choose it here.",
       blocked: true,
     });
   }

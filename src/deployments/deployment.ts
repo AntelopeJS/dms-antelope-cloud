@@ -4,7 +4,7 @@ import type { Phase, StepId } from "./lifecycle";
 export type Trigger = "push" | "promotion" | "rollback" | "upload" | "restart";
 
 /**
- * One deployment Antelope Cloud ran on an environment of the project.
+ * One deployment AntelopeJS Cloud ran on an environment of the project.
  * `number`, `commit`, `branch`, `trigger` and the times are null when the
  * Cloud API does not say.
  */

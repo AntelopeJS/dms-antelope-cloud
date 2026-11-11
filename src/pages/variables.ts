@@ -85,7 +85,7 @@ const text = () => new DefaultDataTypes.StringType();
 
 /**
  * The variables and secrets of each environment of the connected project:
- * those Antelope Cloud wires from a resource, those the owner set, and the
+ * those AntelopeJS Cloud wires from a resource, those the owner set, and the
  * `envOverrides` keys no service holds. Secret values are write-only: no
  * answer of the page carries one.
  */

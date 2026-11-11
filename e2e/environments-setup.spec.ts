@@ -111,7 +111,7 @@ test("the owner puts a new project online through the first-run setup", async ({
       page.getByRole("heading", { name: "First-run setup", level: 1 }),
     ).toBeVisible();
     await expect(
-      page.getByText("Not connected to Antelope Cloud"),
+      page.getByText("Not connected to AntelopeJS Cloud"),
     ).toBeVisible();
     await expect(valueOf(page, "1 · Connect")).toContainText("Now");
     await saveProof(page, "setup-connect");
@@ -129,7 +129,7 @@ test("the owner puts a new project online through the first-run setup", async ({
     await saveProof(page, "setup-project");
   });
 
-  await test.step("the owner plans a new project, which Antelope Cloud does not have yet", async () => {
+  await test.step("the owner plans a new project, which AntelopeJS Cloud does not have yet", async () => {
     await page.getByRole("button", { name: "Create a project" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Create a project")).toBeVisible();
@@ -202,7 +202,7 @@ test("the owner promotes Staging to Production by a push of env/production, and 
     await saveProof(page, "environments-pipeline");
   });
 
-  await test.step("promoting Staging moves env/production on origin to its commit, and asks Antelope Cloud for no build", async () => {
+  await test.step("promoting Staging moves env/production on origin to its commit, and asks AntelopeJS Cloud for no build", async () => {
     await environmentRow(page, "env/staging")
       .getByRole("button", { name: "Promote to Production" })
       .click();
@@ -218,7 +218,7 @@ test("the owner promotes Staging to Production by a push of env/production, and 
     await saveProof(page, "environments-pushed");
   });
 
-  await test.step("once Antelope Cloud deploys the push, the open page shows Production serving Staging's version without a reload", async () => {
+  await test.step("once AntelopeJS Cloud deploys the push, the open page shows Production serving Staging's version without a reload", async () => {
     await controlMock(request, "push", {
       branch: PRODUCTION_BRANCH,
       commit: await originBranch(E2E_PROJECT, PRODUCTION_BRANCH),
@@ -254,7 +254,7 @@ test("the Overview says what runs where, a failed build, and a project with one 
   await test.step("a workspace not connected is asked to put the project online", async () => {
     await signIn(page);
     await expect(
-      page.getByText("Put this project online with Antelope Cloud"),
+      page.getByText("Put this project online with AntelopeJS Cloud"),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Start the first-run setup" }),

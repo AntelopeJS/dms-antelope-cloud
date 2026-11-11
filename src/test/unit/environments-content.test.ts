@@ -86,7 +86,7 @@ describe("Environments page content", () => {
   for (const [from, title] of [
     ["env-production", "Production is the last stage"],
     ["env-preview", "Nothing to promote"],
-    ["env-gone", "Antelope Cloud has no such environment"],
+    ["env-gone", "AntelopeJS Cloud has no such environment"],
   ] as const) {
     it(`blocks the promotion dialog of ${from}: ${title}`, () => {
       const dialog = promoteDialog(ok, from);
@@ -107,9 +107,9 @@ describe("Environments page content", () => {
         environmentsBanner(undefined),
       ],
       [
-        "Your Antelope Cloud sign-in was revoked",
-        "No Antelope Cloud project",
-        "Your Antelope Cloud sign-in was revoked",
+        "Your AntelopeJS Cloud sign-in was revoked",
+        "No AntelopeJS Cloud project",
+        "Your AntelopeJS Cloud sign-in was revoked",
         null,
         null,
       ],

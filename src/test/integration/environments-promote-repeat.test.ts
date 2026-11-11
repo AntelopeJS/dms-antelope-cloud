@@ -103,7 +103,7 @@ describe("Environments page promotion of a commit origin's branch holds already"
     cloud().setEnvironments(PROJECT, stagingThenProduction(commits));
   });
 
-  it("asks Antelope Cloud to build the commit again once the build its push started failed", async () => {
+  it("asks AntelopeJS Cloud to build the commit again once the build its push started failed", async () => {
     cloud().failNextBuild();
     const first = await promoteStaging();
     cloud().push("env/production", commits.staging);
@@ -121,7 +121,7 @@ describe("Environments page promotion of a commit origin's branch holds already"
     );
   });
 
-  it("refuses to promote the version the next stage serves already, and asks Antelope Cloud nothing", async () => {
+  it("refuses to promote the version the next stage serves already, and asks AntelopeJS Cloud nothing", async () => {
     await putStagingOnOrigin();
     cloud().setEnvironments(
       PROJECT,
@@ -141,7 +141,7 @@ describe("Environments page promotion of a commit origin's branch holds already"
     );
   });
 
-  it("pushes nothing and asks Antelope Cloud nothing while the deployment of that commit is under way", async () => {
+  it("pushes nothing and asks AntelopeJS Cloud nothing while the deployment of that commit is under way", async () => {
     await putStagingOnOrigin();
     cloud().setEnvironments(
       PROJECT,
@@ -182,7 +182,7 @@ describe("Environments page promotion beside another promotion or a publish", ()
     cloud().setEnvironments(PROJECT, stagingThenProduction(commits));
   });
 
-  it("answers both clicks of a double-clicked promotion, puts the commit on origin, and asks Antelope Cloud for no build before the push reaches it", async () => {
+  it("answers both clicks of a double-clicked promotion, puts the commit on origin, and asks AntelopeJS Cloud for no build before the push reaches it", async () => {
     const answers = await Promise.all([promoteStaging(), promoteStaging()]);
 
     assert.deepEqual(
@@ -195,7 +195,7 @@ describe("Environments page promotion beside another promotion or a publish", ()
     );
   });
 
-  it("asks Antelope Cloud for the build once the first push's follower ran out, however often the owner clicked since", async function () {
+  it("asks AntelopeJS Cloud for the build once the first push's follower ran out, however often the owner clicked since", async function () {
     this.timeout(30_000);
     const answers = [await promoteStaging()];
     await sleep(CLICK_GAP_MS);

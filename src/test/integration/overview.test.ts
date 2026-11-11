@@ -50,7 +50,7 @@ async function readItems(
 describe("Overview page", () => {
   const cloud = withMockCloud();
 
-  it("asks a workspace that is not signed in to connect, and reads nothing from Antelope Cloud", async () => {
+  it("asks a workspace that is not signed in to connect, and reads nothing from AntelopeJS Cloud", async () => {
     const state = await readRoute(
       "overview",
       "/state",
@@ -68,7 +68,10 @@ describe("Overview page", () => {
 
     const banner = await readRoute("overview", "/banner", bannerSchema);
 
-    assert.equal(banner?.title, "Put this project online with Antelope Cloud");
+    assert.equal(
+      banner?.title,
+      "Put this project online with AntelopeJS Cloud",
+    );
   });
 
   it("sums up the project and shows what each stage of the pipeline serves", async () => {
@@ -129,7 +132,7 @@ describe("Overview page", () => {
     );
   });
 
-  it("reads the GitHub origin of the repository the module publishes as a remote Antelope Cloud builds", async () => {
+  it("reads the GitHub origin of the repository the module publishes as a remote AntelopeJS Cloud builds", async () => {
     await newGitHubRepository();
 
     const remote = await readRoute(

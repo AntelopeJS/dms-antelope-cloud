@@ -68,7 +68,7 @@ function tab(id: string, label: string, accessorKey: string, value: string) {
 }
 
 /**
- * Every deployment Antelope Cloud ran for the connected project, newest
+ * Every deployment AntelopeJS Cloud ran for the connected project, newest
  * first, live while one runs: In progress, Failed and Rollbacks tabs, an
  * environment filter from `?environment=`, and a search.
  */
@@ -145,7 +145,7 @@ export class DeploymentsPage extends PageController("deployments", {
         firstRun: {
           title: "No deployment yet",
           description:
-            "Antelope Cloud lists here each deployment of this project once an environment builds.",
+            "AntelopeJS Cloud lists here each deployment of this project once an environment builds.",
           icon: "i-ph-cloud-arrow-up",
         },
       },

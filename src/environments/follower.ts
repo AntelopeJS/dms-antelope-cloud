@@ -132,7 +132,7 @@ export function followPromotion(
 
 /**
  * Whether a follower still follows the promotion of `commit` to the
- * environment `environmentId` of the tenant: Antelope Cloud may not have
+ * environment `environmentId` of the tenant: AntelopeJS Cloud may not have
  * started the deployment of a pushed commit yet.
  */
 export function isFollowing(

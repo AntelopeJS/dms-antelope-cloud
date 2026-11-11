@@ -37,7 +37,7 @@ async function authorizeDevice(): Promise<DeviceAuthorization> {
 
 /**
  * Starts a device sign-in for the tenant, in place of a pending or failed
- * one. A signed-in tenant is refused unless Antelope Cloud refuses its token,
+ * one. A signed-in tenant is refused unless AntelopeJS Cloud refuses its token,
  * and so is a tenant signed in while the sign-in starts.
  */
 export async function connect(
@@ -72,8 +72,8 @@ export function parseProjectChoice(body: unknown): ProjectChoice | undefined {
 }
 
 /**
- * Sets the project this DMS publishes, once Antelope Cloud confirms the
- * workspace has it. When Antelope Cloud refuses the token, the open pages
+ * Sets the project this DMS publishes, once AntelopeJS Cloud confirms the
+ * workspace has it. When AntelopeJS Cloud refuses the token, the open pages
  * read the connection again and show the sign-in as revoked.
  */
 export async function chooseProject(

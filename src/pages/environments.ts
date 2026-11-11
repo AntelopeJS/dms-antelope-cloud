@@ -118,7 +118,7 @@ const ENVIRONMENTS_TABLE = tableViewFromSource({
         confirm: {
           title: "Delete {label}?",
           description:
-            "The environment, its services and its address are removed from Antelope Cloud. Its branch stays in the repository.",
+            "The environment, its services and its address are removed from AntelopeJS Cloud. Its branch stays in the repository.",
           icon: "i-ph-trash",
           color: "error",
           confirmLabel: "Delete environment",
@@ -129,12 +129,12 @@ const ENVIRONMENTS_TABLE = tableViewFromSource({
   },
   emptyStates: {
     error: {
-      title: "Antelope Cloud did not list the environments",
+      title: "AntelopeJS Cloud did not list the environments",
       description: "The banner above says why.",
     },
   },
   footer: {
-    hint: "Environments live in Antelope Cloud: the console and this page show the same list.",
+    hint: "Environments live in AntelopeJS Cloud: the console and this page show the same list.",
   },
 });
 
@@ -155,7 +155,7 @@ const NEW_ENVIRONMENT: PageHeaderButton = {
 };
 
 /**
- * The project's environments: each a branch Antelope Cloud builds and
+ * The project's environments: each a branch AntelopeJS Cloud builds and
  * serves. The pipeline's stages come first, in order, each promoting to the
  * next; the owner creates and deletes environments here.
  */
@@ -175,7 +175,7 @@ export class EnvironmentsPage extends PageController(
     realtimeTopic: PROJECT_TOPICS,
     field: "ready",
     fallback: {
-      title: "Not connected to Antelope Cloud",
+      title: "Not connected to AntelopeJS Cloud",
       description:
         "Connect this DMS and choose its project to manage its environments.",
       icon: "i-ph-stack",

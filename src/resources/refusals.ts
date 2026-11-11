@@ -1,7 +1,7 @@
 import type { ResourcePlanRefusal } from "@antelopejs/cloud-sdk";
 
 /**
- * How each reason Antelope Cloud refuses a plan reads here: `key` is the end
+ * How each reason AntelopeJS Cloud refuses a plan reads here: `key` is the end
  * of both the key of its text in the module's catalog,
  * `dms_antelope_cloud.errors.resources.<key>`, and of the error key the
  * Cloud apply answers it with, `cloud.errors.resources.<key>`.

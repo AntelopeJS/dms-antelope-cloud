@@ -10,6 +10,7 @@ import {
   connectProject,
   ensureOwner,
   saveProof,
+  sidebarLink,
   signInAsOwner,
 } from "./support";
 
@@ -41,14 +42,6 @@ function valueOf(page: Page, label: string): Locator {
     .locator("xpath=following-sibling::*[1]");
 }
 
-/** A page's link in the module's sidebar. */
-function sidebarLink(page: Page, name: string): Locator {
-  return page
-    .getByRole("navigation")
-    .filter({ has: page.getByRole("link", { name: "Overview" }) })
-    .getByRole("link", { name, exact: true });
-}
-
 /** The table row of deployment `name` on `environment`. */
 function row(page: Page, environment: string, name: string): Locator {
   return page
@@ -66,7 +59,9 @@ test.afterEach(async ({ page }) => {
     .getByRole("dialog")
     .getByRole("button", { name: "Sign out" })
     .click();
-  await expect(page.getByText("Not connected to Antelope Cloud")).toBeVisible();
+  await expect(
+    page.getByText("Not connected to AntelopeJS Cloud"),
+  ).toBeVisible();
 });
 
 test("the owner follows a deployment live, rolls production back and reads its logs", async ({

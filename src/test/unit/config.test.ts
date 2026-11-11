@@ -6,7 +6,7 @@ import { open, seal } from "../../connection/seal";
 const SECRET_KEY = "a-secret-key-of-thirty-two-chars";
 
 describe("apiUrl option", () => {
-  it("defaults to the production Antelope Cloud API", () => {
+  it("defaults to the production AntelopeJS Cloud API", () => {
     assert.equal(
       parseConfig({ secretKey: SECRET_KEY }).apiUrl.href,
       "https://api.antelopejs.cloud/",

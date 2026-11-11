@@ -44,15 +44,15 @@ const OPEN_CONNECTION = {
 
 const UNAVAILABLE = {
   revoked: {
-    title: "Your Antelope Cloud sign-in was revoked",
+    title: "Your AntelopeJS Cloud sign-in was revoked",
     description: "Sign in again to see what runs where.",
   },
   missing: {
-    title: "Antelope Cloud has no such project any more",
+    title: "AntelopeJS Cloud has no such project any more",
     description: "Choose the project this DMS publishes again.",
   },
   unreachable: {
-    title: "Antelope Cloud did not answer",
+    title: "AntelopeJS Cloud did not answer",
     description: "What runs where shows again once it answers.",
   },
 } as const;
@@ -60,14 +60,14 @@ const UNAVAILABLE = {
 const PUT_ONLINE: BannerContent = {
   tone: "primary",
   icon: "i-ph-cloud",
-  title: "Put this project online with Antelope Cloud",
+  title: "Put this project online with AntelopeJS Cloud",
   description:
-    "Choose or create the project this DMS publishes, link its repository and its environments. Nothing is created on Antelope Cloud before you apply the plan.",
+    "Choose or create the project this DMS publishes, link its repository and its environments. Nothing is created on AntelopeJS Cloud before you apply the plan.",
   actions: [{ label: "Open first-run setup", to: SETUP_PAGE_SLUG }],
 };
 
 /**
- * The call to action at the top of the Overview: why Antelope Cloud cannot
+ * The call to action at the top of the Overview: why AntelopeJS Cloud cannot
  * be read, or to put the project online. `null` when there is none.
  */
 export function overviewBanner(
@@ -108,7 +108,7 @@ function repositoryItem(
         value: "Not linked",
         type: "status",
         tone: "warning",
-        detail: "Antelope Cloud builds each environment from it.",
+        detail: "AntelopeJS Cloud builds each environment from it.",
       },
     ];
   }

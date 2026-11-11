@@ -75,7 +75,7 @@ describe("Resources page cards", () => {
         stateTone: "error",
         iconTone: "error",
         description:
-          "Antelope Cloud does not run it yet. Point the app to a database you run elsewhere.",
+          "AntelopeJS Cloud does not run it yet. Point the app to a database you run elsewhere.",
         readout: ["Serves @antelopejs/postgres"],
         to: VARIABLES_PAGE,
       },
@@ -100,7 +100,7 @@ describe("Resources page cards", () => {
         stateTone: "error",
         iconTone: "error",
         description:
-          "Antelope Cloud runs it, but your plan does not include it.",
+          "AntelopeJS Cloud runs it, but your plan does not include it.",
         readout: ["Serves @antelopejs/mysql", "Needs the pro plan or above"],
         to: VARIABLES_PAGE,
       },

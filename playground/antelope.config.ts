@@ -37,8 +37,8 @@ export default defineConfig({
         clientBaseUrl: CLIENT_URL,
         homepage: "/modules/antelope-cloud/overview",
         meta: {
-          title: "Antelope Cloud playground",
-          description: "Develop the Antelope Cloud DMS module",
+          title: "AntelopeJS Cloud playground",
+          description: "Develop the AntelopeJS Cloud DMS module",
         },
         auth: {
           jwtSecret: process.env.DMS_JWT_SECRET ?? "dev",

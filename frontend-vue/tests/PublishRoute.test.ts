@@ -72,7 +72,7 @@ describe('PublishRoute', () => {
 		expect(stepNode(wrapper, 'commit').text()).toContain('nothing to commit')
 	})
 
-	it('keeps the four Antelope Cloud steps muted and marked "Not connected yet"', () => {
+	it('keeps the four AntelopeJS Cloud steps muted and marked "Not connected yet"', () => {
 		installDms()
 		const wrapper = mount(PublishRoute, {
 			props: {

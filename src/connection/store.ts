@@ -71,7 +71,7 @@ export type StoredConnection = z.infer<typeof storedConnectionSchema>;
 /** A device sign-in waiting for its approval. */
 export type PendingConnection = z.infer<typeof pendingSchema>;
 
-/** A workspace signed in to Antelope Cloud. */
+/** A workspace signed in to AntelopeJS Cloud. */
 export type ConnectedConnection = z.infer<typeof connectedSchema>;
 
 @RegisterTable(CONNECTIONS_TABLE, SCHEMA_NAME)

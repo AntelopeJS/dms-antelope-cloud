@@ -27,7 +27,7 @@ const READ_PATHS = [
 describe("Deployments and Logs secrecy", () => {
   const cloud = withMockCloud();
 
-  it("never sends the workspace's Antelope Cloud token to the browser", async () => {
+  it("never sends the workspace's AntelopeJS Cloud token to the browser", async () => {
     await connectProject(cloud());
 
     const answers = await Promise.all(

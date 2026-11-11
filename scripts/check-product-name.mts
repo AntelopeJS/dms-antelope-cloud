@@ -1,0 +1,53 @@
+import { execFileSync } from "node:child_process";
+import { lstat, readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+
+/** The test of this script names the retired product name on purpose. */
+const SELF = ["scripts/check-product-name.test.mts"];
+
+/**
+ * The retired product name in any case, its two words split by any run of
+ * spaces or a line break. `antelope-cloud`, the module id, does not match.
+ */
+const RETIRED_NAME = /\bantelope\s+cloud\b/gi;
+
+/** A place where a text names the product the old way. */
+export interface RetiredName {
+  path: string;
+  line: number;
+  text: string;
+}
+
+/** Every place `content` names the product by its retired name instead of "AntelopeJS Cloud". */
+export function findRetiredNames(path: string, content: string): RetiredName[] {
+  return [...content.matchAll(RETIRED_NAME)].map((match) => ({
+    path,
+    line: content.slice(0, match.index).split("\n").length,
+    text: match[0],
+  }));
+}
+
+async function trackedText(path: string): Promise<string | null> {
+  const stats = await lstat(path).catch(() => null);
+  if (!stats?.isFile()) return null;
+  return readFile(path, "utf8");
+}
+
+async function main(): Promise<void> {
+  const paths = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
+    .split("\0")
+    .filter((path) => path !== "" && !SELF.includes(path));
+  const findings: RetiredName[] = [];
+  for (const path of paths) {
+    const content = await trackedText(path);
+    if (content !== null) findings.push(...findRetiredNames(path, content));
+  }
+  for (const { path, line, text } of findings) {
+    console.error(`${path}:${line}: "${text}" is now "AntelopeJS Cloud"`);
+  }
+  process.exitCode = findings.length > 0 ? 1 : 0;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  await main();
+}

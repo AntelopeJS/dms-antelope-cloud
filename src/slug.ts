@@ -5,7 +5,7 @@ const EDGE_DASHES = /^-+|-+$/g;
 const MAX_DNS_LABEL_LENGTH = 63;
 
 /**
- * A name as Antelope Cloud stores it: accents folded, lowercase letters and
+ * A name as AntelopeJS Cloud stores it: accents folded, lowercase letters and
  * digits, runs of anything else turned into one dash, none at either end,
  * and no longer than a DNS label. Empty when the name carries no usable
  * character.

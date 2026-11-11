@@ -124,7 +124,7 @@ describe("Connection page sign-in", () => {
     assert.deepEqual(await readState(), { connected: false });
     assert.equal(
       titleOf(await readBanner()),
-      "Not connected to Antelope Cloud",
+      "Not connected to AntelopeJS Cloud",
     );
     assert.deepEqual(cloud().tokens, []);
   });
@@ -138,7 +138,7 @@ describe("Connection page sign-in", () => {
     const again = await postRoute("/connect");
 
     assert.equal(whileValid.status, 409);
-    assert.equal(banner?.title, "Your Antelope Cloud sign-in was revoked");
+    assert.equal(banner?.title, "Your AntelopeJS Cloud sign-in was revoked");
     assert.deepEqual(actionTargets(banner), [
       ["Sign in again", connectionPath("/connect")],
     ]);
