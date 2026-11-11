@@ -103,6 +103,24 @@ export async function openStream(path: string): Promise<SseStream> {
   };
 }
 
+/**
+ * Opens `path` as the owner and leaves `delayMs` later, even if the server
+ * has not answered yet, as a browser tab closing mid-request would.
+ */
+export async function leaveAfter(path: string, delayMs: number): Promise<void> {
+  const controller = new AbortController();
+  const headers = new Headers({
+    "x-antelopejs-namespace": "default",
+    authorization: `Bearer ${await ownerToken()}`,
+  });
+  fetch(new URL(path, API_ORIGIN), {
+    headers,
+    signal: controller.signal,
+  }).catch(() => undefined);
+  await sleep(delayMs);
+  controller.abort();
+}
+
 /** Each frame as `event id data`, the shape the tests compare. */
 export function shown(frames: readonly SseFrame[]): string[] {
   return frames.map(({ event, id, data }) =>

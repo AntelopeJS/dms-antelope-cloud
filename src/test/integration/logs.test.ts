@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { eventually, withMockCloud } from "../helpers/connection";
 import { connectProject, logsPath, read } from "../helpers/deployments";
-import { openStream, type SseFrame } from "../helpers/sse";
+import { leaveAfter, openStream, type SseFrame } from "../helpers/sse";
 
 const WEB = "svc-production-web";
 const STREAM = logsPath(
@@ -82,6 +83,22 @@ describe("Logs page stream", () => {
 
     assert.deepEqual(open, [`logs ${WEB}`]);
     assert.deepEqual(after, []);
+  });
+
+  it("opens no Cloud log read, or closes it, for a browser that left before the relay started, however early", async function () {
+    this.timeout(30_000);
+    await connectProject(cloud());
+
+    for (const delayMs of [0, 1, 2, 3, 4, 6, 8, 12]) {
+      await leaveAfter(STREAM, delayMs);
+    }
+    await sleep(1_500);
+    const open = await eventually(
+      async () => logStreams(cloud().deployments.openStreams),
+      (streams) => streams.length === 0,
+    );
+
+    assert.deepEqual(open, []);
   });
 
   it("says sleeping before any line while every replica is scaled to zero", async () => {

@@ -117,6 +117,9 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
     @Context() context: RequestContext,
     @WriteStream("text/event-stream") out: PassThrough,
   ): Promise<void> {
+    const closed = new AbortController();
+    context.rawResponse.once("close", () => closed.abort());
+    if (context.rawResponse.closed) closed.abort();
     const access = await requireProject(this.tenantId);
     const project = await readCloud(access.connection, (api) =>
       api.readProject(access.projectId),
@@ -126,6 +129,10 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
       ({ id }) => id === environmentId,
     );
     const service = environment?.services.find(({ id }) => id === serviceId);
+    if (closed.signal.aborted) {
+      out.end();
+      return;
+    }
     if (!environment || !service) {
       throw new HTTPResult(HTTP_NOT_FOUND, {
         message: "This project runs no such service.",
@@ -133,8 +140,6 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
     }
     context.response.addHeader("Cache-Control", "no-cache");
     context.response.addHeader("X-Accel-Buffering", "no");
-    const closed = new AbortController();
-    context.rawResponse.once("close", () => closed.abort());
     void relayLogs({
       connection: access.connection,
       projectId: access.projectId,
