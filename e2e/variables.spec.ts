@@ -6,6 +6,7 @@ import {
   connectProject,
   ensureOwner,
   saveProof,
+  sidebarLink,
   signInAsOwner,
 } from "./support";
 
@@ -19,7 +20,7 @@ const OVERVIEW = "/modules/antelope-cloud/overview";
 
 /** Signs the workspace out when an earlier spec left it signed in, then returns to the overview. */
 async function signOutIfConnected(page: Page): Promise<void> {
-  await page.getByRole("link", { name: "Connection" }).click();
+  await sidebarLink(page, "Connection").click();
   const signOut = page.getByRole("button", { name: "Sign out" });
   await expect(
     page.getByRole("button", { name: "Connect", exact: true }).or(signOut),
@@ -83,7 +84,7 @@ test("the owner reads each environment's variables and replaces a secret it neve
   });
 
   await test.step("Variables warns about the playground's hardcoded secrets", async () => {
-    await page.getByRole("link", { name: "Variables" }).click();
+    await sidebarLink(page, "Variables").click();
     await expect(
       page.getByText("3 secrets hardcoded in antelope.config.ts"),
     ).toBeVisible();

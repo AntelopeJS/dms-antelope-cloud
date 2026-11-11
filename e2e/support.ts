@@ -1,5 +1,10 @@
 import { join } from "node:path";
-import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import {
+  type APIRequestContext,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { API_ORIGIN, MOCK_CLOUD_ORIGIN, SETUP_TOKEN } from "./stack";
 
 /** The owner the e2e run registers and signs in as. */
@@ -37,6 +42,17 @@ export async function saveProof(page: Page, name: string): Promise<void> {
   }
 }
 
+/**
+ * A page's link in the module's sidebar, matched by its exact name, so a link
+ * in the page body such as the Overview's "Open Connection" never matches.
+ */
+export function sidebarLink(page: Page, name: string): Locator {
+  return page
+    .getByRole("navigation")
+    .filter({ has: page.getByRole("link", { name: "Overview" }) })
+    .getByRole("link", { name, exact: true });
+}
+
 /** Signs the owner in through the dashboard, which lands on the module. */
 export async function signInAsOwner(page: Page): Promise<void> {
   await page.goto("/");
@@ -71,7 +87,7 @@ export async function connectProject(
   page: Page,
   request: APIRequestContext,
 ): Promise<void> {
-  await page.getByRole("link", { name: "Connection" }).click();
+  await sidebarLink(page, "Connection").click();
   await page.getByRole("button", { name: "Connect" }).click();
   await expect(page.getByText("MOCK-CODE")).toBeVisible();
   await orderMock(request, "device", JSON.stringify({ decision: "approve" }));

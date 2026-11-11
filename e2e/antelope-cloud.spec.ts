@@ -5,6 +5,7 @@ import {
 } from "../src/test/helpers/repository";
 import { ensureOwner, saveProof, signIn, valueOf } from "./session";
 import { E2E_PROJECT, MOCK_CLOUD_ORIGIN } from "./stack";
+import { sidebarLink } from "./support";
 
 const SIDEBAR: [string, string[]][] = [
   ["Release", ["Overview", "Unpublished changes", "Versions"]],
@@ -57,7 +58,7 @@ test("the owner browses the module and sees the cloud API status", async ({
   });
 
   await test.step("Connection shows the mock API online", async () => {
-    await page.getByRole("link", { name: "Connection" }).click();
+    await sidebarLink(page, "Connection").click();
     await expect(page.getByRole("term")).toHaveText([
       "API host",
       "Status",
@@ -104,7 +105,7 @@ test("the owner connects the workspace to AntelopeJS Cloud, chooses its project,
       true,
     );
     await signIn(page);
-    await page.getByRole("link", { name: "Connection" }).click();
+    await sidebarLink(page, "Connection").click();
   });
 
   await test.step("Connection says the workspace is not connected", async () => {

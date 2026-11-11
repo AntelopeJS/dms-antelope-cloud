@@ -10,6 +10,7 @@ import {
   connectProject,
   ensureOwner,
   saveProof,
+  sidebarLink,
   signInAsOwner,
 } from "./support";
 
@@ -39,14 +40,6 @@ function valueOf(page: Page, label: string): Locator {
     .getByRole("term")
     .filter({ hasText: new RegExp(`^${label}$`) })
     .locator("xpath=following-sibling::*[1]");
-}
-
-/** A page's link in the module's sidebar. */
-function sidebarLink(page: Page, name: string): Locator {
-  return page
-    .getByRole("navigation")
-    .filter({ has: page.getByRole("link", { name: "Overview" }) })
-    .getByRole("link", { name, exact: true });
 }
 
 /** The table row of deployment `name` on `environment`. */
