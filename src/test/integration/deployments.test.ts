@@ -6,6 +6,7 @@ import {
   deploymentsPath,
   read,
   readAs,
+  productionHistory,
   readRows,
   summaries,
 } from "../helpers/deployments";
@@ -62,6 +63,26 @@ describe("Deployments list", () => {
         "GET /api/cloud/projects/prj-acme-shop/deployments",
       ),
     );
+  });
+
+  it("follows the Cloud's next page of the project route, so a deployment older than the newest 100 is listed", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(105));
+
+    const rows = await readRows();
+
+    assert.equal(rows.length, 105);
+    assert.equal(rows[rows.length - 1]?.name, "#1");
+  });
+
+  it("stops following pages at 1,000 deployments, the newest ones", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(1_005));
+
+    const rows = await readRows();
+
+    assert.equal(rows.length, 1_000);
+    assert.equal(rows[rows.length - 1]?.name, "#6");
   });
 
   it("composes the list from the environments and their histories while the project route answers 404, a history-only deployment included", async () => {

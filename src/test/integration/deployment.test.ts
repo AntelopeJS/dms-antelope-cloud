@@ -3,6 +3,7 @@ import { eventually, withMockCloud } from "../helpers/connection";
 import {
   connectProject,
   deploymentPath,
+  productionHistory,
   read,
   readBanner,
   readItems,
@@ -137,6 +138,15 @@ describe("Deployment page", () => {
       "Health check: Failed",
       "Switch traffic: Not attempted",
     ]);
+  });
+
+  it("shows a deployment older than the newest 100 of the project", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(105));
+
+    const facts = await read(deploymentPath("dep-many-3", "/facts"));
+
+    assert.equal(facts.status, 200);
   });
 
   it("answers 404 for a deployment the project did not run, without reading it from the Cloud", async () => {

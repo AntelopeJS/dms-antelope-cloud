@@ -189,13 +189,14 @@ function projectDeployments(
     .filter(({ id }) => environmentId === null || id === environmentId)
     .flatMap(({ id }) => environmentDeployments(state.deployments, id))
     .filter(({ status }) => statuses.length === 0 || statuses.includes(status))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, Number(query.get("limit") ?? DEFAULT_PAGE_SIZE));
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const start = Number(query.get("cursor") ?? 0);
+  const end = start + Number(query.get("limit") ?? DEFAULT_PAGE_SIZE);
   return {
     status: 200,
     body: {
-      deployments: deployments.map(projectDeployment),
-      nextCursor: null,
+      deployments: deployments.slice(start, end).map(projectDeployment),
+      nextCursor: end < deployments.length ? String(end) : null,
     },
   };
 }

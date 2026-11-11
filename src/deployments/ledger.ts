@@ -52,6 +52,7 @@ interface EnvironmentSnapshot {
 }
 
 const PAGE_SIZE = 100;
+const MAX_DEPLOYMENTS = 1_000;
 const SETTLED_LIMIT = 500;
 const HTTP_NOT_FOUND = 404;
 
@@ -204,6 +205,23 @@ async function composedRecords(
   return records.sort(newestFirst);
 }
 
+async function routeRecords(
+  api: CloudApi,
+  projectId: string,
+): Promise<DeploymentRecord[]> {
+  const records: DeploymentRecord[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await api.projectDeployments.list(projectId, {
+      limit: Math.min(PAGE_SIZE, MAX_DEPLOYMENTS - records.length),
+      cursor,
+    });
+    records.push(...page.deployments.map(fromRoute));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor !== undefined && records.length < MAX_DEPLOYMENTS);
+  return records;
+}
+
 async function readRecords(
   api: CloudApi,
   projectId: string,
@@ -211,10 +229,7 @@ async function readRecords(
   history: HistoryReader,
 ): Promise<DeploymentRecord[]> {
   try {
-    const page = await api.projectDeployments.list(projectId, {
-      limit: PAGE_SIZE,
-    });
-    return page.deployments.map(fromRoute);
+    return await routeRecords(api, projectId);
   } catch (error) {
     if (!(error instanceof CloudApiError) || error.status !== HTTP_NOT_FOUND) {
       throw error;

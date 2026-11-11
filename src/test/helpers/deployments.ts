@@ -1,6 +1,7 @@
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { z } from "zod";
 import type { MockCloud } from "../mock-cloud";
+import type { MockDeployment } from "../mock-cloud-deployments";
 import { callApi, ownerToken } from "./api";
 import { postRoute, signIn } from "./connection";
 
@@ -139,4 +140,37 @@ export async function refusalOf(
   if (response.ok) return { status: response.status, error: null };
   const { error } = refusalSchema.parse(await response.json());
   return { status: response.status, error };
+}
+
+/**
+ * `count` succeeded production deployments, numbered from 1, each one a
+ * minute after the one before, each shipping a revision of both services.
+ */
+export function productionHistory(count: number): MockDeployment[] {
+  return Array.from({ length: count }, (_, index) => {
+    const number = index + 1;
+    return {
+      id: `dep-many-${number}`,
+      number,
+      environmentId: "env-production",
+      status: "succeeded",
+      trigger: "push",
+      commit: String(number % 10).repeat(40),
+      branch: "env/production",
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, number)).toISOString(),
+      finishedAt: new Date(Date.UTC(2026, 0, 1, 0, number, 30)).toISOString(),
+      revisions: [
+        {
+          serviceId: "svc-production-web",
+          revisionId: `rev-web-${number}`,
+          number,
+        },
+        {
+          serviceId: "svc-production-worker",
+          revisionId: `rev-worker-${number}`,
+          number,
+        },
+      ],
+    };
+  });
 }

@@ -5,6 +5,7 @@ import {
   connectProject,
   deploymentPath,
   post,
+  productionHistory,
   readBanner,
   readRows,
   refusalOf,
@@ -122,6 +123,19 @@ describe("Rollback", () => {
       summaries(await readRows("?filter_triggerKind=is:rollback")),
       ["production #5 Live"],
     );
+  });
+
+  it("rolls back to a deployment older than the newest 100 of the project", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(105));
+
+    const answer = await refusalOf(await rollBack("dep-many-3"));
+
+    assert.deepEqual(answer, { status: 200, error: null });
+    assert.deepEqual(cloud().deployments.rollbacks, [
+      { serviceId: WEB, revisionId: "rev-web-3" },
+      { serviceId: WORKER, revisionId: "rev-worker-3" },
+    ]);
   });
 
   it("answers rollback_partial when a service fails after another moved, and a retry moves only the services left", async () => {
