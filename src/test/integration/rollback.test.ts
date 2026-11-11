@@ -175,6 +175,17 @@ describe("Rollback", () => {
     ]);
   });
 
+  it("answers cloud_unreachable, not rollback_not_found, when the Cloud fails to page to the deployment, and moves nothing", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(105));
+    cloud().deployments.setLaterPages("refused");
+
+    const answer = await refusalOf(await rollBack("dep-many-3"));
+
+    assert.deepEqual(answer, { status: 502, error: "cloud_unreachable" });
+    assert.deepEqual(cloud().deployments.rollbacks, []);
+  });
+
   it("rolls back to a superseded rollback deployment through the revisions it lists, which another deployment's history holds", async () => {
     await connectProject(cloud());
     cloud().deployments.set(replacedRollbackStory());

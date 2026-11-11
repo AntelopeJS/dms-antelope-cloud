@@ -149,6 +149,16 @@ describe("Deployment page", () => {
     assert.equal(facts.status, 200);
   });
 
+  it("does not say the project never ran a deployment the Cloud failed to page to", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(105));
+    cloud().deployments.setLaterPages("refused");
+
+    const facts = await read(deploymentPath("dep-many-3", "/facts"));
+
+    assert.notEqual(facts.status, 404);
+  });
+
   it("answers 404 for a deployment the project did not run, without reading it from the Cloud", async () => {
     await connectProject(cloud());
 

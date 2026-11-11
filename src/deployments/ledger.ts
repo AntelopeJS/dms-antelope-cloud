@@ -205,37 +205,47 @@ async function composedRecords(
   return records.sort(newestFirst);
 }
 
+/** The project's deployments, and whether a failed page cut the list short. */
+interface RecordList {
+  readonly records: DeploymentRecord[];
+  readonly cutShort: boolean;
+}
+
 /**
  * The project's deployments from the Cloud project route, newest first, up
  * to {@link MAX_DEPLOYMENTS}. Only the first page's refusal reaches the
- * caller. A later page that fails, adds nothing or repeats a cursor ends the
- * list with the pages read so far.
+ * caller. A later page that fails cuts the list short; one that adds no new
+ * deployment, or a repeated cursor, ends it.
  */
 async function routeRecords(
   api: CloudApi,
   projectId: string,
-): Promise<DeploymentRecord[]> {
+): Promise<RecordList> {
   const first = await api.projectDeployments.list(projectId, {
     limit: PAGE_SIZE,
   });
   const records = first.deployments.map(fromRoute);
-  const seen = new Set<string>();
+  const ids = new Set(records.map(({ id }) => id));
+  const cursors = new Set<string>();
   let cursor = first.nextCursor;
   while (
     cursor !== null &&
-    !seen.has(cursor) &&
+    !cursors.has(cursor) &&
     records.length < MAX_DEPLOYMENTS
   ) {
-    seen.add(cursor);
+    cursors.add(cursor);
     const limit = Math.min(PAGE_SIZE, MAX_DEPLOYMENTS - records.length);
     const page = await api.projectDeployments
       .list(projectId, { cursor, limit })
       .catch(() => null);
-    if (!page || page.deployments.length === 0) break;
-    records.push(...page.deployments.map(fromRoute));
+    if (!page) return { records, cutShort: true };
+    const fresh = page.deployments.filter(({ id }) => !ids.has(id));
+    if (fresh.length === 0) break;
+    for (const deployment of fresh) ids.add(deployment.id);
+    records.push(...fresh.map(fromRoute));
     cursor = page.nextCursor;
   }
-  return records;
+  return { records, cutShort: false };
 }
 
 async function readRecords(
@@ -243,7 +253,7 @@ async function readRecords(
   projectId: string,
   environments: readonly EnvironmentDetail[],
   history: HistoryReader,
-): Promise<DeploymentRecord[]> {
+): Promise<RecordList> {
   try {
     return await routeRecords(api, projectId);
   } catch (error) {
@@ -251,7 +261,10 @@ async function readRecords(
       throw error;
     }
   }
-  return composedRecords(api, environments, history);
+  return {
+    records: await composedRecords(api, environments, history),
+    cutShort: false,
+  };
 }
 
 function dateOf(at: string | null): Date | null {
@@ -297,7 +310,7 @@ export async function readDeployments(
   projectId: string,
 ): Promise<Deployment[]> {
   const environments = await api.environments.list(projectId);
-  const records = await readRecords(
+  const { records } = await readRecords(
     api,
     projectId,
     environments,
@@ -391,8 +404,16 @@ async function snapshotHolding(
 ): Promise<{ record: DeploymentRecord; snapshot: EnvironmentSnapshot } | null> {
   const environments = await api.environments.list(projectId);
   const history = historyReader(api);
-  const records = await readRecords(api, projectId, environments, history);
+  const { records, cutShort } = await readRecords(
+    api,
+    projectId,
+    environments,
+    history,
+  );
   const record = records.find((one) => one.id === deploymentId);
+  if (!record && cutShort) {
+    throw new Error("The Cloud failed a page of the project's deployments");
+  }
   const environment = environments.find(
     (one) => one.id === record?.environmentId,
   );

@@ -80,9 +80,15 @@ export interface MockDeploymentState {
 /**
  * How the project route answers a page after the first: as the Cloud should
  * (`served`), with 400 `invalid_cursor` (`refused`), with the same next
- * cursor every time (`repeated`), or empty with a next cursor (`empty`).
+ * cursor every time (`repeated`), empty with a next cursor (`empty`), or as
+ * the first page, its cursor ignored (`ignored`).
  */
-export type LaterPages = "served" | "refused" | "repeated" | "empty";
+export type LaterPages =
+  | "served"
+  | "refused"
+  | "repeated"
+  | "empty"
+  | "ignored";
 
 /**
  * In-process control of the deployments half, `MockCloud.deployments`. The

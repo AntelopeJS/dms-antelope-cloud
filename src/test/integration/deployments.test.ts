@@ -97,51 +97,6 @@ describe("Deployments list", () => {
     );
   });
 
-  it("follows the Cloud's next page of the project route, so a deployment older than the newest 100 is listed", async () => {
-    await connectProject(cloud());
-    cloud().deployments.set(productionHistory(105));
-
-    const rows = await readRows();
-
-    assert.equal(rows.length, 105);
-    assert.equal(rows[rows.length - 1]?.name, "#1");
-  });
-
-  it("stops following pages at 1,000 deployments, the newest ones", async () => {
-    await connectProject(cloud());
-    cloud().deployments.set(productionHistory(1_005));
-
-    const rows = await readRows();
-
-    assert.equal(rows.length, 1_000);
-    assert.equal(rows[rows.length - 1]?.name, "#6");
-  });
-
-  it("keeps the pages it read when the Cloud refuses a later one, instead of failing the list or falling back", async () => {
-    await connectProject(cloud());
-    cloud().deployments.set(productionHistory(105));
-    cloud().deployments.setLaterPages("refused");
-
-    const rows = await readRows();
-
-    assert.equal(rows.length, 100);
-    assert.equal(rows[0]?.name, "#105");
-  });
-
-  it("stops following pages that repeat their cursor or add no deployment", async () => {
-    await connectProject(cloud());
-    cloud().deployments.set(productionHistory(105));
-
-    cloud().deployments.setLaterPages("repeated");
-    const repeated = await readRows();
-    cloud().deployments.setLaterPages("empty");
-    const empty = await readRows();
-
-    assert.equal(repeated.length, 105);
-    assert.equal(new Set(repeated.map(({ name }) => name)).size, 105);
-    assert.equal(empty.length, 100);
-  });
-
   it("composes the list from the environments and their histories while the project route answers 404, a history-only deployment included", async () => {
     await connectProject(cloud());
     cloud().deployments.setProjectRoute(false);
@@ -221,6 +176,58 @@ describe("Deployments list", () => {
       "production #4 Failed",
       "preview #4 Superseded",
     ]);
+  });
+});
+
+describe("Deployments list paging", () => {
+  const cloud = withMockCloud();
+
+  it("follows the Cloud's next page of the project route, so a deployment older than the newest 100 is listed", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(105));
+
+    const rows = await readRows();
+
+    assert.equal(rows.length, 105);
+    assert.equal(rows[rows.length - 1]?.name, "#1");
+  });
+
+  it("stops following pages at 1,000 deployments, the newest ones", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(1_005));
+
+    const rows = await readRows();
+
+    assert.equal(rows.length, 1_000);
+    assert.equal(rows[rows.length - 1]?.name, "#6");
+  });
+
+  it("keeps the pages it read when the Cloud refuses a later one, instead of failing the list or falling back", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(105));
+    cloud().deployments.setLaterPages("refused");
+
+    const rows = await readRows();
+
+    assert.equal(rows.length, 100);
+    assert.equal(rows[0]?.name, "#105");
+  });
+
+  it("stops following pages that repeat their cursor or add no new deployment, without listing one twice", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(105));
+
+    cloud().deployments.setLaterPages("repeated");
+    const repeated = await readRows();
+    cloud().deployments.setLaterPages("empty");
+    const empty = await readRows();
+    cloud().deployments.setLaterPages("ignored");
+    const ignored = await readRows();
+
+    assert.equal(repeated.length, 105);
+    assert.equal(new Set(repeated.map(({ name }) => name)).size, 105);
+    assert.equal(empty.length, 100);
+    assert.equal(ignored.length, 100);
   });
 });
 

@@ -198,15 +198,24 @@ function projectDeployments(
     deployments: deployments.slice(start, end).map(projectDeployment),
     nextCursor: end < deployments.length ? String(end) : null,
   };
-  return cursor === null
-    ? { status: 200, body: page }
-    : laterPage(state.deployments.laterPages, cursor, page);
+  if (cursor === null) return { status: 200, body: page };
+  const first = {
+    deployments: deployments.slice(0, end - start).map(projectDeployment),
+    nextCursor: String(end - start),
+  };
+  return laterPage(state.deployments.laterPages, cursor, page, first);
+}
+
+interface MockPage {
+  deployments: object[];
+  nextCursor: string | null;
 }
 
 function laterPage(
   mode: LaterPages,
   cursor: string,
-  page: { deployments: object[]; nextCursor: string | null },
+  page: MockPage,
+  first: MockPage,
 ): Reply {
   const pages: Record<LaterPages, () => Reply> = {
     served: () => ({ status: 200, body: page }),
@@ -216,6 +225,7 @@ function laterPage(
       status: 200,
       body: { deployments: [], nextCursor: String(Number(cursor) + 1) },
     }),
+    ignored: () => ({ status: 200, body: first }),
   };
   return pages[mode]();
 }
