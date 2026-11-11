@@ -2,7 +2,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PublishForm from '../app/components/PublishForm.vue'
 import type { PublishSteps } from '../app/types/publishing'
-import { dms, installDms, job, summary } from './helpers/dms'
+import { dms, installDms, job, step, summary } from './helpers/dms'
 import { DONE_STEPS, form, PROPS } from './helpers/publish-form'
 
 describe('PublishForm AntelopeJS Cloud steps', () => {
@@ -21,6 +21,26 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		finishedAt: '2026-11-05T10:00:05.000Z',
 	})
 	const STEPS_URL = `${PROPS.cloudStepsUrl}?environment=preview&commit=${COMMIT}`
+	const NEXT_VERSION = { number: 17, tag: 'release/v17', name: 'Version 17' }
+	const NEXT_RUNNING = job({
+		id: 'job-2',
+		version: NEXT_VERSION,
+		steps: [
+			step('commit', 'running'),
+			step('tag', 'todo'),
+			step('move', 'todo'),
+			step('push', 'todo'),
+		],
+	})
+	const NEXT_COMMIT = 'c0ffee1'.padEnd(40, '0')
+	const NEXT_PUSHED = job({
+		id: 'job-2',
+		status: 'succeeded',
+		version: NEXT_VERSION,
+		steps: DONE_STEPS,
+		commit: NEXT_COMMIT,
+	})
+	const NEXT_STEPS_URL = `${PROPS.cloudStepsUrl}?environment=preview&commit=${NEXT_COMMIT}`
 	const UNREACHABLE: PublishSteps = {
 		state: 'unavailable',
 		reason: 'unreachable',
@@ -195,6 +215,40 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		)
 		await vi.advanceTimersByTimeAsync(10_000)
 		expect(cloudReads()).toBe(6)
+	})
+
+	it('drops a late answer about the publish before once it follows the next one', async () => {
+		installDms({ data: summary() })
+		const posted = [PUSHED, NEXT_RUNNING]
+		let answerLate: (answer: PublishSteps) => void = () => undefined
+		let firstReads = 0
+		dms.authFetch.mockImplementation(
+			async (url: string, options?: { method?: string }) => {
+				if (options?.method === 'POST') return { job: posted.shift() }
+				if (url === PROPS.statusUrl) return { job: NEXT_PUSHED }
+				if (url === STEPS_URL) {
+					firstReads += 1
+					if (firstReads === 1) return following('running')
+					return new Promise<PublishSteps>((resolve) => {
+						answerLate = resolve
+					})
+				}
+				return following('running')
+			},
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+		await vi.advanceTimersByTimeAsync(2000)
+		await publish(wrapper)
+		await vi.advanceTimersByTimeAsync(750)
+
+		answerLate(following('live'))
+		await vi.advanceTimersByTimeAsync(10_000)
+
+		expect(heading(wrapper)).toBe('Publishing')
+		expect(
+			dms.authFetch.mock.calls.filter(([url]) => url === NEXT_STEPS_URL),
+		).toHaveLength(6)
 	})
 
 	it('keeps following while the dialog is closed, and shows where it got when it opens again', async () => {

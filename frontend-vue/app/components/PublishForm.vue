@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+	computed,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	shallowRef,
+	watch,
+} from 'vue'
 import type {
 	ChangesSummary,
 	PublishInput,
@@ -50,6 +57,16 @@ const CLOUD_LOST: Record<'unreadable' | 'timeout', string> = {
 	timeout: 'AntelopeJS Cloud is still deploying after 20 minutes.',
 }
 
+/**
+ * One follow of a publish's Cloud steps. Only the current follow's answers
+ * reach the screen: a read that lands after another follow began is dropped.
+ */
+interface CloudFollow {
+	readonly url: string
+	readonly deadline: number
+	timer?: ReturnType<typeof setTimeout>
+}
+
 const { $authFetch } = useAuthFetch()
 const { data: summary, refresh: refreshSummary } =
 	useApiData<ChangesSummary | null>(() => props.summaryUrl, {
@@ -66,7 +83,8 @@ const job = ref<PublishJob | null>(null)
 const isDialogOpen = ref(false)
 const isSubmitting = ref(false)
 const cloud = ref<PublishSteps | null>(null)
-const isFollowing = ref(false)
+const follow = shallowRef<CloudFollow | null>(null)
+const isFollowing = computed(() => follow.value !== null)
 const cloudLost = ref<keyof typeof CLOUD_LOST | null>(null)
 
 const environment = computed({
@@ -137,18 +155,17 @@ const heading = computed(() =>
 const isBusy = computed(() => isRunning.value || isFollowing.value)
 
 let pollTimer: ReturnType<typeof setTimeout> | undefined
-let cloudTimer: ReturnType<typeof setTimeout> | undefined
 let isMounted = true
 
 onBeforeUnmount(() => {
 	isMounted = false
 	clearTimeout(pollTimer)
-	clearTimeout(cloudTimer)
+	stopFollowing()
 })
 
 function stopFollowing(): void {
-	clearTimeout(cloudTimer)
-	isFollowing.value = false
+	clearTimeout(follow.value?.timer)
+	follow.value = null
 }
 
 /** The Cloud steps at `url`, or null when the read failed or AntelopeJS Cloud did not answer the DMS. */
@@ -167,12 +184,11 @@ function loseCloud(why: keyof typeof CLOUD_LOST): void {
 }
 
 async function readCloud(
-	url: string,
-	deadline: number,
+	current: CloudFollow,
 	failures: number,
 ): Promise<void> {
-	const answer = await readSteps(url)
-	if (!isMounted || !isFollowing.value) return
+	const answer = await readSteps(current.url)
+	if (follow.value !== current) return
 	if (answer !== null) cloud.value = answer
 	const failed = answer === null ? failures + 1 : 0
 	if (answer !== null && isCloudSettled(answer)) {
@@ -183,12 +199,12 @@ async function readCloud(
 		loseCloud('unreadable')
 		return
 	}
-	if (Date.now() + CLOUD_POLL_MS > deadline) {
+	if (Date.now() + CLOUD_POLL_MS > current.deadline) {
 		loseCloud('timeout')
 		return
 	}
-	cloudTimer = setTimeout(
-		() => void readCloud(url, deadline, failed),
+	current.timer = setTimeout(
+		() => void readCloud(current, failed),
 		CLOUD_POLL_MS,
 	)
 }
@@ -199,16 +215,16 @@ function followCloud(pushed: PublishJob): void {
 	cloud.value = null
 	cloudLost.value = null
 	if (pushed.status !== 'succeeded' || pushed.commit === null) return
-	isFollowing.value = true
 	const query = new URLSearchParams({
 		environment: pushed.environment,
 		commit: pushed.commit,
 	})
-	void readCloud(
-		`${props.cloudStepsUrl}?${query.toString()}`,
-		Date.now() + CLOUD_FOLLOW_MS,
-		0,
-	)
+	const started: CloudFollow = {
+		url: `${props.cloudStepsUrl}?${query.toString()}`,
+		deadline: Date.now() + CLOUD_FOLLOW_MS,
+	}
+	follow.value = started
+	void readCloud(started, 0)
 }
 
 function buildInput(name: string): PublishInput {
