@@ -13,6 +13,12 @@ import {
 } from "./mock-cloud-deployment-routes";
 import type { MockDeploymentState } from "./mock-cloud-deployments";
 import type { MockEvent } from "./mock-cloud-feed";
+import {
+  type AnsweringRoute,
+  type CloudProject,
+  ENVIRONMENT_ROUTES,
+} from "./mock-cloud-environments";
+import { PROJECT_ROUTES } from "./mock-cloud-projects";
 
 const healthAnswerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ok"), revision: z.string().nullable() }),
@@ -53,7 +59,10 @@ const mockProjectSchema = z.object({
   ),
 });
 
-/** A project of the mock's workspace, as `GET /api/cloud/projects/{id}` answers it. */
+/**
+ * A project of the mock's workspace, as `GET /api/cloud/projects/{id}`
+ * answers it and as `POST /__mock/projects` takes it.
+ */
 export type MockProject = z.infer<typeof mockProjectSchema>;
 
 const DEVICE_DECISIONS = ["approve", "deny", "expire"] as const;
@@ -95,13 +104,23 @@ export interface MockState {
   devices: Map<string, MockDevice>;
   tokens: string[];
   acceptedTokens: Set<string>;
-  projects: MockProject[];
+  /** The workspace's projects and their environments, the only record of them. */
+  projects: CloudProject[];
   latency: MockLatency;
   /** How many of the next token trades answer `slow_down`. */
   slowDowns: number;
   resources: ResourcesState;
   variables: VariablesState;
+  /** Every deployment of the environments, which decide what each serves and targets. */
   deployments: MockDeploymentState;
+  /** How many of the next Cloud API requests answer 502 once the mock acted on them. */
+  lostAnswers: number;
+  /** Settles when held project creations go on, `undefined` while none are held. */
+  heldCreations: Promise<void> | undefined;
+  /** How many environments a project may hold; `null` for no limit. */
+  environmentsPerProject: number | null;
+  /** The repositories the workspace's GitHub installation grants, as `owner/name`. */
+  grantedRepositories: string[];
 }
 
 /** What a route answers. */
@@ -277,12 +296,26 @@ function signedIn(
 function projectReply(state: MockState, projectId: string): Reply {
   const project = state.projects.find(({ id }) => id === projectId);
   if (!project) return NOT_FOUND;
-  const { id, slug, region, environments } = project;
+  const { id, slug, region } = project;
+  const { desired } = state.deployments;
+  const environments: MockProject["environments"] = project.environments.map(
+    (environment) => ({
+      id: environment.id,
+      name: environment.name,
+      services: environment.services.map((service) => ({
+        id: service.id,
+        name: service.name,
+        status: desired.has(service.id) ? "running" : "pending",
+        primaryHost: null,
+        deployment: null,
+      })),
+    }),
+  );
   return { status: 200, body: { id, slug, region, environments } };
 }
 
 /** A route of the mock Cloud API: its method, its path, and its answer. */
-interface CloudRoute {
+export interface CloudRoute {
   method: string;
   path: RegExp;
   answer(state: MockState, request: MockRequest, path: string[]): Reply | null;
@@ -347,6 +380,14 @@ const CLOUD_ROUTES: CloudRoute[] = [
   },
   ...RESOURCE_ROUTES.map(resourceRoute),
   ...variableRoutes(signedIn),
+  ...[...PROJECT_ROUTES, ...ENVIRONMENT_ROUTES].map(
+    ({ method, path, answer }: AnsweringRoute): CloudRoute => ({
+      method,
+      path,
+      answer: (state, request, match) =>
+        signedIn(state, request, () => answer(state, request, match)),
+    }),
+  ),
 ];
 
 function signedInRoute(route: SignedInRoute): CloudRoute {
@@ -359,11 +400,7 @@ function signedInRoute(route: SignedInRoute): CloudRoute {
 
 const ROUTES = [...CLOUD_ROUTES, ...DEPLOYMENT_ROUTES.map(signedInRoute)];
 
-/**
- * How the mock Cloud API answers a request, `null` for no answer at all.
- * An unknown route answers 404.
- */
-export function cloudReply(
+function routeReply(
   state: MockState,
   method: string,
   request: MockRequest,
@@ -373,4 +410,22 @@ export function cloudReply(
     if (match) return route.answer(state, request, match.slice(1));
   }
   return NOT_FOUND;
+}
+
+const LOST_ANSWER: Reply = { status: 502, body: { error: "bad_gateway" } };
+
+/**
+ * How the mock Cloud API answers a request, `null` for no answer at all.
+ * An unknown route answers 404. While answers are to be lost, the route acts
+ * and the request answers 502.
+ */
+export function cloudReply(
+  state: MockState,
+  method: string,
+  request: MockRequest,
+): Reply | null {
+  const reply = routeReply(state, method, request);
+  if (state.lostAnswers === 0) return reply;
+  state.lostAnswers -= 1;
+  return LOST_ANSWER;
 }

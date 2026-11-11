@@ -54,11 +54,13 @@ function projectPath(): string {
 }
 
 /**
- * Empties the module's repository folder and what lies next to it, and
- * answers their paths. The folder is left as a plain folder, no repository.
+ * Empties the module's repository folder, or the folder `path`, and what lies
+ * next to it, and answers their paths. The folder is left as a plain folder,
+ * no repository.
  */
-export async function emptyProject(): Promise<TestRepository> {
-  const path = projectPath();
+export async function emptyProject(
+  path = projectPath(),
+): Promise<TestRepository> {
   const root = dirname(path);
   const repository = {
     path,
@@ -70,13 +72,18 @@ export async function emptyProject(): Promise<TestRepository> {
       (folder) => rm(folder, { recursive: true, force: true }),
     ),
   );
-  await mkdir(path);
+  await mkdir(path, { recursive: true });
   return repository;
 }
 
-/** A new repository on {@link WORK_BRANCH} with an empty bare repository as origin. */
-export async function newRepository(): Promise<TestRepository> {
-  const repository = await emptyProject();
+/**
+ * A new repository on {@link WORK_BRANCH} with an empty bare repository as
+ * origin, in the module's repository folder or at `path`.
+ */
+export async function newRepository(
+  path = projectPath(),
+): Promise<TestRepository> {
+  const repository = await emptyProject(path);
   await git(
     repository.path,
     "init",
@@ -85,6 +92,32 @@ export async function newRepository(): Promise<TestRepository> {
   );
   await git(repository.path, "init", "--quiet", "--bare", repository.origin);
   await git(repository.path, "remote", "add", "origin", repository.origin);
+  return repository;
+}
+
+/** The GitHub repository that {@link nameOriginOnGitHub} names origin after. */
+export const GITHUB_REPOSITORY = "acme/acme-shop";
+
+/**
+ * Names origin by the GitHub URL of {@link GITHUB_REPOSITORY}, as an owner
+ * configures it, and maps that URL to the bare repository `origin` with
+ * `url.<origin>.insteadOf`, so that git reaches the bare one.
+ */
+async function nameOriginOnGitHub(path: string, origin: string): Promise<void> {
+  const url = `https://github.com/${GITHUB_REPOSITORY}.git`;
+  await git(path, "remote", "set-url", "origin", url);
+  await git(path, "config", `url.${origin}.insteadOf`, url);
+}
+
+/**
+ * A new repository, as {@link newRepository} makes it, whose origin a GitHub
+ * URL names and git reaches as the bare repository.
+ */
+export async function newGitHubRepository(
+  path = projectPath(),
+): Promise<TestRepository> {
+  const repository = await newRepository(path);
+  await nameOriginOnGitHub(repository.path, repository.origin);
   return repository;
 }
 
@@ -110,6 +143,49 @@ export async function commitAll(cwd: string, message: string): Promise<string> {
   await git(cwd, "add", "--all");
   await git(cwd, "commit", "--quiet", "-m", message);
   return git(cwd, "rev-parse", "HEAD");
+}
+
+/** The commit each stage of a test pipeline serves. */
+export interface PipelineCommits {
+  readonly production: string;
+  readonly staging: string;
+  readonly preview: string;
+}
+
+async function commitVersionOf(cwd: string, stage: string): Promise<string> {
+  await writeFiles(cwd, { "version.txt": `${stage}\n` });
+  return commitAll(cwd, `Version served on ${stage}`);
+}
+
+/**
+ * Commits the version Production serves, then Staging's, then Preview's, on
+ * {@link WORK_BRANCH}, and pushes each to its `env/<stage>` branch on origin.
+ */
+export async function pushPipeline(cwd: string): Promise<PipelineCommits> {
+  const production = await commitVersionOf(cwd, "production");
+  const staging = await commitVersionOf(cwd, "staging");
+  const preview = await commitVersionOf(cwd, "preview");
+  await git(
+    cwd,
+    "push",
+    "--quiet",
+    "origin",
+    WORK_BRANCH,
+    `${production}:refs/heads/env/production`,
+    `${staging}:refs/heads/env/staging`,
+    `${preview}:refs/heads/env/preview`,
+  );
+  return { production, staging, preview };
+}
+
+/** The commit origin's `branch` points to, as `git ls-remote` lists it: `null` for none. */
+export async function originBranch(
+  cwd: string,
+  branch: string,
+): Promise<string | null> {
+  const listed = await git(cwd, "ls-remote", "origin", `refs/heads/${branch}`);
+  const [commit = ""] = listed.split("\t");
+  return commit === "" ? null : commit;
 }
 
 /** Tags HEAD as a version, the way a publish from another machine would. */
@@ -154,6 +230,30 @@ export async function installHook(
   const file = join(repository.path, ".git", "hooks", hook);
   await writeFile(file, `#!/bin/sh\nset -e\n${script}\n`);
   await chmod(file, 0o755);
+}
+
+/**
+ * Runs `script` each time the module's repository reaches origin, before
+ * origin answers: `upload-pack` serves its reads of origin, `receive-pack`
+ * its pushes.
+ */
+export async function beforeOriginAnswers(
+  repository: TestRepository,
+  program: "upload-pack" | "receive-pack",
+  script: string,
+): Promise<void> {
+  const file = join(repository.path, ".git", `before-${program}`);
+  await writeFile(
+    file,
+    `#!/bin/sh\nset -e\n${script}\nexec git-${program} "$@"\n`,
+  );
+  await chmod(file, 0o755);
+  await git(
+    repository.path,
+    "config",
+    `remote.origin.${program.replace("-", "")}`,
+    file,
+  );
 }
 
 /** The object a ref names in a repository, or `null` when it has no such ref. */

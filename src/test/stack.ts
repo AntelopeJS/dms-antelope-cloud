@@ -10,6 +10,9 @@ export const MOCK_CLOUD_PORT = 5198;
 /** The MongoDB release the in-memory servers of the tests run. */
 export const MONGO_BINARY_VERSION = "8.0.8";
 
+/** How often the module under test reads an environment it promoted to. */
+export const TEST_FOLLOW_INTERVAL_MS = 50;
+
 /** The `secretKey` the module under test seals its tokens with. */
 export const TEST_SECRET_KEY = "antelope-cloud-test-secret-key-0123456789";
 

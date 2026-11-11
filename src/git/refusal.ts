@@ -10,6 +10,7 @@ export type Refusal =
     }
   | { readonly code: "nothing_to_publish"; readonly message: string }
   | { readonly code: "publish_running"; readonly message: string }
+  | { readonly code: "promotion_running"; readonly message: string }
   | {
       readonly code: "invalid_input";
       readonly message: string;
@@ -60,6 +61,15 @@ export function publishRunning(): Refusal {
   return {
     code: "publish_running",
     message: "A publish is running. Wait for it to finish.",
+  };
+}
+
+/** A promotion of this process is moving an environment branch. */
+export function promotionRunning(): Refusal {
+  return {
+    code: "promotion_running",
+    message:
+      "A promotion is moving an environment branch. Wait for it to finish, then publish again.",
   };
 }
 

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { ownerToken } from "../helpers/api";
-import { readModuleSidebar, type SidebarPage } from "../helpers/navigation";
+import {
+  readModuleSidebar,
+  readRegisteredPages,
+  type SidebarPage,
+} from "../helpers/navigation";
 
 const MODULE_URL = "/modules/antelope-cloud";
 
@@ -9,7 +13,7 @@ function page(label: string, icon: string, slug: string): SidebarPage {
 }
 
 describe("module navigation", () => {
-  it("lists the mockup's groups and pages in order, with their icons, under /modules/antelope-cloud", async () => {
+  it("lists the Release, Environments and Antelope Cloud groups and their pages in order, with their icons, under /modules/antelope-cloud", async () => {
     const sidebar = await readModuleSidebar(await ownerToken());
 
     assert.equal(sidebar.label, "Antelope Cloud");
@@ -39,14 +43,22 @@ describe("module navigation", () => {
           page("Connection", "plugs-connected", "connection"),
         ],
       },
-      {
-        label: "Onboarding",
-        pages: [page("First-run setup", "flag-banner", "setup")],
-      },
-      {
-        label: "Shell",
-        pages: [page("Shell integrations", "plug", "integrations")],
-      },
     ]);
+  });
+
+  it("registers the first-run setup off the sidebar, as a page of the Overview", async () => {
+    const pages = await readRegisteredPages(await ownerToken());
+
+    assert.deepEqual(pages.get(`${MODULE_URL}/setup`), {
+      displayName: "First-run setup",
+      hidden: true,
+      parentSlug: `${MODULE_URL}/overview`,
+    });
+  });
+
+  it("registers no Shell integrations page", async () => {
+    const pages = await readRegisteredPages(await ownerToken());
+
+    assert.equal(pages.has(`${MODULE_URL}/integrations`), false);
   });
 });

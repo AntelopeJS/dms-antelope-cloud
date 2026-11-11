@@ -9,7 +9,7 @@ import type { GuardFallback } from "@antelopejs/interface-dms/base/guard";
 import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-list";
 import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
-import { modulePageSlug } from "../pages/navigation";
+import { modulePageSlug, SETUP_PAGE_SLUG } from "../pages/slugs";
 import type { CloudRead } from "./cloud";
 import type { Repository } from "./repository";
 import type { ConnectionView } from "./view";
@@ -149,6 +149,7 @@ export function connectionBanner(
         target: post(CONNECTION_ROUTES.project, "Project chosen"),
         confirm: { from: connectionRoute(CONNECTION_ROUTES.projectDialog) },
       },
+      { label: "Open first-run setup", to: SETUP_PAGE_SLUG },
     ],
   };
 }
@@ -274,7 +275,7 @@ export function workspaceItems(
   return [workspace, ...projectItems(view, project)];
 }
 
-/** The repository the backend runs from: its origin remote and branch. */
+/** The repository the module publishes: its origin remote and branch. */
 export function repositoryItems(repository: Repository): KeyValueListItem[] {
   const { remote, branch } = repository;
   const remoteItem: KeyValueListItem = remote
@@ -283,7 +284,7 @@ export function repositoryItems(repository: Repository): KeyValueListItem[] {
         label: "Remote",
         value: remote.label,
         type: "mono",
-        detail: "Read from git remote get-url origin.",
+        detail: "Read from git config remote.origin.url.",
       }
     : {
         id: "remote",
@@ -304,6 +305,42 @@ export function repositoryItems(repository: Repository): KeyValueListItem[] {
     },
   ];
 }
+
+/** What a page's repository `Guard` reads: whether origin is on GitHub, and how to put it there. */
+export interface RemoteAnswer {
+  remote: boolean;
+  /** Laid over the guard's fallback: the commands that add the remote. */
+  emptyState?: GuardFallback;
+}
+
+const DEFAULT_BRANCH = "main";
+
+/**
+ * Whether Antelope Cloud can build the repository the module publishes: its
+ * origin is on GitHub. When it is not, the git commands that make it so.
+ */
+export function remoteAnswer(repository: Repository): RemoteAnswer {
+  if (repository.remote?.webUrl) return { remote: true };
+  const add = repository.remote ? "remote set-url" : "remote add";
+  const branch = repository.branch ?? DEFAULT_BRANCH;
+  return {
+    remote: false,
+    emptyState: {
+      code: {
+        language: "shell",
+        content: `git ${add} origin git@github.com:<owner>/<name>.git\ngit push -u origin ${branch}`,
+      },
+    },
+  };
+}
+
+/** Why a page's repository `Guard` shows nothing: origin is not on GitHub. */
+export const NO_GITHUB_REMOTE: GuardFallback = {
+  title: "This project has no GitHub remote",
+  description:
+    "Antelope Cloud builds from GitHub: each environment follows a branch. Create a repository, then add it as origin.",
+  icon: "i-ph-github-logo",
+};
 
 /** The Disconnect row of the danger zone, while a project is chosen. */
 export function disconnectBanner(view: ConnectionView): BannerContent | null {

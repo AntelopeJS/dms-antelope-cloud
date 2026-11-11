@@ -1,11 +1,10 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { z } from "zod";
 import { type MockCloud, startMockCloud } from "../mock-cloud";
 import { MOCK_CLOUD_PORT } from "../stack";
-import { callApi, ownerToken } from "./api";
+import type { PostBody } from "./api";
+import { postTo, readRoute, routePath } from "./pages";
 
-const PAGE_SLUG = "/modules/antelope-cloud/connection";
 const POLL_MS = 100;
 const WAIT_MS = 8_000;
 const SLOW_TEST_MS = 10_000;
@@ -34,7 +33,7 @@ export const WRITE_ROUTES = [
 
 /** The path of a route of the Connection page. */
 export function connectionPath(route: string): string {
-  return pageRoutePath(PAGE_SLUG, route);
+  return routePath("connection", route);
 }
 
 /** The path the dashboard reads the Connection page's layout from. */
@@ -44,24 +43,19 @@ export const LAYOUT_PATH = connectionPath("/pagelayout");
  * Reads a route of the Connection page as the owner and parses its answer,
  * `null` when it sends none.
  */
-export async function readParsed<T>(
+export function readParsed<T>(
   route: string,
   schema: z.ZodType<T, z.ZodTypeDef, unknown>,
 ): Promise<T> {
-  const response = await callApi(connectionPath(route), await ownerToken());
-  if (!response.ok) {
-    throw new Error(`GET ${route} answered ${response.status}`);
-  }
-  const body = await response.text();
-  return schema.parse(body === "" ? null : JSON.parse(body));
+  return readRoute("connection", route, schema);
 }
 
 /** Posts to a route of the Connection page as the owner, with `body` or `{}`. */
-export async function postRoute(
+export function postRoute(
   route: string,
-  body: Record<string, string> = {},
+  body: PostBody = {},
 ): Promise<Response> {
-  return callApi(connectionPath(route), await ownerToken(), body);
+  return postTo("connection", route, body);
 }
 
 /**
@@ -123,7 +117,8 @@ const bannerSchema = z
     actions: z.array(
       z.object({
         label: z.string(),
-        target: z.object({ url: z.string() }),
+        target: z.object({ url: z.string() }).optional(),
+        to: z.string().optional(),
         confirm: z.unknown().optional(),
       }),
     ),
@@ -132,6 +127,19 @@ const bannerSchema = z
 
 /** A fetched banner of the page, as the tests read it. */
 export type BannerAnswer = z.infer<typeof bannerSchema>;
+
+/**
+ * Each action of a banner as its label and where it leads: the route a
+ * button calls, or the page a link opens.
+ */
+export function actionTargets(
+  banner: BannerAnswer,
+): [string, string | undefined][] {
+  return (banner?.actions ?? []).map(({ label, target, to }) => [
+    label,
+    target?.url ?? to,
+  ]);
+}
 
 /** A fetched banner of the page: its title and its buttons, `null` for none. */
 export function readBanner(route = "/banner"): Promise<BannerAnswer> {

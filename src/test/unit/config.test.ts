@@ -76,3 +76,21 @@ describe("repositoryPath option", () => {
     );
   });
 });
+
+describe("promotionFollow option", () => {
+  it("reads a promoted environment every 5 seconds for 10 minutes by default", () => {
+    assert.deepEqual(parseConfig({ secretKey: SECRET_KEY }).promotionFollow, {
+      intervalMs: 5_000,
+      limitMs: 600_000,
+    });
+  });
+
+  for (const promotionFollow of [{ intervalMs: 0 }, { limitMs: 1.5 }]) {
+    it(`rejects ${JSON.stringify(promotionFollow)} at startup, naming the option`, () => {
+      assert.throws(
+        () => parseConfig({ secretKey: SECRET_KEY, promotionFollow }),
+        /promotionFollow/,
+      );
+    });
+  }
+});

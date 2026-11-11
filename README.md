@@ -2,24 +2,40 @@
 
 `@antelopejs/dms-antelope-cloud` is the DMS module that connects a DMS project to Antelope Cloud and publishes it. It adds an **Antelope Cloud** entry to the DMS sidebar, under `/modules/antelope-cloud`.
 
-The sidebar has every page of the Publishing design, grouped as Release, Environments, Antelope Cloud, Onboarding and Shell. These pages work:
+The sidebar has the pages of the Publishing design, grouped as Release, Environments and Antelope Cloud. These pages work:
 
 - **Unpublished changes, Versions and each version's page.** They publish the project's git repository and list its versions, as [Publishing](#publishing) describes.
 - **Connection.** The owner signs the DMS workspace in to Antelope Cloud with a device code, chooses the cloud project it publishes, sees the GitHub repository it builds from, and disconnects the project or signs out. The page also shows the Antelope Cloud API the module talks to and whether that API answers its health check.
-- **Variables.** The owner lists and edits the variables of each environment, as described below.
+- **First-run setup.** Six steps put the project online: connect, project, repository, plan, apply, done. The sidebar does not list it: while this DMS has no project, the Overview, Environments and Connection pages lead to it, and once the plan is applied the owner lands on the Overview. The owner plans a new project, named after the repository's folder and placed in a region Antelope Cloud offers, or links one the workspace has, then picks the stages to add beside Production. Nothing is created on Antelope Cloud before the plan is applied. Applying it creates the project, whose Production builds `env/production` of the GitHub repository of the `origin` remote, links the project to that repository and creates each chosen stage with the services of Production. Each part reads what exists first, so applying again after a failure creates only what is missing. The apply never takes over a project the plan did not create. After an answer Antelope Cloud lost, or under a name another run of the plan asked for without a refusal, it publishes the project with the planned name only when that project is in the planned region and builds from this repository, and refuses any other. Once Antelope Cloud refused every run that asked for it, or once the connection publishes a project or stops publishing one, the plan no longer counts that project as its own, so a project someone else then creates under the name is refused too. A run whose creation is refused for its name while another run of the plan published that very project publishes it too.
+- **Environments.** Each environment is a branch Antelope Cloud builds and serves. The page lists the release pipeline first, Preview, Staging then Production, with what each one serves and a build that failed while the previous version kept the traffic, then the other environments. The owner promotes the version a stage serves to the next stage, as [The release pipeline](#the-release-pipeline) describes, creates an environment and deletes one that is not protected.
+- **Overview.** It shows the workspace, the project, its region and the repository it builds from, what each stage of the pipeline serves, and the git commands that add a GitHub remote when the repository the module publishes has none. A project with one environment gets a hint to add Staging.
 - **Resources.** The owner sees what Antelope Cloud runs for each environment of the chosen project, derived from the modules in the running project's `antelope.config.ts`: the databases that run, the ones the plan creates, and the needs Cloud cannot provide, each with the figures the Cloud API gives. A banner tells how many dependencies are not running yet, and **Review plan** opens the plan as Cloud computes it, with its cost, its limits and every refusal. The plan can be applied only when Cloud accepts it, and the backend applies it with the stored token. The page also answers, for an environment name, what the next version would add there, as a banner the publish form can show.
+- **Variables.** The owner lists and edits the variables of each environment, as described below.
 - **Deployments.** Every deployment Antelope Cloud ran for the project, newest first: its environment, status, trigger, start and duration, with In progress, Failed and Rollbacks tabs. A deployment that still runs updates on screen without a reload. Opening one shows its route from Queued to Live, where a failed one stopped and what its environment still serves, and offers to roll the environment back to it.
 - **Logs.** What a service of an environment prints, streamed live, with a search and a level filter. The page says when the environment sleeps, and when the stream dropped and is resuming; it replays the lines it missed.
-
-Every other page shows an empty state that says what it will hold.
-
-The Variables page lists the variables of every environment of the chosen project, grouped by environment: those Antelope Cloud wires from a resource, those the owner set, and the `envOverrides` keys of `antelope.config.ts` that no service of the environment holds. A value the owner set on a service while a resource wires the same key on another service reads as overridden. The owner adds a variable to a service, sets a row's value, and removes a variable. Secret values are write-only: the browser sends a new value, and no answer, dialog or refusal carries one back. The page also names the secrets `antelope.config.ts` sets for every environment at once, a module config value named like a secret, written in the file, with no `envOverrides` entry, and the `envOverrides` lines that hand them to Antelope Cloud. It loads the running project's config with `ConfigLoader` from `@antelopejs/core`, a peer dependency, in a child process that sees no environment variable and no `.env` file, so a value the file reads from the environment is never named. A config file that throws when an environment variable is missing does not load there, and the page then names no hardcoded secret. It loads the config again after 30 seconds.
 
 The sign-in runs on the DMS backend: the browser only shows the code to confirm and the link to confirm it at. The backend keeps one Antelope Cloud token per DMS workspace, encrypted with the `secretKey` option in the module's MongoDB collection, and never sends it to the browser.
 
 Every call to Antelope Cloud runs on the DMS backend with that token, the log stream included: the browser reads the Logs page's own stream route, which relays the Cloud's. The Deployments list reads the Cloud's project deployments route; while the Cloud answers it with 404, the list is composed from each environment's serving and target deployments and its services' histories, and a deployment only those histories name shows `—` for its number.
 
 Module pages are for the platform owner only, like every DMS module page.
+
+## The release pipeline
+
+An environment named `preview`, `staging` or `production` is a stage of the release pipeline, in that order. Pull-request previews take no part in it. A promotion puts the commit an environment serves on the next stage the project has, and git carries it, as it carries a publish:
+
+- The next stage tracks its own `env/<name>` branch, and no other environment tracks it. From the repository at `repositoryPath`, the module pushes the commit to that branch alone, as `<commit>:refs/heads/env/<name>` with `--force-with-lease` against the commit origin held when the promotion read it. The local `env/<name>` branch stays where it is, checked out or not. The push makes Antelope Cloud deploy the commit, and the module asks it nothing more, so the commit is built once.
+- Origin's `env/<name>` holds the commit already, as after a promotion whose build failed or whose answer was lost. A push would start no build, so the module reads the next stage again. It refuses when the stage serves the commit already, answers with the deployment of the commit when one is queued, building, checking or switching, and otherwise asks Antelope Cloud to deploy the commit with `environments.promote`. When Antelope Cloud has not yet listed the deployment of the push, as on a second click right after the first, the commit is built twice, and the newer deployment supersedes the older.
+- The next stage tracks no branch, as an environment the CLI deploys or a Production created without a repository. The module asks Antelope Cloud to deploy the commit with `environments.promote`, and writes nothing in git.
+- The next stage tracks another branch: one that is not an `env/*` branch, the `env/` branch of another environment, or a branch another environment tracks too, which the push would deploy as well. The module refuses the promotion.
+
+The version the next stage serves keeps the traffic until the new one passes its health check. The route answers 202 once the push or the request is done. The module then reads the next stage every 5 seconds, for at most 10 minutes, until it serves the commit or its build fails, and the open Environments and Overview pages show the deployment build, then serve or fail, without a reload. A restart of the server stops following, and a reload still shows where the deployment stands.
+
+The module also refuses a promotion from the last stage, from an environment outside the pipeline, and from one that serves nothing or a version without a commit, such as a CLI upload. Before a push, it refuses while a publish runs, when `repositoryPath` is not the root of a work tree or has no origin that answers, and when the repository lacks the commit, which a fetch of origin brings. When origin refuses the push, because the branch moved since the module read it or because the server may not push there, the promotion stops and Antelope Cloud is asked nothing.
+
+Promotions that push take their turn one after the other in the server, so a second click waits for the first, then finds origin holding the commit and answers 202. A publish refuses to begin while a promotion runs or waits for its turn, and a promotion refuses while a publish runs, so no `env/*` branch moves under a running publish.
+
+Antelope Cloud refuses an environment past the plan's allowance. The module says so in the words of `environment_limit`, and guesses no plan on its own.
 
 ## Layout
 
@@ -28,22 +44,18 @@ src/
 ├── index.ts                 # lifecycle: parses the options, registers pages and the frontend
 ├── config.ts                # the apiUrl, secretKey and repositoryPath options
 ├── cloud-status.ts          # the health probe and the rows the Connection page shows
-├── connection/              # the stored sign-in, its encryption, the device-flow poller, the page's content
-├── deployments/             # the deployment lifecycle table, the Cloud reads, the follower, rollback, the blocks' content
+├── connection/              # the stored sign-in, its encryption, the device-flow poller, the refusals, the page's content
+├── environments/            # the release pipeline, promotion, creation and deletion, the Environments page's content
 ├── variables/               # the Variables rows, the project config read, the page's content, dialogs and writes
 ├── git/                     # the repository: changes, versions, environments and the publish
+├── overview/                # the Overview page's content
+├── setup/                   # the stored plan, the six steps, the apply, the First-run setup page's content
+├── deployments/             # the deployment lifecycle table, the Cloud reads, the follower, rollback, the blocks' content
 ├── logs/relay.ts            # the Logs page's stream: one Cloud log stream relayed as server-sent events
 ├── pages/navigation.ts      # the sidebar table: groups, pages, stub texts
-├── pages/connection.ts      # the Connection page and its routes
-├── pages/changes.ts         # Unpublished changes and its summary and publish routes
-├── pages/versions.ts        # Versions and its list route
-├── pages/version.ts         # one version, hidden under Versions at version/:number
-├── pages/resources.ts       # the Resources page and its routes
+├── pages/slugs.ts           # the URL slugs of the module's pages
+├── pages/*.ts               # one file per built page: its blocks and its routes
 ├── resources/               # the project's modules, the one read of an environment, the plan, the apply, the page's content
-├── pages/variables.ts       # the Variables page and its routes
-├── pages/deployments.ts     # the Deployments page, its list and the publish-steps route
-├── pages/deployment.ts      # one deployment's page and its rollback route
-├── pages/logs.ts            # the Logs page and its stream route
 └── test/                    # backend tests, the mock cloud API, the test harness
 frontend-vue/                # the module's Vue frontend package: the Publishing components, the navbar chip, the log viewer, the English texts
 playground/                  # the development project that runs the module
@@ -53,15 +65,16 @@ scripts/check-leaks.mts      # the leak check
 
 ## Configure the module
 
-The module reads three options from the project's `antelope.config.ts`. [Publishing](#publishing) describes what `repositoryPath` is used for.
+The module reads four options from the project's `antelope.config.ts`. [Publishing](#publishing) describes what `repositoryPath` is used for.
 
 | Option | Default | What it does |
 | --- | --- | --- |
 | `apiUrl` | `https://api.antelopejs.cloud` | Base URL of the Antelope Cloud API. The Connection page asks `GET <apiUrl>/api/cloud/health`, and the sign-in and project reads go there too. |
 | `secretKey` | none, required | The secret the stored Antelope Cloud tokens are encrypted with, at least 32 characters. The module derives an AES-256-GCM key from it with HKDF-SHA256. Changing it makes the stored tokens unreadable: each workspace then signs in again. |
-| `repositoryPath` | the folder the process runs in | Root of the project's git work tree, which Publishing commits, tags and pushes. A relative path resolves against the folder the process runs in. |
+| `repositoryPath` | the folder the process runs in | Root of the project's git work tree. Publishing commits, tags and pushes it, a promotion pushes commits from it to origin's `env/<name>` branches, and the Overview, First-run setup and Connection pages show its origin and branch. A relative path resolves against the folder the process runs in. |
+| `promotionFollow` | `{ intervalMs: 5000, limitMs: 600000 }` | How often and for how long, in milliseconds, the module reads an environment after a promotion to it, so that open pages show its deployment. |
 
-`apiUrl` must be an absolute `http` or `https` URL, and `secretKey` a string of at least 32 characters. The module refuses to start otherwise, and the error names the option.
+`apiUrl` must be an absolute `http` or `https` URL, `secretKey` a string of at least 32 characters, and the `promotionFollow` values positive whole numbers. The module refuses to start otherwise, and the error names the option.
 
 ```typescript fragment
 modules: {
@@ -112,6 +125,8 @@ To run the playground against the mock cloud API instead of the production API, 
 
 Before the first `pnpm e2e`, install Chromium with `pnpm exec playwright install chromium`. The e2e run uses ports 4010, 27118, 5010 and 3001, so stop `pnpm dev` and `pnpm frontend:dev` before you run it. To keep screenshots of each state the test reaches, set `E2E_PROOF_DIR` to an existing folder, as in `E2E_PROOF_DIR=$HOME/antelope-cloud-proof pnpm e2e`.
 
+The tests build their repositories with a bare repository as origin. A test that needs a GitHub remote names origin `https://github.com/acme/acme-shop.git` and maps that URL to the bare repository with `url.<bare>.insteadOf`, so the pages read a GitHub remote while every push stays on the machine. The mock cannot see a push, so a test delivers one with `POST /__mock/push`.
+
 No test calls a real Antelope Cloud. The backend tests and the e2e run talk to a mock API, `src/test/mock-cloud.ts`, which records the method and path of every request it receives. Unknown routes answer 404 with `{ "error": "not_found" }`. It answers these Cloud API routes:
 
 | Route | What it does |
@@ -120,7 +135,7 @@ No test calls a real Antelope Cloud. The backend tests and the e2e run talk to a
 | `POST /api/cloud/cli/device` | Issues a new device code with the user code `MOCK-CODE`, a 1 s polling interval and a 15 min expiry |
 | `POST /api/cloud/cli/token` | Answers 400 `authorization_pending` until the device code is decided, then a token for the workspace `Acme` once, `access_denied` or `expired_token`. A code traded already, or unknown, answers 400 `invalid_grant` |
 | `GET /api/cloud/projects/` | Lists the workspace's projects, `acme-shop` at start, to a token it issued, and answers 401 to any other |
-| `GET /api/cloud/projects/{id}` | Answers one project, or 404, to a token it issued, and answers 401 to any other |
+| `GET /api/cloud/projects/{id}` | Answers one project with the environments and services the environment routes answer, a service `running` once it runs a revision and `pending` before, or 404, to a token it issued, and answers 401 to any other |
 | `GET /api/cloud/projects/{id}/environments/{environmentId}/resources` | Answers the databases the environment runs, `[]` at start. 404 for an unknown project or environment, 401 for a token it did not issue |
 | `POST /api/cloud/projects/{id}/environments/{environmentId}/resource-plan` | Takes `{ "modules": [...] }` and answers the plan: what it would create, what already runs, what it cannot provide, the cost, the limits and the refusals of the workspace's tier. It knows the modules of its catalog (see `src/test/mock-cloud-resources.ts`) and ignores the others |
 | `POST /api/cloud/projects/{id}/environments/{environmentId}/resource-plan/apply` | Creates what the plan lists and answers `{ created, plan }`. Answers 409 with the error key of the plan's first refusal, such as `cloud.errors.resources.over_service_limit`, before any write, and 503 with `Retry-After` while it is set busy |
@@ -128,18 +143,27 @@ No test calls a real Antelope Cloud. The backend tests and the e2e run talk to a
 | `PUT /api/cloud/projects/{id}/environments/{env}/services/{svc}/variables/{key}` | Sets `{ value, secret? }`: 400 `invalid_value` for an empty value, 409 `variable_wired` for a variable that follows a resource. A new key is a secret unless `secret` is `false`; a held key keeps its kind |
 | `DELETE /api/cloud/projects/{id}/environments/{env}/services/{svc}/variables/{key}` | Removes the variable, or answers 404 |
 | `GET /api/cloud/projects/{id}/deployments` | Lists the project's deployments, newest first, filtered by `environmentId` and `status`. Answers 404 after `setProjectRoute(false)`, as the Cloud does until it ships the route |
-| `GET /api/cloud/projects/{id}/environments` | Lists the project's environments, each with the deployment it serves and its latest one |
-| `GET /api/cloud/projects/{id}/environments/{environmentId}` | Answers one environment, or 404 |
+| `GET /api/cloud/projects/{id}/environments` | Lists the project's environments. Each serves the last of its deployments that went live and targets its latest one. Its state is `sleep` while a service sleeps, `build` while its latest deployment rolls out, `waiting` before its first deployment, `live` while it serves one, and `failed` otherwise. `acme-shop` has `preview` and a protected `production` at start, each building `env/<name>` from `acme/acme-shop` |
+| `GET /api/cloud/projects/{id}/environments/{environmentId}` | Answers one environment as the list does, or 404 |
 | `GET /api/cloud/projects/{id}/environments/{environmentId}/health` | Answers each service's runtime as `running`, or `sleeping` after `setSleeping` |
 | `GET /api/cloud/services/{id}/deployments` | Answers the service's active builds and revisions, each with its build's branch and commit |
 | `POST /api/cloud/services/{id}/deployments/{revisionId}/rollback` | Moves the service back to the revision. Once every service of the environment runs one earlier deployment's revisions, it records a `rollback` deployment that serves them. Answers 409 for a revision it cannot go back to |
 | `GET /api/cloud/services/{id}/logs` | Streams the service's lines as server-sent events from the line after `Last-Event-ID`, then each new one. Answers `not_deployed` for a service that runs no revision |
 | `GET /api/cloud/deployments/{id}` | Answers one deployment, its builds and why it failed |
 | `GET /api/cloud/deployments/{id}/progress` | Streams the deployment's status as server-sent events until it ends |
+| `GET /api/cloud/onboarding/` | Answers that the workspace can create projects in `eu-central` or `us-east`, `eu-central` by default |
+| `POST /api/cloud/projects/` | Creates a project `prj-<slug>` with a protected `production` environment. With a `repository` and a `branch`, Production builds that branch and has one service, `app`, building from the repository; without them it builds no branch and has no service. Answers 400 `cloud.errors.projects.invalid_slug` for a slug shorter than 2 characters or not a DNS label, 403 `cloud.errors.projects.repository_not_granted` for a repository the GitHub installation does not grant, and 409 `cloud.errors.projects.slug_taken` for a slug the workspace has |
+| `GET /api/cloud/projects/{id}/repository` | Answers the repository the project links, else the one most of its services build from: `acme/acme-shop` for `acme-shop` at start |
+| `PUT /api/cloud/projects/{id}/repository` | Links a repository the GitHub installation grants, `acme/acme-shop` at start. Answers 403 `cloud.errors.projects.repository_not_granted` for any other |
+| `POST /api/cloud/projects/{id}/environments` | Creates an environment with the services of `cloneFrom`. Answers 400 `cloud.errors.project.invalid_branch` for a branch git rejects, then 409 `cloud.errors.limits.environments_per_project` past the plan's allowance, which has no limit at start, before it checks the name is free |
+| `POST /api/cloud/projects/{id}/environments/{envId}/promotion` | Records a deployment of the commit sent, or of a branch tip, that ships a revision to each service building from the project's repository, and serves it unless the build was told to fail. Answers 409 `cloud.errors.promotion.no_repository` when the project builds from no repository, and 409 `cloud.errors.promotion.no_target_services` when no service of the environment builds from it |
+| `POST /api/cloud/projects/{id}/environments/{envId}/deletion` | Deletes the environment. Answers 409 `cloud.errors.project.environment_protected` for a protected one |
 
 At start, on `production`, the `web` service follows the `MONGO_URL` secret the `worker` service publishes as `MONGODB_URL`, and holds a plain `STRIPE_PUBLISHABLE_KEY` and a secret `STRIPE_SECRET_KEY`; `worker` holds a plain `MONGODB_URL` of its own. On `preview`, `web` holds a secret `STRIPE_SECRET_KEY`. The variables routes answer 401 to a token the mock did not issue, and 404 for a project, environment or service it does not have.
 
-Every deployment, environment and log answer comes from one story, `src/test/mock-cloud-story.ts`: on preview, #3 failed its build, #4 serves and #5 builds; on production, #2 served before #3, which serves, and #4 failed its health check.
+The mock holds each project's environments in one place, and every route that answers an environment reads them there. What an environment serves and targets follows from its deployments. At start those come from one story, `src/test/mock-cloud-story.ts`: on preview, #3 failed its build, #4 serves and #5 builds; on production, #2 served before #3, which serves, and #4 failed its health check. The log answers come from the same story. As on Antelope Cloud, deployment numbers count up within each environment: a promotion, a push or a rollback takes the number after the environment's last deployment.
+
+Every route below `/api/cloud/projects/` and the onboarding route answer 401 to a token the mock did not issue.
 
 The backend tests drive it in process. The e2e run starts it as its own process, `src/test/mock-cloud-cli.ts`, and drives it over HTTP:
 
@@ -148,7 +172,7 @@ The backend tests drive it in process. The e2e run starts it as its own process,
 | `GET /__mock/requests` | Answers `{ "requests": ["GET /api/cloud/health"] }`, the requests received so far |
 | `POST /__mock/health` | Sets the health answer to `{ "kind": "ok", "revision": "abc123" }` or to `{ "kind": "error", "status": 503 }` |
 | `POST /__mock/device` | Decides the last device code: `{ "decision": "approve" }`, `"deny"` or `"expire"` |
-| `POST /__mock/projects` | Sets the workspace's projects: `{ "projects": [...] }` |
+| `POST /__mock/projects` | Sets the workspace's projects, each as `GET /api/cloud/projects/{id}` answers it: `{ "projects": [...] }`. Their environments build `env/<name>`, `production` is protected, and their services build from `acme/acme-shop` |
 | `POST /__mock/slow-down` | Answers the next token trades with 429 `slow_down`: `{ "times": 1 }` for one |
 | `POST /__mock/revoke` | Answers 401 to every token issued so far |
 | `POST /__mock/resources` | Sets the databases an environment runs: `{ "environmentId": "env-production", "resources": [...] }` |
@@ -157,7 +181,6 @@ The backend tests drive it in process. The e2e run starts it as its own process,
 | `POST /__mock/apply-busy` | Makes the apply answer 503, as when another apply holds the lock: `{ "busy": true }` |
 | `GET /__mock/variables` | Answers `{ variables, published, revealSecrets }`, secret values included |
 | `POST /__mock/variables` | Replaces the variables state. `revealSecrets: true` makes the variables list answer secret values, as a cloud breaking its contract would |
-| `POST /__mock/reset` | Forgets the requests, codes and tokens, and restores the default health answer, projects, resources, tier, catalog, variables, deployments and answers |
 | `POST /__mock/deployments/advance` | Moves a deployment to a status: `{ "deploymentId": "dep-preview-5", "status": "succeeded" }` |
 | `POST /__mock/deployments/log` | Appends a line to a service's logs: `{ "serviceId": "svc-production-web", "level": "error", "message": "…" }` |
 | `POST /__mock/deployments/end-logs` | Ends a service's log streams for good: `{ "serviceId": "…" }` |
@@ -167,10 +190,16 @@ The backend tests drive it in process. The e2e run starts it as its own process,
 | `POST /__mock/deployments/busy` | Answers the next log reads with 429 and `Retry-After: 30`: `{ "times": 1 }` |
 | `POST /__mock/deployments/fail-rollbacks` | Answers a service's next rollbacks with 500: `{ "serviceId": "…", "times": 1 }` |
 | `POST /__mock/deployments/project-route` | Serves the project deployments route, or answers it with 404: `{ "available": false }` |
+| `POST /__mock/environments` | Sets a project's environments and replaces their deployments: `{ "projectId": "prj-acme-shop", "environments": [{ "id": "env-production", "name": "production", "serving": { "number": 2, "commit": "<sha>" }, "services": ["web"] }] }`. Each serves `serving` and targets `target`, `serving` unless it names another, such as `{ "number": 3, "commit": "<sha>", "status": "building" }`. Their services build from `acme/acme-shop` unless an environment names another `repository`, or `null` for none |
+| `POST /__mock/plan` | Sets how many environments a project may hold: `{ "environmentsPerProject": 1 }` as on Free, `null` for no limit |
+| `POST /__mock/github` | Sets the repositories the GitHub installation grants: `{ "repositories": ["acme/acme-shop"] }` |
+| `POST /__mock/fail-next-build` | Fails the build of the next promotion or push: its deployment fails and the environment keeps serving what it served |
+| `POST /__mock/push` | Takes `{ branch, commit }` and stands in for GitHub's push webhook: deploys the commit on every environment that tracks the branch |
+| `POST /__mock/reset` | Forgets the requests, codes and tokens, and restores the default health answer, projects, resources, tier, catalog, variables, deployments, environments, plan, GitHub grants and answers |
 
 The backend tests of the Resources page need modules to plan for. `ajs module test` takes the module's folder as the project folder and reads the project's modules from the `antelope.config.ts` it finds there, so those suites write one before each test and remove it after (`src/test/helpers/project.ts`). The file is ignored by git. The e2e run reads the playground's own `antelope.config.ts`.
 
-The backend tests can also hold answers back in process, with `setLatency({ device, token })`: the device route's answer, and the answer that hands out a token, arrive that many milliseconds after the mock decided them. They read the variables the mock holds, secret values included, from its `variables` property. In process, `deployments` holds the same controls as `/__mock/deployments/*`, plus `set(deployments)` to replace the story and `setLaterPages(mode)` to make the project route refuse, repeat, empty or ignore the cursor of the pages after the first, and records `rollbacks`, `logReads` and the `openStreams`.
+The backend tests can also hold answers back in process, with `setLatency({ device, token })`: the device route's answer, and the answer that hands out a token, arrive that many milliseconds after the mock decided them. In process, `setEnvironments`, `setEnvironmentAllowance`, `grantRepositories` and `failNextBuild` do what the control routes do, `loseAnswers(count)` makes the next `count` Cloud API requests answer 502 once the mock acted on them, and `environmentsOf`, `linkedRepository` and `servicesOf` read what the mock holds. They read the variables the mock holds, secret values included, from its `variables` property. In process, `deployments` holds the same controls as `/__mock/deployments/*`, plus `set(deployments)` to replace every deployment and `setLaterPages(mode)` to make the project route refuse, repeat, empty or ignore the cursor of the pages after the first, and records `rollbacks`, `logReads` and the `openStreams`.
 
 ## Keep non-production hosts out
 
@@ -220,7 +249,7 @@ A publish checks the repository and reads origin's refs, then runs four steps:
 3. Move: `git branch -f env/<name>` to the commit.
 4. Push: the branch, the tag and `env/<name>` to origin in one `git push --atomic`.
 
-Antelope Cloud builds what `env/<name>` points to. One publish runs at a time. Production is never a target: it only receives promoted versions.
+Antelope Cloud builds what `env/<name>` points to. One publish runs at a time, and none while a promotion pushes. Production is never a target: it only receives promoted versions.
 
 After a refused push, the next publish picks its version from where HEAD stands:
 

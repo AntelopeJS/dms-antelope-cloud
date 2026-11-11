@@ -24,7 +24,8 @@ import {
 } from "../git/publish-input";
 import { currentJob, startPublish } from "../git/publisher";
 import type { Refusal } from "../git/refusal";
-import { modulePageSlug, navigationEntry } from "./navigation";
+import { navigationEntry } from "./navigation";
+import { modulePageSlug } from "./slugs";
 
 const SUMMARY_ROUTE = "/summary";
 const PUBLISH_ROUTE = "/publish";

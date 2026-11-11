@@ -24,10 +24,11 @@ import {
   connectionRoute,
   type GuardAnswer,
 } from "../connection/content";
-import { readRepository } from "../connection/repository";
+import { readPublishedRepository } from "../connection/repository";
 import { connections, type StoredConnection } from "../connection/store";
 import { type ConnectionView, toView } from "../connection/view";
 import { navigationEntry } from "./navigation";
+import { SETUP_PAGE_SLUG } from "./slugs";
 
 const STATUS_ROWS = 3;
 
@@ -70,6 +71,7 @@ export class ConnectionPage extends PageController(
       description:
         "Connect this DMS to an Antelope Cloud workspace to choose the project it publishes. The workspace token stays encrypted on this server.",
       icon: "i-ph-plugs-connected",
+      actions: [{ label: "Start the first-run setup", to: SETUP_PAGE_SLUG }],
     },
   })
     .child(
@@ -161,7 +163,7 @@ export class ConnectionPage extends PageController(
   @Get(CONNECTION_ROUTES.repository)
   async readRepository(): Promise<Items> {
     return {
-      items: content.repositoryItems(await readRepository(process.cwd())),
+      items: content.repositoryItems(await readPublishedRepository()),
     };
   }
 

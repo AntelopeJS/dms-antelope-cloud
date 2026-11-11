@@ -1,5 +1,5 @@
 import type { GuardFallback } from "@antelopejs/interface-dms/base/guard";
-import { modulePageSlug } from "../pages/navigation";
+import { modulePageSlug } from "../pages/slugs";
 import type { ResourcesRead } from "./read";
 
 /** What the Resources page's `Guard` reads: whether there is anything to show, and why not. */

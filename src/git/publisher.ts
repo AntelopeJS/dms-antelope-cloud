@@ -44,7 +44,12 @@ import {
   releaseTagOf,
   shortSha,
 } from "./refs";
-import { nothingToPublish, publishRunning, type Refusal } from "./refusal";
+import {
+  nothingToPublish,
+  promotionRunning,
+  publishRunning,
+  type Refusal,
+} from "./refusal";
 import {
   forgetOrigin,
   originObject,
@@ -52,6 +57,7 @@ import {
   readRepository,
 } from "./repository";
 import { type VersionRef, versionRef } from "./versions";
+import { beginPublish, endPublish } from "./write-lock";
 
 /**
  * How the publish route answers: the started publish, or why none started,
@@ -66,7 +72,6 @@ type Preflight =
   | { readonly kind: "ready"; readonly plan: PublishPlan };
 
 let latestJob: PublishJob | null = null;
-let busy = false;
 
 /** The latest publish of this process, running or ended. */
 export function currentJob(): PublishJob | null {
@@ -259,7 +264,7 @@ function launch(plan: PublishPlan): PublishJob {
     latestJob = job;
   }).finally(() => {
     forgetOrigin(plan.path);
-    busy = false;
+    endPublish();
   });
   return started;
 }
@@ -267,15 +272,21 @@ function launch(plan: PublishPlan): PublishJob {
 /**
  * Starts publishing the working copy at `path` as the next version: checks
  * the repository, then runs the four steps in the background. One publish
- * runs at a time in the process.
+ * runs at a time in the process, and none while a promotion moves an
+ * environment branch.
  */
 export async function startPublish(
   path: string,
   input: PublishInput,
   identity: GitIdentity | null,
 ): Promise<PublishAnswer> {
-  if (busy) return { status: 409, refusal: publishRunning() };
-  busy = true;
+  const holder = beginPublish();
+  if (holder !== null) {
+    return {
+      status: 409,
+      refusal: holder === "publish" ? publishRunning() : promotionRunning(),
+    };
+  }
   let launched = false;
   try {
     const checked = await preflight(path, input, identity);
@@ -290,6 +301,6 @@ export async function startPublish(
     launched = true;
     return { status: 202, job };
   } finally {
-    if (!launched) busy = false;
+    if (!launched) endPublish();
   }
 }

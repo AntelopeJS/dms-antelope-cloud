@@ -1,0 +1,265 @@
+import assert from "node:assert/strict";
+import { z } from "zod";
+import {
+  eventually,
+  postRoute,
+  readItems,
+  signIn,
+  withMockCloud,
+} from "../helpers/connection";
+import { englishText } from "../helpers/locale";
+import { postTo } from "../helpers/pages";
+import { GITHUB_REPOSITORY, newGitHubRepository } from "../helpers/repository";
+import type { MockCloud } from "../mock-cloud";
+import { DEFAULT_PROJECTS } from "../mock-cloud-api";
+
+const SLUG = "acme-blog";
+const PROJECT = `prj-${SLUG}`;
+const SLUG_TAKEN =
+  "409 This workspace already has a project with that name: link it instead, or choose another name.";
+const CREATION = "POST /api/cloud/projects/";
+const NOT_VISIBLE =
+  "422 Antelope Cloud can't see this repository yet: install the Antelope Cloud GitHub App on it, then apply the plan again.";
+
+const projectsSchema = z.object({
+  projects: z.array(z.object({ slug: z.string() })),
+});
+const refusalSchema = z.object({ message: z.string() });
+
+async function workspaceSlugs(cloud: MockCloud): Promise<string[]> {
+  const response = await fetch(`${cloud.origin}/api/cloud/projects/`, {
+    headers: { authorization: `Bearer ${cloud.tokens[0]}` },
+  });
+  return projectsSchema
+    .parse(await response.json())
+    .projects.map(({ slug }) => slug);
+}
+
+async function createOutOfBand(
+  cloud: MockCloud,
+  project: { region?: string; repository?: string } = {},
+): Promise<void> {
+  const response = await fetch(`${cloud.origin}/api/cloud/projects/`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${cloud.tokens[0]}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ slug: SLUG, region: "eu-central", ...project }),
+  });
+  if (!response.ok) throw new Error(`Creation answered ${response.status}`);
+}
+
+async function planNewProject(slug = SLUG): Promise<Response> {
+  return postTo("setup", "/plan/new-project", { slug, region: "eu-central" });
+}
+
+async function described(response: Response): Promise<string> {
+  const body = await response.text();
+  const refusal = refusalSchema.safeParse(
+    body === "" ? null : JSON.parse(body),
+  );
+  return `${response.status} ${refusal.success ? englishText(refusal.data.message) : body}`;
+}
+
+async function applyTwiceAtOnce(cloud: MockCloud): Promise<string[]> {
+  const release = cloud.holdProjectCreations();
+  const applies = [postTo("setup", "/apply"), postTo("setup", "/apply")];
+  await eventually(
+    async () => cloud.requests.filter((key) => key === CREATION).length,
+    (count) => count === 2,
+  );
+  release();
+  return Promise.all((await Promise.all(applies)).map(described));
+}
+
+describe("First-run setup apply, retried", () => {
+  const cloud = withMockCloud();
+
+  beforeEach(newGitHubRepository);
+
+  it("refuses to plan a new project under a name the workspace already has, and says to link it", async () => {
+    await signIn(cloud());
+
+    const refused = await planNewProject("acme-shop");
+
+    assert.equal(
+      await described(refused),
+      "409 This workspace already has a project with that name: link it instead, or choose another name.",
+    );
+  });
+
+  it("publishes, on the next apply, the project Antelope Cloud created for a run that never heard back", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    cloud().loseAnswers(2);
+
+    const lost = await postTo("setup", "/apply");
+    const retried = await postTo("setup", "/apply");
+
+    assert.equal(lost.status, 502, await described(lost));
+    assert.equal(retried.status, 200, await described(retried));
+    assert.deepEqual(
+      (await workspaceSlugs(cloud())).filter((slug) => slug === SLUG),
+      [SLUG],
+    );
+    assert.equal((await readItems("/workspace"))[1].value, SLUG);
+  });
+
+  it("refuses, on every apply, a project someone else created under the planned name", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    await createOutOfBand(cloud());
+
+    const refused = [
+      await described(await postTo("setup", "/apply")),
+      await described(await postTo("setup", "/apply")),
+    ];
+
+    assert.deepEqual(refused, [SLUG_TAKEN, SLUG_TAKEN]);
+    assert.equal((await readItems("/workspace"))[1].value, "Not chosen");
+  });
+
+  it("refuses a project someone else created under the planned name after Antelope Cloud refused the last apply", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    cloud().grantRepositories([]);
+    const first = await described(await postTo("setup", "/apply"));
+    cloud().grantRepositories([GITHUB_REPOSITORY]);
+    await createOutOfBand(cloud(), { repository: GITHUB_REPOSITORY });
+
+    const second = await described(await postTo("setup", "/apply"));
+
+    assert.deepEqual(
+      [first, second, (await readItems("/workspace"))[1].value],
+      [NOT_VISIBLE, SLUG_TAKEN, "Not chosen"],
+    );
+  });
+
+  it("refuses a project someone else created under the planned name after Antelope Cloud refused both runs of a double-submitted apply", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    cloud().grantRepositories([]);
+    const refused = await applyTwiceAtOnce(cloud());
+    cloud().grantRepositories([GITHUB_REPOSITORY]);
+    await createOutOfBand(cloud(), { repository: GITHUB_REPOSITORY });
+
+    const next = await described(await postTo("setup", "/apply"));
+
+    assert.deepEqual(
+      [...refused, next, (await readItems("/workspace"))[1].value],
+      [NOT_VISIBLE, NOT_VISIBLE, SLUG_TAKEN, "Not chosen"],
+    );
+  });
+
+  for (const [whose, project] of [
+    ["that builds from no repository", {}],
+    ["in another region", { region: "us-east", repository: GITHUB_REPOSITORY }],
+  ] as const) {
+    it(`refuses a project someone else created under the planned name ${whose}, when the answer of the apply's creation is lost`, async () => {
+      await signIn(cloud());
+      await planNewProject();
+      await createOutOfBand(cloud(), project);
+      cloud().loseAnswers(1);
+
+      const applied = await described(await postTo("setup", "/apply"));
+
+      assert.deepEqual(
+        [applied, (await readItems("/workspace"))[1].value],
+        [SLUG_TAKEN, "Not chosen"],
+      );
+    });
+  }
+
+  it("publishes the project Antelope Cloud created when its answer is lost on the way back", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    cloud().loseAnswers(1);
+
+    const applied = await postTo("setup", "/apply");
+
+    assert.equal(applied.status, 200, await described(applied));
+    assert.deepEqual(
+      (await workspaceSlugs(cloud())).filter((slug) => slug === SLUG),
+      [SLUG],
+    );
+    assert.equal((await readItems("/workspace"))[1].value, SLUG);
+  });
+
+  it("answers both runs of a double-submitted apply, and the workspace holds one project", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    await postTo("setup", "/plan/stages", { preview: false, staging: true });
+
+    const answers = await Promise.all([
+      postTo("setup", "/apply"),
+      postTo("setup", "/apply"),
+    ]);
+
+    assert.deepEqual(
+      answers.map(({ status }) => status),
+      [200, 200],
+      (await Promise.all(answers.map(described))).join(" | "),
+    );
+    assert.deepEqual(
+      (await workspaceSlugs(cloud())).filter((slug) => slug === SLUG),
+      [SLUG],
+    );
+    assert.deepEqual(
+      cloud()
+        .environmentsOf(PROJECT)
+        .map(({ name }) => name),
+      ["production", "staging"],
+    );
+  });
+});
+
+describe("First-run setup apply, after the plan's project was published", () => {
+  const cloud = withMockCloud();
+
+  beforeEach(newGitHubRepository);
+
+  it("refuses a project someone else created under the planned name once the plan's own project is disconnected and gone", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    const first = await described(await postTo("setup", "/apply"));
+    await postRoute("/disconnect");
+    cloud().setProjects([]);
+    await createOutOfBand(cloud(), { repository: GITHUB_REPOSITORY });
+
+    const second = await described(await postTo("setup", "/apply"));
+
+    assert.deepEqual(
+      [first.slice(0, 3), second, (await readItems("/workspace"))[1]?.value],
+      ["200", SLUG_TAKEN, "Not chosen"],
+    );
+  });
+
+  it("refuses a project of another region the owner chose under the planned name while the apply's creation was on its way", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    const release = cloud().holdProjectCreations();
+    const apply = postTo("setup", "/apply");
+    await eventually(
+      async () => cloud().requests.filter((key) => key === CREATION).length,
+      (count) => count === 1,
+    );
+    cloud().setProjects([
+      ...DEFAULT_PROJECTS,
+      {
+        id: PROJECT,
+        slug: SLUG,
+        status: "active",
+        region: "us-east",
+        environments: [],
+      },
+    ]);
+    await postRoute("/project", { projectId: PROJECT });
+    release();
+
+    assert.deepEqual(
+      [await described(await apply), cloud().linkedRepository(PROJECT)],
+      [SLUG_TAKEN, null],
+    );
+  });
+});

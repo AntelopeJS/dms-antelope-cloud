@@ -1,0 +1,247 @@
+import assert from "node:assert/strict";
+import { access } from "node:fs/promises";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { z } from "zod";
+import {
+  eventually,
+  postRoute,
+  signIn,
+  withMockCloud,
+} from "../helpers/connection";
+import { englishText } from "../helpers/locale";
+import { postTo } from "../helpers/pages";
+import { PUBLISH_REQUEST, requestPublish } from "../helpers/publishing";
+import {
+  beforeOriginAnswers,
+  git,
+  installHook,
+  newRepository,
+  type PipelineCommits,
+  pushPipeline,
+  refObject,
+  type TestRepository,
+  writeFiles,
+} from "../helpers/repository";
+import type { MockEnvironmentInput } from "../mock-cloud";
+
+const PROJECT = "prj-acme-shop";
+const PROMOTION_REQUEST = `POST /api/cloud/projects/${PROJECT}/environments/env-production/promotion`;
+const PRODUCTION_REF = "refs/heads/env/production";
+/** Three clicks this far apart outlast the 5 s follower limit the harness sets, while two do not. */
+const CLICK_GAP_MS = 3_000;
+
+const refusalSchema = z.object({ message: z.string() });
+
+function stagingThenProduction(
+  commits: PipelineCommits,
+  production: Partial<MockEnvironmentInput> = {},
+): MockEnvironmentInput[] {
+  return [
+    {
+      id: "env-staging",
+      name: "staging",
+      branch: "env/staging",
+      serving: { number: 5, commit: commits.staging },
+    },
+    {
+      id: "env-production",
+      name: "production",
+      branch: "env/production",
+      isProtected: true,
+      serving: { number: 2, commit: commits.production },
+      services: ["web"],
+      ...production,
+    },
+  ];
+}
+
+async function described(response: Response): Promise<string> {
+  const body = await response.text();
+  const refusal = refusalSchema.safeParse(
+    body === "" ? null : JSON.parse(body),
+  );
+  return refusal.success
+    ? `${response.status} ${englishText(refusal.data.message)}`
+    : `${response.status}`;
+}
+
+describe("Environments page promotion of a commit origin's branch holds already", () => {
+  const cloud = withMockCloud();
+  let repository: TestRepository;
+  let commits: PipelineCommits;
+
+  async function promoteStaging(): Promise<string> {
+    return described(
+      await postTo("environments", "/promote?environment=env-staging"),
+    );
+  }
+
+  function productionServes(): string | null | undefined {
+    return cloud()
+      .environmentsOf(PROJECT)
+      .find(({ id }) => id === "env-production")?.serving?.commit;
+  }
+
+  async function putStagingOnOrigin(): Promise<void> {
+    await git(
+      repository.path,
+      "push",
+      "--quiet",
+      "--force",
+      "origin",
+      `${commits.staging}:${PRODUCTION_REF}`,
+    );
+    await installHook(repository, "pre-push", "exit 1");
+  }
+
+  beforeEach(async () => {
+    repository = await newRepository();
+    commits = await pushPipeline(repository.path);
+    await signIn(cloud());
+    await postRoute("/project", { projectId: PROJECT });
+    cloud().setEnvironments(PROJECT, stagingThenProduction(commits));
+  });
+
+  it("asks Antelope Cloud to build the commit again once the build its push started failed", async () => {
+    cloud().failNextBuild();
+    const first = await promoteStaging();
+    cloud().push("env/production", commits.staging);
+
+    const retried = await promoteStaging();
+
+    assert.deepEqual(
+      [
+        first,
+        retried,
+        cloud().requests.includes(PROMOTION_REQUEST),
+        productionServes(),
+      ],
+      ["202", "202", true, commits.staging],
+    );
+  });
+
+  it("refuses to promote the version the next stage serves already, and asks Antelope Cloud nothing", async () => {
+    await putStagingOnOrigin();
+    cloud().setEnvironments(
+      PROJECT,
+      stagingThenProduction(commits, {
+        serving: { number: 11, commit: commits.staging },
+      }),
+    );
+
+    const refused = await promoteStaging();
+
+    assert.deepEqual(
+      [refused, cloud().requests.includes(PROMOTION_REQUEST)],
+      [
+        "409 The next environment already serves this version, so there is nothing to promote.",
+        false,
+      ],
+    );
+  });
+
+  it("pushes nothing and asks Antelope Cloud nothing while the deployment of that commit is under way", async () => {
+    await putStagingOnOrigin();
+    cloud().setEnvironments(
+      PROJECT,
+      stagingThenProduction(commits, {
+        target: { number: 11, commit: commits.staging, status: "building" },
+      }),
+    );
+
+    const promoted = await promoteStaging();
+
+    assert.deepEqual(
+      [
+        promoted,
+        cloud().requests.includes(PROMOTION_REQUEST),
+        await refObject(repository.origin, PRODUCTION_REF),
+      ],
+      ["202", false, commits.staging],
+    );
+  });
+});
+
+describe("Environments page promotion beside another promotion or a publish", () => {
+  const cloud = withMockCloud();
+  let repository: TestRepository;
+  let commits: PipelineCommits;
+
+  async function promoteStaging(): Promise<string> {
+    return described(
+      await postTo("environments", "/promote?environment=env-staging"),
+    );
+  }
+
+  beforeEach(async () => {
+    repository = await newRepository();
+    commits = await pushPipeline(repository.path);
+    await signIn(cloud());
+    await postRoute("/project", { projectId: PROJECT });
+    cloud().setEnvironments(PROJECT, stagingThenProduction(commits));
+  });
+
+  it("answers both clicks of a double-clicked promotion, puts the commit on origin, and asks Antelope Cloud for no build before the push reaches it", async () => {
+    const answers = await Promise.all([promoteStaging(), promoteStaging()]);
+
+    assert.deepEqual(
+      [
+        ...answers,
+        await refObject(repository.origin, PRODUCTION_REF),
+        cloud().requests.includes(PROMOTION_REQUEST),
+      ],
+      ["202", "202", commits.staging, false],
+    );
+  });
+
+  it("asks Antelope Cloud for the build once the first push's follower ran out, however often the owner clicked since", async function () {
+    this.timeout(30_000);
+    const answers = [await promoteStaging()];
+    await sleep(CLICK_GAP_MS);
+    answers.push(await promoteStaging());
+    await sleep(CLICK_GAP_MS);
+    answers.push(await promoteStaging());
+
+    assert.deepEqual(
+      [answers, cloud().requests.includes(PROMOTION_REQUEST)],
+      [["202", "202", "202"], true],
+    );
+  });
+
+  it("refuses a publish asked for while a promotion reads origin, and the promotion goes through", async () => {
+    const reading = join(repository.path, ".git", "promotion-reads-origin");
+    await beforeOriginAnswers(
+      repository,
+      "upload-pack",
+      `touch "${reading}"\nsleep 2`,
+    );
+    await writeFiles(repository.path, { "pages/quotes.ts": "quotes\n" });
+
+    const promotion = promoteStaging();
+    await eventually(
+      () =>
+        access(reading).then(
+          () => true,
+          () => false,
+        ),
+      (started) => started,
+    );
+    const publish = await requestPublish(PUBLISH_REQUEST);
+
+    assert.deepEqual(
+      [
+        publish.status,
+        publish.refusal?.message,
+        await promotion,
+        await refObject(repository.origin, PRODUCTION_REF),
+      ],
+      [
+        409,
+        "A promotion is moving an environment branch. Wait for it to finish, then publish again.",
+        "202",
+        commits.staging,
+      ],
+    );
+  });
+});

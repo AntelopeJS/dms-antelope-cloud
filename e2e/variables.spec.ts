@@ -143,7 +143,7 @@ test("the owner reads each environment's variables and replaces a secret it neve
     await dialog.getByLabel("Value").fill(secret);
     await saveProof(page, "variables-set-value");
     await dialog.getByRole("button", { name: "Save secret" }).click();
-    await expect(page.getByText("Value saved")).toBeVisible();
+    await expect(page.getByText("Value saved", { exact: true })).toBeVisible();
     await expect(dialog).toBeHidden();
     await expect(row).toContainText("Secret · write-only");
     await saveProof(page, "variables-saved");

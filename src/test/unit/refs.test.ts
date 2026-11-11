@@ -34,6 +34,26 @@ describe("push targets", () => {
     assert.equal(args[3], "--force-with-lease=refs/heads/env/preview:");
   });
 
+  it("pushes a commit to an environment branch under its lease, not the local branch of that name", () => {
+    const commit = "e907c9490b358dd08710f8a0cc8cf154e59b7614";
+
+    const args = pushArguments([
+      environmentTarget("production", ORIGIN_SHA, commit),
+    ]);
+
+    assert.deepEqual(args.slice(3), [
+      `--force-with-lease=refs/heads/env/production:${ORIGIN_SHA}`,
+      "origin",
+      `${commit}:refs/heads/env/production`,
+    ]);
+  });
+
+  for (const commit of ["+e907c94", "main", "HEAD"]) {
+    it(`refuses ${JSON.stringify(commit)} as the commit an environment branch gets`, () => {
+      assert.throws(() => environmentTarget("production", null, commit));
+    });
+  }
+
   for (const name of ["env/preview", "env/staging", ""]) {
     it(`refuses ${JSON.stringify(name)} as a branch to push`, () => {
       assert.throws(() => branchTarget(name));

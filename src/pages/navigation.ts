@@ -1,15 +1,13 @@
 import { EmptyState } from "@antelopejs/interface-dms/base/empty-state";
 import {
   Category,
-  MODULE_URL_PREFIX,
   type MenuOptions,
   PageController,
   RegisterModule,
   RegisterPage,
 } from "@antelopejs/interface-dms/page";
+import { MODULE_ID } from "./slugs";
 
-/** The id of the module in the DMS: the second segment of its pages' URLs. */
-export const MODULE_ID = "antelope-cloud";
 const TRANSPARENT_SLUG = "/";
 const STUB_TITLE = "Coming soon";
 
@@ -42,7 +40,6 @@ const NAVIGATION = [
         id: "overview",
         label: "Overview",
         icon: "i-ph-squares-four",
-        stub: "What runs where on Antelope Cloud, what is waiting to ship, and the next version to move forward.",
       },
       {
         id: "changes",
@@ -64,7 +61,6 @@ const NAVIGATION = [
         id: "environments",
         label: "Environments",
         icon: "i-ph-stack",
-        stub: "Each environment is a branch that Antelope Cloud builds and serves, with its own database and secrets.",
       },
       {
         id: "deployments",
@@ -81,30 +77,6 @@ const NAVIGATION = [
       { id: "variables", label: "Variables", icon: "i-ph-key" },
       { id: "logs", label: "Logs", icon: "i-ph-terminal-window" },
       { id: "connection", label: "Connection", icon: "i-ph-plugs-connected" },
-    ],
-  },
-  {
-    id: "onboarding",
-    label: "Onboarding",
-    pages: [
-      {
-        id: "setup",
-        label: "First-run setup",
-        icon: "i-ph-flag-banner",
-        stub: "The steps that put this project online on Antelope Cloud. Nothing is created there before you apply the plan.",
-      },
-    ],
-  },
-  {
-    id: "shell",
-    label: "Shell",
-    pages: [
-      {
-        id: "integrations",
-        label: "Shell integrations",
-        icon: "i-ph-plug",
-        stub: "What Antelope Cloud adds to the rest of the DMS: a publish chip in the navbar and an environments widget for dashboards.",
-      },
     ],
   },
 ] as const satisfies readonly NavigationGroup[];
@@ -167,18 +139,4 @@ export function navigationEntry(id: BuiltPageId): MenuOptions {
   const placement = PLACEMENTS.find(({ page }) => page.id === id);
   if (!placement) throw new Error(`No navigation entry "${id}"`);
   return placement.options;
-}
-
-/** The full slug of a built page, such as `/modules/antelope-cloud/connection`. */
-export function modulePageSlug(id: BuiltPageId): string {
-  return `${MODULE_URL_PREFIX}/${MODULE_ID}/${id}`;
-}
-
-/**
- * The full slug of a page the sidebar does not list, such as
- * `/modules/antelope-cloud/version/:number` for the URL slug
- * `version/:number`. The sidebar groups add no URL segment.
- */
-export function detailPageSlug(urlSlug: string): string {
-  return `${MODULE_URL_PREFIX}/${MODULE_ID}/${urlSlug}`;
 }

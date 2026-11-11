@@ -22,7 +22,8 @@ import {
 import { DEPLOYMENTS_TOPIC, follow } from "../deployments/follow";
 import { readCommitDeployment, readDeployments } from "../deployments/ledger";
 import { LIFECYCLE } from "../deployments/lifecycle";
-import { detailPageSlug, modulePageSlug, navigationEntry } from "./navigation";
+import { navigationEntry } from "./navigation";
+import { detailPageSlug, modulePageSlug } from "./slugs";
 import {
   type ProjectGate,
   projectAccess,

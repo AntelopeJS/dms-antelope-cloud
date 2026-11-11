@@ -7,7 +7,10 @@ import {
 import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { EnvironmentResource } from "@antelopejs/cloud-sdk";
+import type {
+  EnvironmentDetail,
+  EnvironmentResource,
+} from "@antelopejs/cloud-sdk";
 import {
   cloudReply,
   controlSchemas,
@@ -37,6 +40,18 @@ import {
   type MockDeployments,
 } from "./mock-cloud-deployments";
 import type { MockEvent } from "./mock-cloud-feed";
+import {
+  ENVIRONMENT_CONTROLS,
+  type MockEnvironmentInput,
+  setEnvironments,
+} from "./mock-cloud-environment-controls";
+import {
+  cloudProjects,
+  DEFAULT_GRANTED_REPOSITORIES,
+  environmentDetail,
+  projectOf,
+  pushBranch,
+} from "./mock-cloud-environments";
 
 export type {
   DeviceDecision,
@@ -44,6 +59,7 @@ export type {
   MockLatency,
   MockProject,
 } from "./mock-cloud-api";
+export type { MockEnvironmentInput } from "./mock-cloud-environment-controls";
 
 /**
  * A local stand-in for the Antelope Cloud API: the health route, the device
@@ -59,9 +75,14 @@ export type {
  * `{ environmentId, resources }`, `POST /__mock/tier` takes `{ tier }`,
  * `POST /__mock/catalog` takes `{ entries }`, `POST /__mock/apply-busy`
  * takes `{ busy }`, `GET /__mock/variables` answers the variables with their
- * values and `POST /__mock/variables` replaces them, `POST /__mock/reset`
- * calls {@link MockCloud.reset}, and `POST /__mock/deployments/*` drive
- * {@link MockCloud.deployments}. Those calls are not recorded.
+ * values and `POST /__mock/variables` replaces them, `POST /__mock/environments` takes
+ * `{ projectId, environments }`, `POST /__mock/plan` takes
+ * `{ environmentsPerProject }`, `POST /__mock/github` takes
+ * `{ repositories }`, `POST /__mock/fail-next-build` calls
+ * {@link MockCloud.failNextBuild}, `POST /__mock/push` takes
+ * `{ branch, commit }` for {@link MockCloud.push}, `POST /__mock/deployments/*` drive
+ * {@link MockCloud.deployments}, and `POST /__mock/reset` calls
+ * {@link MockCloud.reset}. Those calls are not recorded.
  */
 export interface MockCloud {
   /** Its base URL, such as `http://127.0.0.1:5198`. */
@@ -83,7 +104,11 @@ export interface MockCloud {
    * @throws When no device code was issued.
    */
   decideDevice(decision: DeviceDecision): void;
-  /** Sets the projects of the workspace. */
+  /**
+   * Sets the projects of the workspace. Their environments build
+   * `env/<name>`, `production` is protected, and their services build from
+   * `acme/acme-shop`.
+   */
   setProjects(projects: MockProject[]): void;
   /** Refuses every token issued so far with a 401. */
   revokeTokens(): void;
@@ -102,8 +127,49 @@ export interface MockCloud {
   setCatalog(entries: ResourcesState["catalog"]): void;
   /** Makes the apply answer 503, as when another apply holds the lock. */
   setApplyBusy(busy: boolean): void;
-  /** The deployments, environments and logs it serves, and their controls. */
+  /** The deployments and logs it serves, and their controls. */
   readonly deployments: MockDeployments;
+  /**
+   * Sets the durable environments of a project, and replaces their
+   * deployments with what each serves and targets.
+   */
+  setEnvironments(
+    projectId: string,
+    environments: MockEnvironmentInput[],
+  ): void;
+  /**
+   * Sets how many durable environments a project may hold, `null` for no
+   * limit: a creation past it answers 409 `environments_per_project`.
+   */
+  setEnvironmentAllowance(count: number | null): void;
+  /** Sets the repositories the workspace's GitHub installation grants, as `owner/name`. */
+  grantRepositories(repositories: string[]): void;
+  /** Makes the build of the next promotion or push fail: the environment keeps serving what it served. */
+  failNextBuild(): void;
+  /**
+   * Stands in for GitHub's push webhook: deploys `commit` on every
+   * environment that tracks `branch`, as a push of it to the repository does.
+   */
+  push(branch: string, commit: string): void;
+  /**
+   * Acts on each of the next `count` Cloud API requests, then answers it 502:
+   * answers lost on their way back.
+   */
+  loseAnswers(count: number): void;
+  /**
+   * Holds each project creation it receives, unacted on, until the function
+   * it returns releases them all.
+   */
+  holdProjectCreations(): () => void;
+  /** The environments of a project, as the mock holds them now. */
+  environmentsOf(projectId: string): EnvironmentDetail[];
+  /** The repository a project links, `null` for none. */
+  linkedRepository(projectId: string): string | null;
+  /**
+   * Each service of a project's environments, in order, with the repository
+   * it builds from: `null` for none.
+   */
+  servicesOf(projectId: string): MockService[];
   /**
    * Forgets the recorded requests, the codes and tokens it issued, and
    * answers as it did at start.
@@ -111,6 +177,13 @@ export interface MockCloud {
   reset(): void;
   /** Stops listening and drops open connections. Calling it again does nothing. */
   close(): Promise<void>;
+}
+
+export interface MockService {
+  readonly environment: string;
+  readonly service: string;
+  /** The repository it builds from, as `owner/name`: `null` for none. */
+  readonly repository: string | null;
 }
 
 /** Where the mock listens. An unset port takes a free one. */
@@ -121,6 +194,7 @@ export interface MockCloudOptions {
 
 /** The path below which the mock takes orders instead of acting as the cloud. */
 const CONTROL_PREFIX = "/__mock/";
+const PROJECT_CREATION = "POST /api/cloud/projects/";
 
 const NOT_FOUND: Reply = { status: 404, body: { error: "not_found" } };
 const NO_CONTENT: Reply = { status: 204 };
@@ -135,19 +209,30 @@ function decideDevice(state: MockState, decision: DeviceDecision): boolean {
   return true;
 }
 
+function initialState(origin: string): MockState {
+  return {
+    origin,
+    health: DEFAULT_HEALTH,
+    requests: [],
+    devices: new Map(),
+    tokens: [],
+    acceptedTokens: new Set(),
+    projects: cloudProjects(DEFAULT_PROJECTS),
+    latency: NO_LATENCY,
+    slowDowns: 0,
+    resources: createResourcesState(),
+    variables: defaultVariables(),
+    deployments: createDeploymentState(),
+    lostAnswers: 0,
+    heldCreations: undefined,
+    environmentsPerProject: null,
+    grantedRepositories: [...DEFAULT_GRANTED_REPOSITORIES],
+  };
+}
+
 function resetState(state: MockState): void {
-  state.health = DEFAULT_HEALTH;
-  state.requests = [];
-  state.devices = new Map();
-  state.tokens = [];
-  state.acceptedTokens = new Set();
-  state.projects = DEFAULT_PROJECTS;
-  state.latency = NO_LATENCY;
-  state.slowDowns = 0;
-  state.resources = createResourcesState();
-  state.variables = defaultVariables();
   deploymentControls(state).dropStreams();
-  state.deployments = createDeploymentState();
+  Object.assign(state, initialState(state.origin));
 }
 
 const CONTROL_ROUTES = new Map<
@@ -175,7 +260,9 @@ const CONTROL_ROUTES = new Map<
   [
     `POST ${CONTROL_PREFIX}projects`,
     (state, body) => {
-      state.projects = controlSchemas.projects.parse(JSON.parse(body)).projects;
+      state.projects = cloudProjects(
+        controlSchemas.projects.parse(JSON.parse(body)).projects,
+      );
       return NO_CONTENT;
     },
   ],
@@ -234,6 +321,12 @@ const CONTROL_ROUTES = new Map<
       return NO_CONTENT;
     },
   ],
+  ...ENVIRONMENT_CONTROLS.map(
+    ([name, route]): [string, (state: MockState, body: string) => Reply] => [
+      `POST ${CONTROL_PREFIX}${name}`,
+      route,
+    ],
+  ),
 ]);
 
 function requestUrl(request: IncomingMessage): URL {
@@ -299,6 +392,9 @@ async function cloud(
   request: IncomingMessage,
 ): Promise<Reply | null> {
   const body = await text(request);
+  if (`${request.method} ${url.pathname}` === PROJECT_CREATION) {
+    await state.heldCreations;
+  }
   try {
     return cloudReply(state, request.method ?? "GET", {
       path: url.pathname,
@@ -312,24 +408,80 @@ async function cloud(
   }
 }
 
+function holdProjectCreations(state: MockState): () => void {
+  let release = (): void => {};
+  state.heldCreations = new Promise((resolve) => {
+    release = resolve;
+  });
+  return () => {
+    state.heldCreations = undefined;
+    release();
+  };
+}
+
+function environmentMethods(
+  state: MockState,
+): Pick<
+  MockCloud,
+  | "setEnvironments"
+  | "setEnvironmentAllowance"
+  | "grantRepositories"
+  | "failNextBuild"
+  | "push"
+  | "loseAnswers"
+  | "holdProjectCreations"
+  | "environmentsOf"
+  | "linkedRepository"
+  | "servicesOf"
+> {
+  return {
+    setEnvironments(projectId, environments) {
+      setEnvironments(state, projectId, environments);
+    },
+    setEnvironmentAllowance(count) {
+      state.environmentsPerProject = count;
+    },
+    grantRepositories(repositories) {
+      state.grantedRepositories = repositories;
+    },
+    failNextBuild() {
+      state.deployments.failNextBuild = true;
+    },
+    push(branch, commit) {
+      pushBranch(state, branch, commit);
+    },
+    loseAnswers(count) {
+      state.lostAnswers = count;
+    },
+    holdProjectCreations() {
+      return holdProjectCreations(state);
+    },
+    environmentsOf(projectId) {
+      return (projectOf(state, projectId)?.environments ?? []).map(
+        (environment) => environmentDetail(state.deployments, environment),
+      );
+    },
+    linkedRepository(projectId) {
+      return projectOf(state, projectId)?.repository ?? null;
+    },
+    servicesOf(projectId) {
+      return (projectOf(state, projectId)?.environments ?? []).flatMap(
+        ({ name, services }) =>
+          services.map((service) => ({
+            environment: name,
+            service: service.name,
+            repository: service.repository,
+          })),
+      );
+    },
+  };
+}
+
 /** Starts a mock Antelope Cloud API. */
 export async function startMockCloud(
   options: MockCloudOptions = {},
 ): Promise<MockCloud> {
-  const state: MockState = {
-    origin: "",
-    health: DEFAULT_HEALTH,
-    requests: [],
-    devices: new Map(),
-    tokens: [],
-    acceptedTokens: new Set(),
-    projects: DEFAULT_PROJECTS,
-    latency: NO_LATENCY,
-    slowDowns: 0,
-    resources: createResourcesState(),
-    variables: defaultVariables(),
-    deployments: createDeploymentState(),
-  };
+  const state = initialState("");
   const server = createServer((request, response) => {
     const url = requestUrl(request);
     const path = url.pathname;
@@ -376,7 +528,7 @@ export async function startMockCloud(
       }
     },
     setProjects(projects) {
-      state.projects = projects;
+      state.projects = cloudProjects(projects);
     },
     revokeTokens() {
       state.acceptedTokens.clear();
@@ -400,6 +552,7 @@ export async function startMockCloud(
       state.resources.busy = busy;
     },
     deployments: deploymentControls(state),
+    ...environmentMethods(state),
     reset() {
       resetState(state);
     },
