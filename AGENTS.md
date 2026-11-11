@@ -1,13 +1,13 @@
-# Antelope Cloud DMS module
+# AntelopeJS Cloud DMS module
 
-`@antelopejs/dms-antelope-cloud` is the DMS module `antelope-cloud`, shown as "Antelope Cloud" in the sidebar. It connects a DMS project to Antelope Cloud and publishes it. Its frontend package is `@antelopejs/dms-antelope-cloud-frontend-vue`, with the component prefix `AntelopeCloud`. The package is private and nothing publishes it.
+`@antelopejs/dms-antelope-cloud` is the DMS module `antelope-cloud`, shown as "AntelopeJS Cloud" in the sidebar. It connects a DMS project to AntelopeJS Cloud and publishes it. Its frontend package is `@antelopejs/dms-antelope-cloud-frontend-vue`, with the component prefix `AntelopeCloud`. The package is private and nothing publishes it.
 
 ## Layout
 
 - `src/` is the backend module: `index.ts` holds the lifecycle, `pages/` the DMS pages, and `frontend-module.ts` the frontend registration that `dmsFrontend` in `package.json` names for `ajs dms`. Keep that file free of runtime imports beyond Node built-ins: `ajs dms` loads it without the backend. Register the frontend in `start()` after DMS connects.
 - `src/pages/navigation.ts` registers the module and holds the sidebar as one table of groups and pages. A page not built yet is an entry with a `stub` text. To build it, remove the `stub`, add a page file that takes its options from `navigationEntry(id)`, and import that file in `construct()`.
 - `src/config.ts` parses the `apiUrl` option once, in `construct()`. Code after it reads `cloudSettings()` and does not validate again.
-- `src/test/` holds the backend tests that `pnpm test:backend` runs with `ajs module test`, their harness `harness.ts`, and the mock Antelope Cloud API `mock-cloud.ts`. `tsconfig.json` leaves `src/test/` out of the published build: `src/test/tsconfig.json` compiles it to `dist-test/`.
+- `src/test/` holds the backend tests that `pnpm test:backend` runs with `ajs module test`, their harness `harness.ts`, and the mock AntelopeJS Cloud API `mock-cloud.ts`. `tsconfig.json` leaves `src/test/` out of the published build: `src/test/tsconfig.json` compiles it to `dist-test/`.
 - `e2e/` holds the Playwright tests that `pnpm e2e` runs on the playground.
 - `frontend-vue/` is the Vue frontend, a pnpm workspace package with its own lockfile (`shared-workspace-lockfile=false`). ESLint, Prettier and Vitest own it, not oxlint and oxfmt. Keep `CustomComponent` names aligned with its `componentPrefix` and registration names, and its `engines` range on `@antelopejs/dms-frontend` including the root devDependency's version and capped below the next minor: the loader refuses the module outside it. Use stock DMS blocks first: a custom component is for a block the DMS lacks, and it lands with its Vitest test.
 - `playground/` is the development host, not part of the published package. Keep DMS providers and development credentials there. The frontend scripts run from `playground/` so the loader finds the backend's `.antelope` discovery files.
@@ -16,7 +16,7 @@ Module pages require platform-owner access.
 
 ## Cloud access in tests
 
-No test and no CI job calls a real Antelope Cloud. Point the module at `src/test/mock-cloud.ts`, and give the mock a route when a page needs a new cloud endpoint.
+No test and no CI job calls a real AntelopeJS Cloud. Point the module at `src/test/mock-cloud.ts`, and give the mock a route when a page needs a new cloud endpoint.
 
 The repository will become public. Never write a non-production cloud host in code, tests, fixtures, docs or commit messages. `pnpm leaks` fails on a host with `staging` in its name, a Kubernetes in-cluster service host, and an `antelopejs.cloud` subdomain other than `api.antelopejs.cloud`. The word `staging` alone, as an environment name, is fine. A test that needs a forbidden host uses a made-up one under `example.test`.
 

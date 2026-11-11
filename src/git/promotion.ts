@@ -40,7 +40,7 @@ function refused(refusal: BranchMoveRefusal): BranchMove {
 }
 
 /**
- * Points origin's branch of `environment` at `commit`, which Antelope Cloud
+ * Points origin's branch of `environment` at `commit`, which AntelopeJS Cloud
  * then deploys: pushes the commit while origin still holds what it held when
  * read, and leaves the local branch where it is. A branch origin holds at
  * `commit` already is not pushed again. Nothing moves while a publish runs:

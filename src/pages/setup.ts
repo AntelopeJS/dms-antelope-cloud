@@ -54,9 +54,9 @@ interface Items {
 }
 
 /**
- * The steps that put this project online on Antelope Cloud: connect, choose
+ * The steps that put this project online on AntelopeJS Cloud: connect, choose
  * or plan the project, check the repository, review the plan, apply it.
- * Nothing is created on Antelope Cloud before the plan is applied.
+ * Nothing is created on AntelopeJS Cloud before the plan is applied.
  */
 @RegisterPage()
 export class SetupPage extends PageController("setup", {
@@ -69,7 +69,7 @@ export class SetupPage extends PageController("setup", {
 }) {
   static steps = KeyValueList({
     title:
-      "Six steps. Nothing is created on Antelope Cloud before you apply the plan.",
+      "Six steps. Nothing is created on AntelopeJS Cloud before you apply the plan.",
     fetchUrl: setupRoute(SETUP_ROUTES.steps),
     realtimeTopic: PROJECT_TOPICS,
     skeletonCount: STEP_ROWS,
@@ -87,7 +87,7 @@ export class SetupPage extends PageController("setup", {
     fallback: {
       title: "Not connected",
       description:
-        "Connect this DMS to an Antelope Cloud workspace to plan its project.",
+        "Connect this DMS to an AntelopeJS Cloud workspace to plan its project.",
       icon: "i-ph-plugs-connected",
     },
   })
@@ -111,7 +111,7 @@ export class SetupPage extends PageController("setup", {
       Section({
         title: "Plan",
         description:
-          "What applying the plan creates or links on Antelope Cloud.",
+          "What applying the plan creates or links on AntelopeJS Cloud.",
         card: false,
       }).child(
         "items",

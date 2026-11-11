@@ -109,7 +109,7 @@ describe("First-run setup apply", () => {
         ["staging", GITHUB_REPOSITORY],
       ],
     );
-    assert.equal(done?.title, "acme-blog is ready on Antelope Cloud");
+    assert.equal(done?.title, "acme-blog is ready on AntelopeJS Cloud");
     assert.deepEqual(
       done?.actions?.map(({ label, to }) => [label, to]),
       [["Open Overview", "/modules/antelope-cloud/overview"]],
@@ -139,7 +139,7 @@ describe("First-run setup apply", () => {
       [refused.status, englishText(message)],
       [
         422,
-        "Antelope Cloud can't see this repository yet: install the Antelope Cloud GitHub App on it, then apply the plan again.",
+        "AntelopeJS Cloud can't see this repository yet: install the AntelopeJS Cloud GitHub App on it, then apply the plan again.",
       ],
     );
     assert.equal(retried.status, 200);
@@ -234,7 +234,7 @@ describe("First-run setup on a plan, in dialogs and refusals", () => {
     );
   });
 
-  it("offers a project named after the repository's folder, in a region Antelope Cloud offers", async () => {
+  it("offers a project named after the repository's folder, in a region AntelopeJS Cloud offers", async () => {
     await signIn(cloud());
 
     const dialog = await readRoute(
@@ -274,7 +274,7 @@ describe("First-run setup on a plan, in dialogs and refusals", () => {
           region: "eu-central",
         }),
       409,
-      "This workspace is not signed in to Antelope Cloud.",
+      "This workspace is not signed in to AntelopeJS Cloud.",
     ],
     [
       "a project planned without a name",

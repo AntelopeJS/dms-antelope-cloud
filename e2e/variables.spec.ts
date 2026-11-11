@@ -138,7 +138,7 @@ test("the owner reads each environment's variables and replaces a secret it neve
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Replace STRIPE_SECRET_KEY")).toBeVisible();
     await expect(
-      dialog.getByText("Antelope Cloud never sends a secret back"),
+      dialog.getByText("AntelopeJS Cloud never sends a secret back"),
     ).toBeVisible();
     await dialog.getByLabel("Value").fill(secret);
     await saveProof(page, "variables-set-value");

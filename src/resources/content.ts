@@ -56,7 +56,7 @@ export function resourcesBanner(read: ResourcesRead): BannerContent | null {
       icon: "i-ph-cube",
       title: `${count} on ${name} can't be created on your plan`,
       description:
-        "Antelope Cloud refuses this plan, so publishing does not create them. Review the plan to see why.",
+        "AntelopeJS Cloud refuses this plan, so publishing does not create them. Review the plan to see why.",
       actions: [reviewPlan(name)],
     };
   }
@@ -65,7 +65,7 @@ export function resourcesBanner(read: ResourcesRead): BannerContent | null {
     icon: "i-ph-cube",
     title: `${count} on ${name} ${length === 1 ? "isn't" : "aren't"} running yet`,
     description:
-      "Antelope Cloud creates them when the next version reaches this environment. Review the plan to have them ready before you publish.",
+      "AntelopeJS Cloud creates them when the next version reaches this environment. Review the plan to have them ready before you publish.",
     actions: [reviewPlan(name)],
   };
 }
@@ -115,6 +115,6 @@ export function environmentItems(read: ResourcesRead): NavCardItem[] {
     title: name,
     icon: "i-ph-stack",
     to: resourcesPageUrl(name),
-    description: `See what Antelope Cloud runs on ${name}.`,
+    description: `See what AntelopeJS Cloud runs on ${name}.`,
   }));
 }

@@ -22,7 +22,7 @@ export type CloudRead<T> =
 
 /**
  * What a call of the Cloud API gave: what a read gives, or a request
- * Antelope Cloud refused with another client error (`refused`), its status
+ * AntelopeJS Cloud refused with another client error (`refused`), its status
  * and its error code.
  */
 export type CloudCall<T> =

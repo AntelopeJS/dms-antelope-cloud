@@ -76,7 +76,7 @@ async function requirePlannable(tenantId: string, projectId?: string) {
 
 /**
  * Plans a new project, named by the dialog's `slug` and placed in its
- * `region`. Nothing is created on Antelope Cloud before the plan is applied.
+ * `region`. Nothing is created on AntelopeJS Cloud before the plan is applied.
  *
  * @throws The refusal of a name a project of the workspace already has, or of
  * a DMS that publishes a project already.
@@ -104,7 +104,7 @@ export async function planNewProject(
 }
 
 /**
- * Plans to publish a project the workspace has, once Antelope Cloud confirms
+ * Plans to publish a project the workspace has, once AntelopeJS Cloud confirms
  * it. The connection uses it once the plan is applied.
  *
  * @throws The refusal of a DMS that publishes another project already.
@@ -162,7 +162,7 @@ async function resolveProject(
 
 /**
  * The tenant's first-run setup: its facts, read from the connection, the
- * stored plan, the repository the module publishes and Antelope Cloud, the
+ * stored plan, the repository the module publishes and AntelopeJS Cloud, the
  * plan the owner chose, and the steps they give.
  */
 export async function readSetupState(tenantId: string): Promise<SetupState> {

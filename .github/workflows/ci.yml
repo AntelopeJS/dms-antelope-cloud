@@ -100,6 +100,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm leaks:test
       - run: pnpm leaks
+      - run: pnpm product-name:test
 
   ubuntu:
     if: always()

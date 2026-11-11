@@ -15,7 +15,7 @@ import {
   type StoredConnection,
 } from "./store";
 
-/** How Antelope Cloud names this server among the devices a person approved. */
+/** How AntelopeJS Cloud names this server among the devices a person approved. */
 export const DEVICE_NAME = "AntelopeJS DMS";
 const SLOW_DOWN_S = 5;
 const RETRY_S = 5;

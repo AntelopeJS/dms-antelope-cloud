@@ -78,7 +78,7 @@ describe("Overview page content", () => {
     assert.equal(two, null);
   });
 
-  it("asks a signed-in workspace without a project to put it online, and says when Antelope Cloud cannot be read", () => {
+  it("asks a signed-in workspace without a project to put it online, and says when AntelopeJS Cloud cannot be read", () => {
     assert.deepEqual(
       [
         overviewBanner({ ...CONNECTED, projectId: null }, "ok")?.title,
@@ -87,8 +87,8 @@ describe("Overview page content", () => {
         overviewBanner({ state: "disconnected" }, "ok"),
       ],
       [
-        "Put this project online with Antelope Cloud",
-        "Your Antelope Cloud sign-in was revoked",
+        "Put this project online with AntelopeJS Cloud",
+        "Your AntelopeJS Cloud sign-in was revoked",
         null,
         null,
       ],
@@ -140,7 +140,7 @@ describe("Overview page content", () => {
     });
   }
 
-  it("reads a GitHub origin as a remote Antelope Cloud builds from", () => {
+  it("reads a GitHub origin as a remote AntelopeJS Cloud builds from", () => {
     assert.deepEqual(
       remoteAnswer({
         remote: {

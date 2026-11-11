@@ -13,7 +13,7 @@ import {
   originObject,
 } from "./repository";
 
-/** An `env/<name>` branch: what Antelope Cloud builds for that environment. */
+/** An `env/<name>` branch: what AntelopeJS Cloud builds for that environment. */
 export type Environment = {
   /** The environment's name, `preview`. */
   readonly name: string;

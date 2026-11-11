@@ -13,7 +13,7 @@ import {
 
 /**
  * The route of one publish: the four git steps with their live state, the four
- * Antelope Cloud steps as placeholders, the failure when there is one, and the
+ * AntelopeJS Cloud steps as placeholders, the failure when there is one, and the
  * log of the step at work, scrolled within a box of about twelve lines. It
  * draws the `job` it is given and reads nothing.
  */
@@ -93,7 +93,7 @@ const MARK_TONES: Record<PublishStep['state'], string> = {
 		<div class="flex flex-col gap-2" data-testid="route-cloud-group">
 			<span class="text-muted flex items-center gap-1.5 text-xs font-medium">
 				<UIcon name="i-ph-cloud-light" class="size-3.5" />
-				On Antelope Cloud
+				On AntelopeJS Cloud
 			</span>
 			<ol class="m-0 grid list-none grid-cols-2 gap-2 p-0">
 				<li

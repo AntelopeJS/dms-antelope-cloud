@@ -71,7 +71,7 @@ const NAVIGATION = [
   },
   {
     id: "cloud",
-    label: "Antelope Cloud",
+    label: "AntelopeJS Cloud",
     pages: [
       { id: "resources", label: "Resources", icon: "i-ph-cube" },
       { id: "variables", label: "Variables", icon: "i-ph-key" },
@@ -88,8 +88,8 @@ export type BuiltPageId = Exclude<NavigationEntry, { stub: string }>["id"];
 
 RegisterModule({
   id: MODULE_ID,
-  title: "Antelope Cloud",
-  description: "Connect this project to Antelope Cloud and publish it",
+  title: "AntelopeJS Cloud",
+  description: "Connect this project to AntelopeJS Cloud and publish it",
   icon: "i-ph-rocket-launch",
   landingPage: "overview",
 });

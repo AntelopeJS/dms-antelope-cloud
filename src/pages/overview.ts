@@ -48,7 +48,7 @@ interface Items<T> {
 }
 
 /**
- * What runs where on Antelope Cloud: the workspace and project this DMS
+ * What runs where on AntelopeJS Cloud: the workspace and project this DMS
  * publishes, what each stage of the release pipeline serves, and the GitHub
  * repository the project builds from.
  */
@@ -67,9 +67,9 @@ export class OverviewPage extends PageController(
     realtimeTopic: PROJECT_TOPICS,
     field: "connected",
     fallback: {
-      title: "Put this project online with Antelope Cloud",
+      title: "Put this project online with AntelopeJS Cloud",
       description:
-        "Connect this DMS to an Antelope Cloud workspace, then choose or create its project. Nothing is created on Antelope Cloud before you apply the plan.",
+        "Connect this DMS to an AntelopeJS Cloud workspace, then choose or create its project. Nothing is created on AntelopeJS Cloud before you apply the plan.",
       icon: "i-ph-cloud",
       actions: [
         {
@@ -82,7 +82,7 @@ export class OverviewPage extends PageController(
     .child(
       "summary",
       KeyValueList({
-        title: "Antelope Cloud",
+        title: "AntelopeJS Cloud",
         fetchUrl: overviewRoute(OVERVIEW_ROUTES.summary),
         realtimeTopic: PROJECT_TOPICS,
         skeletonCount: SUMMARY_ROWS,

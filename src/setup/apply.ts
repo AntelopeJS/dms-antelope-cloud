@@ -39,7 +39,7 @@ const NOT_GRANTED = "cloud.errors.projects.repository_not_granted";
 const PRODUCTION = "production";
 
 /**
- * A project creation as Antelope Cloud reads it: the SDK's body, with the
+ * A project creation as AntelopeJS Cloud reads it: the SDK's body, with the
  * repository its first service builds from, as `owner/name`, and the branch
  * Production tracks. The SDK's type does not declare them yet.
  */
@@ -75,7 +75,7 @@ function isSlugTaken(answer: CloudCall<unknown>): boolean {
 
 /**
  * Whether the project under the planned slug may be this plan's, after a
- * creation that gave no value: Antelope Cloud lost the answer of this run's
+ * creation that gave no value: AntelopeJS Cloud lost the answer of this run's
  * request, or refused the slug while another run's creation may have made
  * it.
  */
@@ -287,11 +287,11 @@ async function applyEnvironments(
  * then each chosen stage with the services of Production. Each step reads
  * what exists first, so a run after a failed one creates only what is
  * missing. The project a run of this plan asked for is published once
- * Antelope Cloud holds it in the planned region, building from this
+ * AntelopeJS Cloud holds it in the planned region, building from this
  * repository, and a stage another run created is taken as it is, so a run
  * whose answer was lost and a double-submitted apply both converge on one
  * project. A project someone else created under the planned name is refused,
- * and so is one met after Antelope Cloud refused the plan's last creation. A
+ * and so is one met after AntelopeJS Cloud refused the plan's last creation. A
  * stage the plan does not include is reported, and the run goes on.
  *
  * @returns What each step did, in order.

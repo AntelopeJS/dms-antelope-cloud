@@ -127,7 +127,7 @@ describe("Variables page Set value", () => {
     );
     assert.deepEqual(await refusal(elsewhere), [
       404,
-      "Antelope Cloud has no such variable on this project any more.",
+      "AntelopeJS Cloud has no such variable on this project any more.",
     ]);
     assert.equal(
       heldBy(cloud(), "svc-preview-web", "STRIPE_WEBHOOK_SECRET"),
@@ -186,7 +186,7 @@ describe("Variables page Add variable and refusals", () => {
         response.status,
         englishText(refusalSchema.parse(JSON.parse(body)).message),
       ],
-      [422, "Antelope Cloud refused this change to the variable."],
+      [422, "AntelopeJS Cloud refused this change to the variable."],
     );
     assert.equal(body.includes("echoed.example.test"), false);
     assert.equal(

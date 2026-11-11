@@ -30,7 +30,7 @@ function impactRows(plan: ResourcePlan): ConfirmDialogImpact[] {
     })),
     ...plan.unprovided.map((need) => ({
       icon: PLAN_ICONS.unprovided,
-      label: `${need.resource} for ${need.module}: Antelope Cloud cannot provide it`,
+      label: `${need.resource} for ${need.module}: AntelopeJS Cloud cannot provide it`,
     })),
     ...plan.refusals.map((refusal) => ({
       icon: PLAN_ICONS.refusal,
@@ -82,7 +82,7 @@ export function planDialog(read: ResourcesRead): ConfirmDialogSerialized {
     return serializeConfirmDialog({
       title: `Nothing to create on ${environment.name}`,
       description:
-        "Every database the modules need already runs, or Antelope Cloud cannot provide it.",
+        "Every database the modules need already runs, or AntelopeJS Cloud cannot provide it.",
       icon: "i-ph-cube",
       impact: impactRows(plan),
       blocked: true,

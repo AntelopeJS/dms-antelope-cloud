@@ -13,7 +13,7 @@ describe("Resources page connection guard", () => {
     const guard = await readGuard();
 
     assert.equal(guard.ready, false);
-    assert.equal(guard.emptyState?.title, "Not connected to Antelope Cloud");
+    assert.equal(guard.emptyState?.title, "Not connected to AntelopeJS Cloud");
     assert.deepEqual(guard.emptyState?.actions, [
       { label: "Open Connection", to: CONNECTION_PAGE },
     ]);
@@ -41,7 +41,7 @@ describe("Resources page connection guard", () => {
     assert.equal(guard.ready, false);
     assert.equal(
       guard.emptyState?.title,
-      "Your Antelope Cloud sign-in was revoked",
+      "Your AntelopeJS Cloud sign-in was revoked",
     );
   });
 });

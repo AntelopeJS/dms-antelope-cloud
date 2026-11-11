@@ -5,10 +5,10 @@ import { deriveSealingKey } from "./connection/seal";
 
 /** The module's options in a project's `antelope.config.ts`. */
 export interface AntelopeCloudConfig {
-  /** Base URL of the Antelope Cloud API. Defaults to `https://api.antelopejs.cloud`. */
+  /** Base URL of the AntelopeJS Cloud API. Defaults to `https://api.antelopejs.cloud`. */
   apiUrl?: string;
   /**
-   * The secret the Antelope Cloud tokens this server stores are encrypted
+   * The secret the AntelopeJS Cloud tokens this server stores are encrypted
    * with: at least 32 characters. Required. Changing it makes the stored
    * tokens unreadable, so every workspace signs in again.
    */

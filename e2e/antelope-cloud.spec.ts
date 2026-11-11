@@ -9,7 +9,7 @@ import { E2E_PROJECT, MOCK_CLOUD_ORIGIN } from "./stack";
 const SIDEBAR: [string, string[]][] = [
   ["Release", ["Overview", "Unpublished changes", "Versions"]],
   ["Environments", ["Environments", "Deployments"]],
-  ["Antelope Cloud", ["Resources", "Variables", "Logs", "Connection"]],
+  ["AntelopeJS Cloud", ["Resources", "Variables", "Logs", "Connection"]],
 ];
 
 const MOCK_HOST = new URL(MOCK_CLOUD_ORIGIN).host;
@@ -40,7 +40,7 @@ test("the owner browses the module and sees the cloud API status", async ({
 
   await test.step("the sidebar lists the module's groups and pages", async () => {
     await expect(
-      page.getByText("Antelope Cloud", { exact: true }).first(),
+      page.getByText("AntelopeJS Cloud", { exact: true }).first(),
     ).toBeVisible();
     const groups = page
       .getByRole("navigation")
@@ -88,7 +88,7 @@ test("the owner browses the module and sees the cloud API status", async ({
   });
 });
 
-test("the owner connects the workspace to Antelope Cloud, chooses its project, then disconnects", async ({
+test("the owner connects the workspace to AntelopeJS Cloud, chooses its project, then disconnects", async ({
   page,
   request,
 }) => {
@@ -109,7 +109,7 @@ test("the owner connects the workspace to Antelope Cloud, chooses its project, t
 
   await test.step("Connection says the workspace is not connected", async () => {
     await expect(
-      page.getByText("Not connected to Antelope Cloud"),
+      page.getByText("Not connected to AntelopeJS Cloud"),
     ).toBeVisible();
     await expect(
       page.getByText("Not connected", { exact: true }),
@@ -185,14 +185,14 @@ test("the owner connects the workspace to Antelope Cloud, chooses its project, t
     await dialog.getByRole("button", { name: "Use this project" }).click();
     await expect(
       page.getByText(
-        "Antelope Cloud refused the stored sign-in. Sign in again.",
+        "AntelopeJS Cloud refused the stored sign-in. Sign in again.",
       ),
     ).toBeVisible();
     await saveProof(page, "connection-revoked-refusal");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(
-      page.getByText("Your Antelope Cloud sign-in was revoked"),
+      page.getByText("Your AntelopeJS Cloud sign-in was revoked"),
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Sign in again" }),
@@ -203,10 +203,10 @@ test("the owner connects the workspace to Antelope Cloud, chooses its project, t
   await test.step("Sign out returns to the not-connected state", async () => {
     await page.getByRole("button", { name: "Sign out" }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Sign out of Antelope Cloud?")).toBeVisible();
+    await expect(dialog.getByText("Sign out of AntelopeJS Cloud?")).toBeVisible();
     await dialog.getByRole("button", { name: "Sign out" }).click();
     await expect(
-      page.getByText("Not connected to Antelope Cloud"),
+      page.getByText("Not connected to AntelopeJS Cloud"),
     ).toBeVisible();
     await expect(valueOf(page, "Connected by")).toBeHidden();
     await saveProof(page, "connection-signed-out");

@@ -150,7 +150,7 @@ function closedNotice(reason: 'not-deployed' | 'ended' | 'refused'): Notice {
 	return {
 		color: 'error',
 		icon: 'i-ph-prohibit',
-		title: 'Antelope Cloud refused this stream',
+		title: 'AntelopeJS Cloud refused this stream',
 		description: 'Check the sign-in on the Connection page.',
 	}
 }

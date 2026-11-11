@@ -62,22 +62,22 @@ export function projectReadiness(view: ConnectionView): ReadyAnswer {
     emptyState: {
       title: "No project chosen",
       description:
-        "Choose the Antelope Cloud project this DMS publishes, or create one.",
+        "Choose the AntelopeJS Cloud project this DMS publishes, or create one.",
     },
   };
 }
 
 const UNAVAILABLE = {
   revoked: {
-    title: "Your Antelope Cloud sign-in was revoked",
+    title: "Your AntelopeJS Cloud sign-in was revoked",
     description: "Sign in again on the Connection page.",
   },
   missing: {
-    title: "Antelope Cloud has no such project any more",
+    title: "AntelopeJS Cloud has no such project any more",
     description: "Choose the project this DMS publishes again.",
   },
   unreachable: {
-    title: "Antelope Cloud did not answer",
+    title: "AntelopeJS Cloud did not answer",
     description: "Try again in a moment.",
   },
 } as const;
@@ -119,7 +119,7 @@ export interface EnvironmentRow {
   _id: string;
   /** Its stage's place in the pipeline ("01"), empty outside it. */
   order: string;
-  /** Its name as Antelope Cloud stores it, which the delete dialog asks to type. */
+  /** Its name as AntelopeJS Cloud stores it, which the delete dialog asks to type. */
   name: string;
   label: string;
   branch: string;
@@ -223,7 +223,7 @@ function unavailableDialog(
   return serializeConfirmDialog({
     ...(environments === undefined
       ? {
-          title: "No Antelope Cloud project",
+          title: "No AntelopeJS Cloud project",
           description: "Choose the project this DMS publishes first.",
         }
       : UNAVAILABLE[environments.kind]),
@@ -238,7 +238,7 @@ function promotionDialog(
   const from = environments.find(({ id }) => id === environmentId);
   if (!from) {
     return serializeConfirmDialog({
-      title: "Antelope Cloud has no such environment",
+      title: "AntelopeJS Cloud has no such environment",
       description: "It may have been deleted meanwhile.",
       blocked: true,
     });
@@ -289,7 +289,7 @@ export function newEnvironmentDialog(
   return serializeConfirmDialog({
     title: "New environment",
     description:
-      "An environment is a branch that Antelope Cloud builds and serves, with its own resources.",
+      "An environment is a branch that AntelopeJS Cloud builds and serves, with its own resources.",
     icon: "i-ph-stack",
     confirmLabel: "Create environment",
     fields: [
@@ -302,7 +302,7 @@ export function newEnvironmentDialog(
       {
         id: "branch",
         label: "Branch",
-        hint: "The branch Antelope Cloud builds. Empty, it is env/ followed by the name.",
+        hint: "The branch AntelopeJS Cloud builds. Empty, it is env/ followed by the name.",
         type: new DefaultDataTypes.StringType({ placeholder: "env/staging" }),
       },
       {

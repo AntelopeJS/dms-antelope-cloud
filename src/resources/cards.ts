@@ -17,7 +17,7 @@ type Environment = Extract<ResourcesRead, { kind: "ok" }>;
 
 /**
  * One resource card: a database that runs on the environment, one the plan
- * creates, or a need Antelope Cloud cannot provide.
+ * creates, or a need AntelopeJS Cloud cannot provide.
  */
 export type ResourceCard =
   | { state: "running"; resource: EnvironmentResource }
@@ -50,11 +50,11 @@ const CARD_STATES = {
 const UNPROVIDED_REASONS = {
   not_offered: {
     label: "Not available",
-    text: "Antelope Cloud does not run it yet. Point the app to a database you run elsewhere.",
+    text: "AntelopeJS Cloud does not run it yet. Point the app to a database you run elsewhere.",
   },
   not_on_plan: {
     label: "Not on your plan",
-    text: "Antelope Cloud runs it, but your plan does not include it.",
+    text: "AntelopeJS Cloud runs it, but your plan does not include it.",
   },
 } as const satisfies Record<
   UnprovidedResource["reason"],

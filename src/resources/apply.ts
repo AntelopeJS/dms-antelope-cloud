@@ -70,7 +70,7 @@ function refusalOf(answer: Exclude<ApplyAnswer, { kind: "applied" }>): Refusal {
 }
 
 /**
- * Asks Antelope Cloud, signed in with the tenant's stored token, to create
+ * Asks AntelopeJS Cloud, signed in with the tenant's stored token, to create
  * the databases the running project's modules need on an environment, named
  * by name or id, or the project's first one. Cloud computes the plan again
  * and refuses before any write when it cannot be applied. The tenant's open

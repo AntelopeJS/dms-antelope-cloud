@@ -14,7 +14,7 @@ const STOP = { signal: "SIGTERM", timeout: 10_000 } as const;
 const ROOT = resolve(__dirname, "..");
 
 /**
- * Runs the playground against a mock Antelope Cloud and an in-memory MongoDB.
+ * Runs the playground against a mock AntelopeJS Cloud and an in-memory MongoDB.
  * `pnpm e2e` builds the module and the test servers first.
  */
 export default defineConfig({

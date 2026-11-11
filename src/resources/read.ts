@@ -81,7 +81,7 @@ async function readEnvironment(
 }
 
 /**
- * Reads what Antelope Cloud runs for an environment of the tenant's project,
+ * Reads what AntelopeJS Cloud runs for an environment of the tenant's project,
  * and its plan for the modules of the running project. `requested` is an
  * environment's name or id, the first one the project lists when it is
  * `undefined`.

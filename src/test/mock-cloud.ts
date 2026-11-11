@@ -62,7 +62,7 @@ export type {
 export type { MockEnvironmentInput } from "./mock-cloud-environment-controls";
 
 /**
- * A local stand-in for the Antelope Cloud API: the health route, the device
+ * A local stand-in for the AntelopeJS Cloud API: the health route, the device
  * sign-in (`POST /api/cloud/cli/device`, `POST /api/cloud/cli/token`), and
  * the projects of one workspace, read with a token it issued.
  *
@@ -477,7 +477,7 @@ function environmentMethods(
   };
 }
 
-/** Starts a mock Antelope Cloud API. */
+/** Starts a mock AntelopeJS Cloud API. */
 export async function startMockCloud(
   options: MockCloudOptions = {},
 ): Promise<MockCloud> {

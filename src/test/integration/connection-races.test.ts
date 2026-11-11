@@ -51,7 +51,7 @@ describe("Connection page sign-in races", () => {
       assert.deepEqual(await readState(), { connected: false });
       assert.equal(
         titleOf(await readBanner()),
-        "Not connected to Antelope Cloud",
+        "Not connected to AntelopeJS Cloud",
       );
     });
   }

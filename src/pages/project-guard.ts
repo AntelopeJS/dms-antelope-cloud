@@ -46,9 +46,9 @@ const OPEN_CONNECTION = [
 const NOT_CONNECTED: ProjectGate = {
   ready: false,
   emptyState: {
-    title: "Not connected to Antelope Cloud",
+    title: "Not connected to AntelopeJS Cloud",
     description:
-      "Sign this DMS in to an Antelope Cloud workspace on the Connection page.",
+      "Sign this DMS in to an AntelopeJS Cloud workspace on the Connection page.",
     icon: "i-ph-plugs-connected",
     actions: OPEN_CONNECTION,
   },
@@ -59,7 +59,7 @@ const NO_PROJECT: ProjectGate = {
   emptyState: {
     title: "No project chosen",
     description:
-      "Choose the Antelope Cloud project this DMS publishes on the Connection page.",
+      "Choose the AntelopeJS Cloud project this DMS publishes on the Connection page.",
     icon: "i-ph-folder-simple",
     actions: OPEN_CONNECTION,
   },

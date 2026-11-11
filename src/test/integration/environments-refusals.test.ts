@@ -96,7 +96,7 @@ const REFUSALS: Refusal[] = [
       return postTo("environments", "/promote?environment=env-staging");
     },
     status: 409,
-    text: "This project builds from no repository, so Antelope Cloud has nothing to build the commit from. Apply the first-run setup to link it.",
+    text: "This project builds from no repository, so AntelopeJS Cloud has nothing to build the commit from. Apply the first-run setup to link it.",
   },
   {
     request:
@@ -156,7 +156,7 @@ const REFUSALS: Refusal[] = [
       return postTo("environments", "/delete?environment=env-production");
     },
     status: 409,
-    text: "This environment is protected: Antelope Cloud refuses to delete it.",
+    text: "This environment is protected: AntelopeJS Cloud refuses to delete it.",
   },
   {
     request: "a promotion once the cloud revoked the sign-in",
@@ -166,7 +166,7 @@ const REFUSALS: Refusal[] = [
       return postTo("environments", "/promote?environment=env-preview");
     },
     status: 409,
-    text: "Antelope Cloud refused the stored sign-in. Sign in again.",
+    text: "AntelopeJS Cloud refused the stored sign-in. Sign in again.",
   },
   {
     request: "a promotion while no project is chosen",
@@ -175,13 +175,13 @@ const REFUSALS: Refusal[] = [
       return postTo("environments", "/promote?environment=env-preview");
     },
     status: 409,
-    text: "This DMS has no Antelope Cloud project yet. Choose one, or create one in the first-run setup.",
+    text: "This DMS has no AntelopeJS Cloud project yet. Choose one, or create one in the first-run setup.",
   },
   {
     request: "a new environment while the workspace is not signed in",
     send: () => postTo("environments", "/create", { name: "Staging" }),
     status: 409,
-    text: "This workspace is not signed in to Antelope Cloud.",
+    text: "This workspace is not signed in to AntelopeJS Cloud.",
   },
 ];
 
@@ -204,15 +204,15 @@ describe("Environments page refusals", () => {
     [
       409,
       "cloud.errors.promotion.commit_not_found",
-      "The repository no longer has this commit, so Antelope Cloud cannot build it.",
+      "The repository no longer has this commit, so AntelopeJS Cloud cannot build it.",
     ],
     [
       400,
       "cloud.errors.promotion.invalid",
-      "Antelope Cloud could not read this promotion.",
+      "AntelopeJS Cloud could not read this promotion.",
     ],
   ] as const) {
-    it(`says why Antelope Cloud refused a promotion with ${code}`, async () => {
+    it(`says why AntelopeJS Cloud refused a promotion with ${code}`, async () => {
       await linked(cloud());
       await cloud().close();
       const environments = [

@@ -36,13 +36,13 @@ export function unprocessable(error: string): Refusal {
   return { status: HTTP_UNPROCESSABLE, error };
 }
 
-/** Antelope Cloud gave no usable answer. */
+/** AntelopeJS Cloud gave no usable answer. */
 export const CLOUD_UNREACHABLE: Refusal = {
   status: HTTP_BAD_GATEWAY,
   error: "cloud_unreachable",
 };
 
-/** The workspace is not signed in to Antelope Cloud. */
+/** The workspace is not signed in to AntelopeJS Cloud. */
 export const NOT_CONNECTED = conflict("not_connected");
 
 const SIGN_IN_REVOKED = conflict("sign_in_revoked");
@@ -57,7 +57,7 @@ export function refuse({ status, error }: Refusal): HTTPResult {
 }
 
 /**
- * How a page refuses a call Antelope Cloud did not answer with a value, past
+ * How a page refuses a call AntelopeJS Cloud did not answer with a value, past
  * the token and the API being down: a resource it does not know (`missing`),
  * and a request it refused, by its error code (`codes`).
  */
@@ -66,7 +66,7 @@ export interface CloudRefusals {
   readonly codes?: ReadonlyMap<string, Refusal>;
 }
 
-/** The refusal of a call Antelope Cloud did not answer with a value. */
+/** The refusal of a call AntelopeJS Cloud did not answer with a value. */
 export function cloudRefusal(
   failure: CloudFailure,
   refusals: CloudRefusals,
@@ -78,7 +78,7 @@ export function cloudRefusal(
 }
 
 /**
- * What a page route answers for a failed call. When Antelope Cloud refused
+ * What a page route answers for a failed call. When AntelopeJS Cloud refused
  * the token, the tenant's open pages read the connection again and show the
  * sign-in as revoked.
  */

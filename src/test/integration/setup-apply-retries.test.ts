@@ -19,7 +19,7 @@ const SLUG_TAKEN =
   "409 This workspace already has a project with that name: link it instead, or choose another name.";
 const CREATION = "POST /api/cloud/projects/";
 const NOT_VISIBLE =
-  "422 Antelope Cloud can't see this repository yet: install the Antelope Cloud GitHub App on it, then apply the plan again.";
+  "422 AntelopeJS Cloud can't see this repository yet: install the AntelopeJS Cloud GitHub App on it, then apply the plan again.";
 
 const projectsSchema = z.object({
   projects: z.array(z.object({ slug: z.string() })),
@@ -89,7 +89,7 @@ describe("First-run setup apply, retried", () => {
     );
   });
 
-  it("publishes, on the next apply, the project Antelope Cloud created for a run that never heard back", async () => {
+  it("publishes, on the next apply, the project AntelopeJS Cloud created for a run that never heard back", async () => {
     await signIn(cloud());
     await planNewProject();
     cloud().loseAnswers(2);
@@ -120,7 +120,7 @@ describe("First-run setup apply, retried", () => {
     assert.equal((await readItems("/workspace"))[1].value, "Not chosen");
   });
 
-  it("refuses a project someone else created under the planned name after Antelope Cloud refused the last apply", async () => {
+  it("refuses a project someone else created under the planned name after AntelopeJS Cloud refused the last apply", async () => {
     await signIn(cloud());
     await planNewProject();
     cloud().grantRepositories([]);
@@ -136,7 +136,7 @@ describe("First-run setup apply, retried", () => {
     );
   });
 
-  it("refuses a project someone else created under the planned name after Antelope Cloud refused both runs of a double-submitted apply", async () => {
+  it("refuses a project someone else created under the planned name after AntelopeJS Cloud refused both runs of a double-submitted apply", async () => {
     await signIn(cloud());
     await planNewProject();
     cloud().grantRepositories([]);
@@ -171,7 +171,7 @@ describe("First-run setup apply, retried", () => {
     });
   }
 
-  it("publishes the project Antelope Cloud created when its answer is lost on the way back", async () => {
+  it("publishes the project AntelopeJS Cloud created when its answer is lost on the way back", async () => {
     await signIn(cloud());
     await planNewProject();
     cloud().loseAnswers(1);

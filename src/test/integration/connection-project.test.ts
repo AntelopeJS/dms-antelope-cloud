@@ -109,7 +109,7 @@ describe("Connection page project", () => {
     assert.equal(await readBanner("/disconnect-banner"), null);
     assert.equal(
       titleOf(await readBanner("/sign-out-banner")),
-      "Sign out of Antelope Cloud",
+      "Sign out of AntelopeJS Cloud",
     );
   });
 
@@ -122,7 +122,7 @@ describe("Connection page project", () => {
     assert.deepEqual(await readState(), { connected: false });
     assert.equal(
       titleOf(await readBanner()),
-      "Not connected to Antelope Cloud",
+      "Not connected to AntelopeJS Cloud",
     );
     assert.deepEqual(await readItems("/account"), []);
     assert.equal(await readBanner("/sign-out-banner"), null);

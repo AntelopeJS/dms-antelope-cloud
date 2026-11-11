@@ -75,7 +75,7 @@ export function answered(body: Reply["body"]): Reply {
   return { status: 200, body };
 }
 
-/** A refusal as Antelope Cloud sends it: its status, and its error code as a JSON string. */
+/** A refusal as AntelopeJS Cloud sends it: its status, and its error code as a JSON string. */
 export function refusal(status: number, code: string): Reply {
   return { status, text: JSON.stringify(code) };
 }
@@ -258,7 +258,7 @@ function sameRepository(left: string, right: string): boolean {
 }
 
 /**
- * The repository a project builds from, as Antelope Cloud names it: the one
+ * The repository a project builds from, as AntelopeJS Cloud names it: the one
  * it links, else the one most of its services build from, `null` for none.
  */
 export function projectRepository(project: CloudProject): string | null {
@@ -311,7 +311,7 @@ function promote(
 
 /**
  * Deploys `commit` on every environment, of every project, that tracks
- * `branch`: what GitHub's push webhook makes Antelope Cloud do.
+ * `branch`: what GitHub's push webhook makes AntelopeJS Cloud do.
  */
 export function pushBranch(
   state: MockState,

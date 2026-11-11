@@ -18,7 +18,7 @@ const AS_ANTELOPE_CLOUD_SLUGIFIES: [string, string][] = [
 
 describe("slugify", () => {
   for (const [name, slug] of AS_ANTELOPE_CLOUD_SLUGIFIES) {
-    it(`names ${JSON.stringify(name)} ${JSON.stringify(slug)}, as Antelope Cloud does`, () => {
+    it(`names ${JSON.stringify(name)} ${JSON.stringify(slug)}, as AntelopeJS Cloud does`, () => {
       assert.equal(slugify(name), slug);
     });
   }

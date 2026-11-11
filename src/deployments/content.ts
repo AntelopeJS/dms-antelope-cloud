@@ -251,7 +251,7 @@ export function failureBanner(detail: DeploymentDetail): BannerContent | null {
   if (detail.phase !== "failed" || detail.failure === null) return null;
   const { step, summary, platform } = detail.failure;
   const retry = platform
-    ? " Antelope Cloud failed, not your code: deploy the same commit again."
+    ? " AntelopeJS Cloud failed, not your code: deploy the same commit again."
     : "";
   return {
     tone: "error",

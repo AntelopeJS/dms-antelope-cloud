@@ -5,7 +5,7 @@ import type { StoredSetup } from "./store";
 /** The project the first-run setup puts online, as its steps name it. */
 export interface SetupProject {
   readonly slug: string;
-  /** `null` when Antelope Cloud did not say. */
+  /** `null` when AntelopeJS Cloud did not say. */
   readonly region: string | null;
   /** Whether applying the plan creates it. */
   readonly isNew: boolean;
@@ -47,7 +47,7 @@ function connectSummary({ connection }: SetupFacts): string {
   }
   if (connection.state === "pending") return "Waiting for approval";
   if (connection.state === "failed") return "The sign-in did not finish";
-  return "Sign in with your Antelope Cloud account";
+  return "Sign in with your AntelopeJS Cloud account";
 }
 
 function projectSummary({ project }: SetupFacts): string {
@@ -95,7 +95,7 @@ const STEPS = [
     label: "Plan",
     isDone: isApplied,
     summary: (facts) =>
-      isApplied(facts) ? "Applied" : "Review what Antelope Cloud creates",
+      isApplied(facts) ? "Applied" : "Review what AntelopeJS Cloud creates",
   },
   {
     id: "apply",
@@ -112,7 +112,7 @@ const STEPS = [
     isDone: isApplied,
     summary: (facts) =>
       isApplied(facts) && facts.project
-        ? `${facts.project.slug} is ready on Antelope Cloud`
+        ? `${facts.project.slug} is ready on AntelopeJS Cloud`
         : "Once the plan is applied",
   },
 ] as const satisfies readonly StepDefinition[];

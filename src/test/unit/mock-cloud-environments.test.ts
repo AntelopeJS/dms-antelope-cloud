@@ -109,7 +109,7 @@ describe("mock cloud environments", () => {
     );
   });
 
-  it("refuses as Antelope Cloud does a full project, a branch git rejects and a one-letter project", async () => {
+  it("refuses as AntelopeJS Cloud does a full project, a branch git rejects and a one-letter project", async () => {
     const { mock, api } = cloud();
     mock.setEnvironmentAllowance(2);
 
