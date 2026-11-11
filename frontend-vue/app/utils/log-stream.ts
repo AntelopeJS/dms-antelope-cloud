@@ -301,7 +301,12 @@ export function followLogs(options: FollowOptions): () => void {
 			busyDelay === null
 				? BUSY_DELAY_MS
 				: Math.min(busyDelay * 2, MAX_BUSY_DELAY_MS)
-		later(Math.max(retryMs ?? 0, busyDelay / 2 + (random() * busyDelay) / 2))
+		later(
+			Math.max(
+				Math.min(retryMs ?? 0, MAX_BUSY_DELAY_MS),
+				busyDelay / 2 + (random() * busyDelay) / 2,
+			),
+		)
 	}
 
 	const afterDrop = () => {
