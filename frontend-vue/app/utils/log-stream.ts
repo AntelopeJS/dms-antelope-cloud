@@ -122,7 +122,10 @@ const HANDLERS: Handlers = {
 			...state,
 			lines: [...state.lines, entry].slice(-MAX_LINES),
 			cursor: entry.cursor,
-			connection: { kind: 'live' },
+			connection:
+				state.connection.kind === 'sleeping'
+					? state.connection
+					: { kind: 'live' },
 		}
 	},
 	status: (state, { status, now, retryMs }) => ({
@@ -151,9 +154,10 @@ const HANDLERS: Handlers = {
 }
 
 /**
- * The next state. A line puts the stream back to live; a line whose cursor
- * is the last one is a replay and changes nothing. A drop keeps the time of
- * the first drop until a line arrives.
+ * The next state. A line puts the stream back to live, unless the relay said
+ * the service sleeps: the lines it printed before still arrive then. A line
+ * whose cursor is the last one is a replay and changes nothing. A drop keeps
+ * the time of the first drop until a line arrives.
  */
 export function reduceLog<K extends keyof LogActions>(
 	state: LogState,

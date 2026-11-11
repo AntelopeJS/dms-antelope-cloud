@@ -101,6 +101,20 @@ describe('reduceLog', () => {
 		})
 		expect(resumed.connection).toEqual({ kind: 'live' })
 	})
+
+	it('keeps saying the environment sleeps while the lines it printed before arrive', () => {
+		const sleeping = reduceLog(INITIAL_LOG_STATE, {
+			type: 'status',
+			status: 'sleeping',
+			now: new Date(2026, 10, 10, 10, 15, 30),
+			retryMs: null,
+		})
+
+		const replayed = receive(receive(sleeping, entry('1')), entry('2'))
+
+		expect(replayed.connection).toEqual({ kind: 'sleeping' })
+		expect(replayed.lines).toHaveLength(2)
+	})
 })
 
 describe('visibleLines', () => {
