@@ -52,6 +52,43 @@ function row(page: Page, environment: string, name: string): Locator {
     });
 }
 
+/** The request that fills the Deployments table, not a tab's count. */
+function deploymentsTable(url: URL): boolean {
+  return url.pathname.endsWith("/deployments/list") && url.search === "";
+}
+
+/** The request that loads the Logs page's first lines, not a catch-up. */
+function firstLogLines(url: URL): boolean {
+  return (
+    url.pathname.endsWith("/logs/stream") && !url.searchParams.has("after")
+  );
+}
+
+/**
+ * Runs `open` and resolves once the page answers the request `loads` matches,
+ * so a slow page load waits on the page instead of an assertion's timeout.
+ */
+async function load(
+  page: Page,
+  open: () => Promise<void>,
+  loads: (url: URL) => boolean,
+): Promise<void> {
+  const answered = page.waitForResponse((answer) =>
+    loads(new URL(answer.url())),
+  );
+  await open();
+  expect((await answered).ok()).toBe(true);
+}
+
+/** Opens Deployments from the sidebar and waits for its table. */
+async function openDeployments(page: Page): Promise<void> {
+  await load(
+    page,
+    () => sidebarLink(page, "Deployments").click(),
+    deploymentsTable,
+  );
+}
+
 test.afterEach(async ({ page }) => {
   await sidebarLink(page, "Connection").click();
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -80,7 +117,7 @@ test("the owner follows a deployment live, rolls production back and reads its l
   });
 
   await test.step("Deployments lists every deployment of the project", async () => {
-    await sidebarLink(page, "Deployments").click();
+    await openDeployments(page);
     await expect(row(page, "preview", "#5")).toContainText("Building");
     await expect(row(page, "production", "#4")).toContainText("Failed");
     await expect(row(page, "production", "#3")).toContainText("Live");
@@ -111,7 +148,7 @@ test("the owner follows a deployment live, rolls production back and reads its l
   });
 
   await test.step("production goes back to its previous deployment", async () => {
-    await sidebarLink(page, "Deployments").click();
+    await openDeployments(page);
     await row(page, "production", "#2").click();
     await expect(
       page.getByText("Roll production back to #2", { exact: true }),
@@ -124,7 +161,7 @@ test("the owner follows a deployment live, rolls production back and reads its l
     await expect(
       page.getByText("This environment already runs this deployment."),
     ).toBeVisible();
-    await sidebarLink(page, "Deployments").click();
+    await openDeployments(page);
     await expect(row(page, "production", "#5")).toContainText("Live");
     await expect(row(page, "production", "#5")).toContainText("Rollback");
     await expect(row(page, "production", "#3")).toContainText("Superseded");
@@ -132,7 +169,15 @@ test("the owner follows a deployment live, rolls production back and reads its l
   });
 
   await test.step("Logs streams the lines production prints", async () => {
-    await page.goto("/modules/antelope-cloud/logs?environment=env-production");
+    await load(
+      page,
+      async () => {
+        await page.goto(
+          "/modules/antelope-cloud/logs?environment=env-production",
+        );
+      },
+      firstLogLines,
+    );
     await expect(lines).toHaveCount(2);
     await mock(request, "deployments/log", {
       serviceId: WEB,
