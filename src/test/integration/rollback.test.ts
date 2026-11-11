@@ -58,6 +58,43 @@ function buildingStory(): MockDeployment[] {
   ];
 }
 
+function replacedRollbackStory(): MockDeployment[] {
+  const [web, worker] = ["web", "worker"].map((name) => ({
+    serviceId: `svc-production-${name}`,
+    revisionId: `rev-production-${name}-6`,
+    number: 6,
+  }));
+  return [
+    ...DEFAULT_DEPLOYMENTS,
+    {
+      id: "dep-production-r",
+      number: 5,
+      environmentId: "env-production",
+      status: "succeeded",
+      trigger: "rollback",
+      commit: null,
+      branch: null,
+      createdAt: "2026-11-09T12:00:00.000Z",
+      finishedAt: "2026-11-09T12:00:10.000Z",
+      revisions: DEFAULT_DEPLOYMENTS.filter(
+        ({ id }) => id === "dep-production-2",
+      ).flatMap(({ revisions }) => revisions),
+    },
+    {
+      id: "dep-production-6",
+      number: 6,
+      environmentId: "env-production",
+      status: "succeeded",
+      trigger: "push",
+      commit: "6".repeat(40),
+      branch: "env/production",
+      createdAt: "2026-11-10T10:00:00.000Z",
+      finishedAt: "2026-11-10T10:03:00.000Z",
+      revisions: [web, worker],
+    },
+  ];
+}
+
 interface Refusal {
   case: string;
   story?: () => MockDeployment[];
@@ -135,6 +172,24 @@ describe("Rollback", () => {
     assert.deepEqual(cloud().deployments.rollbacks, [
       { serviceId: WEB, revisionId: "rev-web-3" },
       { serviceId: WORKER, revisionId: "rev-worker-3" },
+    ]);
+  });
+
+  it("rolls back to a superseded rollback deployment through the revisions it lists, which another deployment's history holds", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(replacedRollbackStory());
+
+    const banner = await readBanner("dep-production-r", "/rollback-banner");
+    const answer = await refusalOf(await rollBack("dep-production-r"));
+
+    assert.deepEqual(
+      banner?.actions?.map(({ label }) => label),
+      ["Roll back"],
+    );
+    assert.deepEqual(answer, { status: 200, error: null });
+    assert.deepEqual(cloud().deployments.rollbacks, [
+      { serviceId: WEB, revisionId: "rev-production-web-2" },
+      { serviceId: WORKER, revisionId: "rev-production-worker-2" },
     ]);
   });
 

@@ -290,15 +290,22 @@ export async function readDeployments(
   return withEnvironments(records, environments);
 }
 
+function revisionOfDeployment(
+  history: DeploymentHistory,
+  record: DeploymentRecord,
+) {
+  const revisionIds = new Set(record.revisionIds);
+  return history.revisions.find(
+    (one) => one.deploymentId === record.id || revisionIds.has(one.id),
+  );
+}
+
 function planRollback(
   snapshot: EnvironmentSnapshot,
-  deploymentId: string,
+  record: DeploymentRecord,
 ): RollbackPlan {
   const { environment, services } = snapshot;
-  if (!idsOf(snapshot).includes(deploymentId)) {
-    return { kind: "refused", reason: "rollback_not_found" };
-  }
-  if (environment.serving?.id === deploymentId) {
+  if (environment.serving?.id === record.id) {
     return { kind: "refused", reason: "rollback_serving" };
   }
   const target = environment.target;
@@ -307,9 +314,7 @@ function planRollback(
   }
   const moves: RollbackMove[] = [];
   for (const { id, name, history } of services) {
-    const revision = history.revisions.find(
-      (one) => one.deploymentId === deploymentId,
-    );
+    const revision = revisionOfDeployment(history, record);
     const isBack = revision?.id === history.desiredRevisionId;
     if (!revision || (!isBack && !revision.canRollback)) {
       return { kind: "refused", reason: "rollback_missing_revision" };
@@ -327,11 +332,8 @@ function shippedRevisions(
   snapshot: EnvironmentSnapshot,
   record: DeploymentRecord,
 ): ShippedRevision[] {
-  const revisionIds = new Set(record.revisionIds);
   return snapshot.services.flatMap(({ id, name, history }) => {
-    const revision = history.revisions.find(
-      (one) => one.deploymentId === record.id || revisionIds.has(one.id),
-    );
+    const revision = revisionOfDeployment(history, record);
     return revision
       ? [{ serviceId: id, serviceName: name, revisionNumber: revision.number }]
       : [];
@@ -405,7 +407,7 @@ export async function readDeployment(
     queuePosition: queuePositionOf(snapshot, deploymentId),
     failure: failureOf(deployment.phase, detail),
     serving: serving ? { id: serving.id, number: serving.number } : null,
-    rollback: planRollback(snapshot, deploymentId),
+    rollback: planRollback(snapshot, record),
   };
 }
 
@@ -422,7 +424,7 @@ export async function rollBack(
 ): Promise<RollbackOutcome> {
   const held = await snapshotHolding(api, projectId, deploymentId);
   if (!held) return { kind: "refused", reason: "rollback_not_found" };
-  const plan = planRollback(held.snapshot, deploymentId);
+  const plan = planRollback(held.snapshot, held.record);
   if (plan.kind === "refused") return plan;
   const moved: string[] = [];
   for (const move of plan.moves) {
