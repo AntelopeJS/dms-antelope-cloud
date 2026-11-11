@@ -4,6 +4,7 @@ import { type AntelopeCloudConfig, configureCloudModule } from "./config";
 import { resumeDeviceFlows, stopDeviceFlows } from "./connection/device-flow";
 import { SCHEMA_NAME } from "./connection/store";
 import { stopFollowing } from "./deployments/follow";
+import { stopFollowingPromotions } from "./environments/follower";
 import { frontendModule } from "./frontend-module";
 
 export type { AntelopeCloudConfig } from "./config";
@@ -22,6 +23,9 @@ export async function construct(
   await import("./pages/deployments");
   await import("./pages/deployment");
   await import("./pages/logs");
+  await import("./pages/environments");
+  await import("./pages/overview");
+  await import("./pages/setup");
 }
 
 export async function start(): Promise<void> {
@@ -33,4 +37,5 @@ export async function start(): Promise<void> {
 export function stop(): void {
   stopDeviceFlows();
   stopFollowing();
+  stopFollowingPromotions();
 }

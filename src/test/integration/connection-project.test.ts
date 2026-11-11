@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
 import {
+  actionTargets,
   connectionPath,
   postRoute,
   readBanner,
@@ -11,6 +12,11 @@ import {
   titleOf,
   withMockCloud,
 } from "../helpers/connection";
+import {
+  GITHUB_REPOSITORY,
+  newGitHubRepository,
+  WORK_BRANCH,
+} from "../helpers/repository";
 
 const dialogSchema = z.object({
   title: z.string(),
@@ -94,10 +100,9 @@ describe("Connection page project", () => {
 
     const disconnect = await postRoute("/disconnect");
 
-    assert.deepEqual(
-      before?.actions.map(({ label, target }) => [label, target.url]),
-      [["Disconnect", connectionPath("/disconnect")]],
-    );
+    assert.deepEqual(actionTargets(before), [
+      ["Disconnect", connectionPath("/disconnect")],
+    ]);
     assert.equal(disconnect.status, 200);
     assert.deepEqual(await readState(), { connected: true });
     assert.equal((await readItems("/workspace"))[1].value, "Not chosen");
@@ -121,5 +126,23 @@ describe("Connection page project", () => {
     );
     assert.deepEqual(await readItems("/account"), []);
     assert.equal(await readBanner("/sign-out-banner"), null);
+  });
+
+  it("names the origin and the branch of the repository the module publishes", async () => {
+    await newGitHubRepository();
+
+    const items = await readItems("/repository");
+
+    assert.deepEqual(
+      items.map(({ label, value, to }) => [label, value, to]),
+      [
+        [
+          "Remote",
+          GITHUB_REPOSITORY,
+          `https://github.com/${GITHUB_REPOSITORY}`,
+        ],
+        ["Working branch", WORK_BRANCH, undefined],
+      ],
+    );
   });
 });

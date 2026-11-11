@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import {
+  actionTargets,
   connectionPath,
   eventually,
   postRoute,
@@ -47,10 +48,9 @@ describe("Connection page sign-in", () => {
     });
     const banner = await readBanner();
     assert.equal(banner?.title, "Waiting for approval");
-    assert.deepEqual(
-      banner?.actions.map(({ label, target }) => [label, target.url]),
-      [["Cancel", connectionPath("/cancel")]],
-    );
+    assert.deepEqual(actionTargets(banner), [
+      ["Cancel", connectionPath("/cancel")],
+    ]);
   });
 
   it("signs the workspace in once the code is approved, and names it", async () => {
@@ -73,10 +73,12 @@ describe("Connection page sign-in", () => {
       [credentials.label, credentials.value],
       ["Credentials", "Encrypted on this server"],
     );
-    assert.equal(
-      titleOf(await readBanner()),
-      "Choose the project this DMS publishes",
-    );
+    const banner = await readBanner();
+    assert.equal(titleOf(banner), "Choose the project this DMS publishes");
+    assert.deepEqual(actionTargets(banner), [
+      ["Choose project", connectionPath("/project")],
+      ["Open first-run setup", "/modules/antelope-cloud/setup"],
+    ]);
   });
 
   it("reads a denied code as refused and an expired one as expired", async () => {
@@ -137,10 +139,9 @@ describe("Connection page sign-in", () => {
 
     assert.equal(whileValid.status, 409);
     assert.equal(banner?.title, "Your Antelope Cloud sign-in was revoked");
-    assert.deepEqual(
-      banner?.actions.map(({ label, target }) => [label, target.url]),
-      [["Sign in again", connectionPath("/connect")]],
-    );
+    assert.deepEqual(actionTargets(banner), [
+      ["Sign in again", connectionPath("/connect")],
+    ]);
     assert.equal(again.status, 200);
     assert.equal((await readState()).emptyState?.title, "Your code");
   });

@@ -22,7 +22,8 @@ import {
   type VersionDetail,
   versionAt,
 } from "../git/versions";
-import { detailPageSlug, navigationEntry } from "./navigation";
+import { navigationEntry } from "./navigation";
+import { detailPageSlug } from "./slugs";
 import { VersionsPage } from "./versions";
 
 const DETAILS_ROUTE = "/details";

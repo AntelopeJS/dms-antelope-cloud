@@ -1,30 +1,28 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
-import { ensureOwner, saveProof, signIn } from "./session";
-import { MOCK_CLOUD_ORIGIN } from "./stack";
+import { expect, test } from "@playwright/test";
+import {
+  GITHUB_REPOSITORY,
+  newGitHubRepository,
+} from "../src/test/helpers/repository";
+import { ensureOwner, saveProof, signIn, valueOf } from "./session";
+import { E2E_PROJECT, MOCK_CLOUD_ORIGIN } from "./stack";
 
 const SIDEBAR: [string, string[]][] = [
   ["Release", ["Overview", "Unpublished changes", "Versions"]],
   ["Environments", ["Environments", "Deployments"]],
   ["Antelope Cloud", ["Resources", "Variables", "Logs", "Connection"]],
-  ["Onboarding", ["First-run setup"]],
-  ["Shell", ["Shell integrations"]],
 ];
 
 const MOCK_HOST = new URL(MOCK_CLOUD_ORIGIN).host;
 
+/** How long the run's first page may take: a fresh dev server compiles the module's pages on first visit. */
+const FIRST_LOAD_TIMEOUT_MS = 30_000;
+
 test.beforeAll(async ({ playwright }) => {
+  await newGitHubRepository(E2E_PROJECT);
   const request = await playwright.request.newContext();
   await ensureOwner(request);
   await request.dispose();
 });
-
-/** The value a key-value row of the page shows for `label`. */
-function valueOf(page: Page, label: string): Locator {
-  return page
-    .getByRole("term")
-    .filter({ hasText: new RegExp(`^${label}$`) })
-    .locator("xpath=following-sibling::*[1]");
-}
 
 test("the owner browses the module and sees the cloud API status", async ({
   page,
@@ -48,23 +46,14 @@ test("the owner browses the module and sees the cloud API status", async ({
       .getByRole("navigation")
       .filter({ has: page.getByRole("link", { name: "Overview" }) })
       .getByRole("list");
-    await expect(groups).toHaveCount(SIDEBAR.length);
+    await expect(groups).toHaveCount(SIDEBAR.length, {
+      timeout: FIRST_LOAD_TIMEOUT_MS,
+    });
     for (const [index, [label, pages]] of SIDEBAR.entries()) {
       const group = groups.nth(index);
       await expect(group.getByRole("listitem").first()).toHaveText(label);
       await expect(group.getByRole("link")).toHaveText(pages);
     }
-  });
-
-  await test.step("a page not built yet says what it will hold", async () => {
-    await page.getByRole("link", { name: "Overview", exact: true }).click();
-    await expect(
-      page.getByRole("heading", { name: "Overview", level: 1 }),
-    ).toBeVisible();
-    const emptyState = page.getByRole("status");
-    await expect(emptyState).toContainText("Coming soon");
-    await expect(emptyState).toContainText("What runs where on Antelope Cloud");
-    await saveProof(page, "stub-overview");
   });
 
   await test.step("Connection shows the mock API online", async () => {
@@ -125,6 +114,9 @@ test("the owner connects the workspace to Antelope Cloud, chooses its project, t
     await expect(
       page.getByText("Not connected", { exact: true }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Start the first-run setup" }),
+    ).toHaveAttribute("href", "/modules/antelope-cloud/setup");
     await saveProof(page, "connection-not-connected");
   });
 
@@ -165,13 +157,8 @@ test("the owner connects the workspace to Antelope Cloud, chooses its project, t
     );
     await expect(valueOf(page, "Region")).toContainText("eu-central");
     await expect(
-      valueOf(page, "Remote").getByRole("link", {
-        name: "AntelopeJS/dms-antelope-cloud",
-      }),
-    ).toHaveAttribute(
-      "href",
-      "https://github.com/AntelopeJS/dms-antelope-cloud",
-    );
+      valueOf(page, "Remote").getByRole("link", { name: GITHUB_REPOSITORY }),
+    ).toHaveAttribute("href", `https://github.com/${GITHUB_REPOSITORY}`);
     await saveProof(page, "connection-project");
   });
 

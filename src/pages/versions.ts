@@ -13,7 +13,8 @@ import { cloudSettings } from "../config";
 import { shortSha } from "../git/refs";
 import { readRepository } from "../git/repository";
 import { listVersions, type VersionSummary } from "../git/versions";
-import { detailPageSlug, modulePageSlug, navigationEntry } from "./navigation";
+import { navigationEntry } from "./navigation";
+import { detailPageSlug, modulePageSlug } from "./slugs";
 
 const LIST_ROUTE = "/list";
 

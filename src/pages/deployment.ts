@@ -31,7 +31,8 @@ import {
 import { readDeployment, rollBack } from "../deployments/ledger";
 import { LIFECYCLE, STEPS } from "../deployments/lifecycle";
 import { DeploymentsPage } from "./deployments";
-import { detailPageSlug, modulePageSlug, navigationEntry } from "./navigation";
+import { navigationEntry } from "./navigation";
+import { detailPageSlug, modulePageSlug } from "./slugs";
 import {
   type ProjectGate,
   projectAccess,

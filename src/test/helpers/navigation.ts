@@ -43,6 +43,32 @@ function orderedChildren(node: NavigationNode): NavigationNode[] {
   return node.childrenOrders.map((id) => child(node, id));
 }
 
+const registeredPageSchema = z.object({
+  displayName: z.string(),
+  hidden: z.boolean().optional(),
+  parentSlug: z.string().optional(),
+});
+
+/** A page the DMS registered, listed in the sidebar or not. */
+export type RegisteredPage = z.infer<typeof registeredPageSchema>;
+
+/**
+ * Every page the DMS registered, by full slug, read from `/dms/sitelayout`
+ * as the given user sees it.
+ */
+export async function readRegisteredPages(
+  token: string,
+): Promise<Map<string, RegisteredPage>> {
+  const layout = await readJson(
+    "/dms/sitelayout",
+    z.object({
+      siteLayout: z.object({ pages: z.record(registeredPageSchema) }),
+    }),
+    token,
+  );
+  return new Map(Object.entries(layout.siteLayout.pages));
+}
+
 /** The module's sidebar, read from `/dms/sitelayout` as the given user sees it. */
 export async function readModuleSidebar(token: string): Promise<ModuleSidebar> {
   const layout = await readJson(

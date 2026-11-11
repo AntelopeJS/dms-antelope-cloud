@@ -85,6 +85,26 @@ describe("repository of a directory", () => {
     });
   });
 
+  it("reads origin as the owner configured it, before an insteadOf mapping rewrites it", async () => {
+    await git("init", "--quiet", "--initial-branch", "develop");
+    await git(
+      "remote",
+      "add",
+      "origin",
+      "https://github.com/acme/acme-shop.git",
+    );
+    await git(
+      "config",
+      "url./srv/git/acme-shop.git.insteadOf",
+      "https://github.com/acme/acme-shop.git",
+    );
+
+    assert.deepEqual(await readRepository(directory), {
+      remote: ACME_SHOP,
+      branch: "develop",
+    });
+  });
+
   it("reads a repository without an origin remote", async () => {
     await git("init", "--quiet", "--initial-branch", "main");
     await git("remote", "add", "upstream", "git@github.com:acme/acme-shop.git");

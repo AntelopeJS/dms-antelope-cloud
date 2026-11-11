@@ -328,7 +328,8 @@ function originReleaseNumbers(origin: OriginState): number[] {
   });
 }
 
-async function readWorkTreeRoot(path: string): Promise<Refusal | null> {
+/** Why the folder at `path` is not the root of a git work tree, or `null` when it is. */
+export async function readWorkTreeRoot(path: string): Promise<Refusal | null> {
   const top = await runGit(path, ["rev-parse", "--show-toplevel"]);
   if (top.exitCode !== 0) {
     return notARepository(path, lastLine(top.stderr) || "git did not answer");

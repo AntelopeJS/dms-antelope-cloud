@@ -6,7 +6,7 @@ import {
 import { CONNECTION_TOPIC } from "../connection/announce";
 import type { CloudRead } from "../connection/cloud";
 import { type ConnectedConnection, connections } from "../connection/store";
-import { modulePageSlug } from "./navigation";
+import { modulePageSlug } from "./slugs";
 
 /** A signed-in workspace and the project its pages read. */
 export interface ProjectAccess {

@@ -20,15 +20,37 @@ export type CloudRead<T> =
   | { kind: "missing" }
   | { kind: "unreachable" };
 
-type CloudFailure = Exclude<CloudRead<unknown>, { kind: "ok" }>;
+/**
+ * What a call of the Cloud API gave: what a read gives, or a request
+ * Antelope Cloud refused with another client error (`refused`), its status
+ * and its error code.
+ */
+export type CloudCall<T> =
+  | CloudRead<T>
+  | { kind: "refused"; status: number; code: string };
 
-const UNREACHABLE: CloudFailure = { kind: "unreachable" };
+/** A call of the Cloud API that gave no value. */
+export type CloudFailure = Exclude<CloudCall<unknown>, { kind: "ok" }>;
+
+const UNREACHABLE: Extract<CloudFailure, { kind: "unreachable" }> = {
+  kind: "unreachable",
+};
 const REVOKED: CloudFailure = { kind: "revoked" };
 
 const FAILURES_BY_STATUS = new Map<number, CloudFailure>([
   [401, REVOKED],
   [404, { kind: "missing" }],
 ]);
+
+const CLIENT_ERRORS = { from: 400, to: 499 };
+
+function failureOf({ status, code }: CloudApiError): CloudFailure {
+  const known = FAILURES_BY_STATUS.get(status);
+  if (known) return known;
+  return status >= CLIENT_ERRORS.from && status <= CLIENT_ERRORS.to
+    ? { kind: "refused", status, code }
+    : UNREACHABLE;
+}
 
 /** How a read reaches the cloud. Without a signal, each answer has 10 s. */
 export interface CloudReadOptions {
@@ -63,15 +85,15 @@ export function endpoint(options: CloudReadOptions = {}): EndpointOptions {
 }
 
 /**
- * Reads the Cloud API signed in with the workspace's stored token. A token
+ * Calls the Cloud API signed in with the workspace's stored token. A token
  * this server can no longer open, after `secretKey` changed, reads as
  * `revoked`.
  */
-export async function readCloud<T>(
+export async function callCloud<T>(
   connection: ConnectedConnection,
-  read: (api: CloudApi) => Promise<T>,
+  call: (api: CloudApi) => Promise<T>,
   options: CloudReadOptions = {},
-): Promise<CloudRead<T>> {
+): Promise<CloudCall<T>> {
   let api: CloudApi;
   try {
     const token = open(
@@ -84,9 +106,21 @@ export async function readCloud<T>(
     return REVOKED;
   }
   try {
-    return { kind: "ok", value: await read(api) };
+    return { kind: "ok", value: await call(api) };
   } catch (error) {
-    if (!(error instanceof CloudApiError)) return UNREACHABLE;
-    return FAILURES_BY_STATUS.get(error.status) ?? UNREACHABLE;
+    return error instanceof CloudApiError ? failureOf(error) : UNREACHABLE;
   }
+}
+
+/**
+ * Reads the Cloud API as {@link callCloud} calls it, a refused read reading
+ * as `unreachable`.
+ */
+export async function readCloud<T>(
+  connection: ConnectedConnection,
+  read: (api: CloudApi) => Promise<T>,
+  options: CloudReadOptions = {},
+): Promise<CloudRead<T>> {
+  const answer = await callCloud(connection, read, options);
+  return answer.kind === "refused" ? UNREACHABLE : answer;
 }

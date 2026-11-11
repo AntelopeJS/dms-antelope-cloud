@@ -8,7 +8,7 @@ import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-
 import type { NavCardItem } from "@antelopejs/interface-dms/base/nav-card-grid";
 import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
 import { MODULE_URL_PREFIX } from "@antelopejs/interface-dms/page";
-import { MODULE_ID } from "../pages/navigation";
+import { MODULE_ID } from "../pages/slugs";
 import { monthlyCostText, plural } from "./format";
 import type { ProjectModules } from "./modules";
 import type { ResourcesRead } from "./read";

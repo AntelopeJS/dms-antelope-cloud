@@ -15,7 +15,8 @@ import {
 } from "@antelopejs/interface-dms/page";
 import { readCloud } from "../connection/cloud";
 import { relayLogs } from "../logs/relay";
-import { modulePageSlug, navigationEntry } from "./navigation";
+import { navigationEntry } from "./navigation";
+import { modulePageSlug } from "./slugs";
 import {
   type ProjectGate,
   projectAccess,

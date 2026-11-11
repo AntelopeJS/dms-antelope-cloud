@@ -17,11 +17,14 @@ const loginSchema = z.object({ access_token: z.string() });
 
 let ownerSession: Promise<string> | undefined;
 
+/** A JSON body the tests post: the values a dialog's fields send. */
+export type PostBody = Record<string, string | boolean | null>;
+
 /** Sends a request to the DMS API of the test run, signed in when a token is given. */
 export function callApi(
   path: string,
   token?: string,
-  body?: Record<string, string | boolean>,
+  body?: PostBody,
 ): Promise<Response> {
   const headers = new Headers({ "x-antelopejs-namespace": "default" });
   if (token) headers.set("authorization", `Bearer ${token}`);

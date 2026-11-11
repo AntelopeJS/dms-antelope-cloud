@@ -2,7 +2,7 @@ import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import type { BlockLinkAction } from "@antelopejs/interface-dms/base/display";
 import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
-import { modulePageSlug } from "../pages/navigation";
+import { modulePageSlug } from "../pages/slugs";
 import type { RowMap, RowState, VariableRow } from "./model";
 import type { HardcodedSecret } from "./project-config";
 import type { VariablesRead } from "./read";
