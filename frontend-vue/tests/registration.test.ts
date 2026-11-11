@@ -3,7 +3,7 @@ import frontendModule from '../dms.frontend'
 import publishChip from '../app/plugins/publish-chip.client'
 
 describe('the frontend module', () => {
-	it('registers the components under the names the backend refers to, and the chip plugin on the client only', () => {
+	it('registers the components under the names the backend refers to, the log viewer included, and the chip plugin on the client only', () => {
 		const sdk: Parameters<typeof frontendModule.setup>[0] = {
 			options: { public: {} },
 			registerComponent: vi.fn(),
@@ -26,6 +26,7 @@ describe('the frontend module', () => {
 				.sort(),
 		).toEqual([
 			'ChangedFiles',
+			'LogViewer',
 			'PublishChipIcon',
 			'PublishForm',
 			'PublishPopover',

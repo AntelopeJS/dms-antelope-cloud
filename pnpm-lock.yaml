@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@antelopejs/cloud-sdk':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.1.2
+        version: 0.1.2
       '@antelopejs/interface-api':
         specifier: '>=0.3.0 <1.0.0'
         version: 0.3.0(@antelopejs/interface-core@0.4.0)
@@ -90,8 +90,8 @@ packages:
   2fa@0.1.2:
     resolution: {integrity: sha512-PbQttc6USc2TmZwOPE/zlNWTJTySLt50rWhUbZgPkZ5LAOLpgShT3yclbxwHPfHGUXEjfLrTo3Lunyx8onGnXw==}
 
-  '@antelopejs/cloud-sdk@0.1.0':
-    resolution: {integrity: sha512-El4AEHyLShESt/wFSHLqtuoOH8ce/8NagD42cy2mQPQGYn5CsAwbRQ/dS1h0+0uiBibeO1ilaGJKF0cQehkolA==}
+  '@antelopejs/cloud-sdk@0.1.2':
+    resolution: {integrity: sha512-BV6SdOzh5D+pIlRK8U24tTrHWDCIpYE/fZK1ycByyrku5Q40baI6gNWjTe7FAZGGiS6DSC4hO16ydFvQyPcg1w==}
     engines: {node: '>=20.19'}
 
   '@antelopejs/core@1.21.1':
@@ -1906,7 +1906,7 @@ snapshots:
       qr-image: 3.2.0
       thirty-two: 0.0.2
 
-  '@antelopejs/cloud-sdk@0.1.0':
+  '@antelopejs/cloud-sdk@0.1.2':
     dependencies:
       openapi-fetch: 0.14.1
 

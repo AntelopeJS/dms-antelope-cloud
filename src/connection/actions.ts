@@ -1,6 +1,7 @@
 import { createDevice, type DeviceAuthorization } from "@antelopejs/cloud-sdk";
 import { HTTPResult } from "@antelopejs/interface-api";
 import { z } from "zod";
+import { stopFollowing } from "../deployments/follow";
 import { announce } from "./announce";
 import { type CloudRead, endpoint, readCloud } from "./cloud";
 import { DEVICE_NAME, startDeviceFlow } from "./device-flow";
@@ -136,12 +137,14 @@ export async function chooseProject(
 
 /** Forgets the project of the tenant's connection and keeps its sign-in. */
 export async function disconnect(tenantId: string): Promise<void> {
+  stopFollowing(tenantId);
   await connections().setProject(tenantId, null);
   await announce(tenantId);
 }
 
 /** Deletes whatever the module stores for the tenant, its token included. */
 export async function signOut(tenantId: string): Promise<void> {
+  stopFollowing(tenantId);
   await connections().delete(tenantId);
   await announce(tenantId);
 }

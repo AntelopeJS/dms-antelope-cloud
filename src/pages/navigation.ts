@@ -70,7 +70,6 @@ const NAVIGATION = [
         id: "deployments",
         label: "Deployments",
         icon: "i-ph-cloud-arrow-up",
-        stub: "Every time Antelope Cloud put a version on an environment: what triggered it and how it ended.",
       },
     ],
   },
@@ -80,12 +79,7 @@ const NAVIGATION = [
     pages: [
       { id: "resources", label: "Resources", icon: "i-ph-cube" },
       { id: "variables", label: "Variables", icon: "i-ph-key" },
-      {
-        id: "logs",
-        label: "Logs",
-        icon: "i-ph-terminal-window",
-        stub: "What the app prints on each environment, streamed live from Antelope Cloud.",
-      },
+      { id: "logs", label: "Logs", icon: "i-ph-terminal-window" },
       { id: "connection", label: "Connection", icon: "i-ph-plugs-connected" },
     ],
   },

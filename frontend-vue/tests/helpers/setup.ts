@@ -29,9 +29,15 @@ const UButton = defineComponent({
 const UAlert = defineComponent({
 	props: { title: { type: String, default: '' } },
 	setup:
-		(props, { slots }) =>
+		(props, { attrs, slots }) =>
 		() =>
-			h('div', { role: 'alert' }, [h('b', props.title), slots.description?.()]),
+			h('div', { role: 'alert' }, [
+				h('b', props.title),
+				typeof attrs.description === 'string'
+					? h('p', attrs.description)
+					: null,
+				slots.description?.(),
+			]),
 })
 
 const UFormField = defineComponent({

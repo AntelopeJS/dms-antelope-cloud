@@ -30,6 +30,13 @@ import {
   type MockVariable,
   VARIABLE_CONTROL_ROUTES,
 } from "./mock-cloud-variables";
+import {
+  createDeploymentState,
+  DEPLOYMENT_CONTROLS,
+  deploymentControls,
+  type MockDeployments,
+} from "./mock-cloud-deployments";
+import type { MockEvent } from "./mock-cloud-feed";
 
 export type {
   DeviceDecision,
@@ -52,8 +59,9 @@ export type {
  * `{ environmentId, resources }`, `POST /__mock/tier` takes `{ tier }`,
  * `POST /__mock/catalog` takes `{ entries }`, `POST /__mock/apply-busy`
  * takes `{ busy }`, `GET /__mock/variables` answers the variables with their
- * values and `POST /__mock/variables` replaces them, and `POST /__mock/reset`
- * calls {@link MockCloud.reset}. Those calls are not recorded.
+ * values and `POST /__mock/variables` replaces them, `POST /__mock/reset`
+ * calls {@link MockCloud.reset}, and `POST /__mock/deployments/*` drive
+ * {@link MockCloud.deployments}. Those calls are not recorded.
  */
 export interface MockCloud {
   /** Its base URL, such as `http://127.0.0.1:5198`. */
@@ -94,6 +102,8 @@ export interface MockCloud {
   setCatalog(entries: ResourcesState["catalog"]): void;
   /** Makes the apply answer 503, as when another apply holds the lock. */
   setApplyBusy(busy: boolean): void;
+  /** The deployments, environments and logs it serves, and their controls. */
+  readonly deployments: MockDeployments;
   /**
    * Forgets the recorded requests, the codes and tokens it issued, and
    * answers as it did at start.
@@ -136,6 +146,8 @@ function resetState(state: MockState): void {
   state.slowDowns = 0;
   state.resources = createResourcesState();
   state.variables = defaultVariables();
+  deploymentControls(state).dropStreams();
+  state.deployments = createDeploymentState();
 }
 
 const CONTROL_ROUTES = new Map<
@@ -224,8 +236,8 @@ const CONTROL_ROUTES = new Map<
   ],
 ]);
 
-function requestPath(request: IncomingMessage): string {
-  return new URL(request.url ?? "/", "http://mock.invalid").pathname;
+function requestUrl(request: IncomingMessage): URL {
+  return new URL(request.url ?? "/", "http://mock.invalid");
 }
 
 function isNetworkAddress(
@@ -234,8 +246,32 @@ function isNetworkAddress(
   return typeof address === "object" && address !== null;
 }
 
+function sseFrame({ event, data, id }: MockEvent): string {
+  const idLine = id === undefined ? "" : `id: ${id}\n`;
+  return `event: ${event}\n${idLine}data: ${JSON.stringify(data)}\n\n`;
+}
+
+async function stream(
+  response: ServerResponse,
+  events: NonNullable<Reply["events"]>,
+): Promise<void> {
+  const closed = new AbortController();
+  response.once("close", () => closed.abort());
+  response.writeHead(200, {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache",
+  });
+  response.flushHeaders();
+  for await (const event of events(closed.signal)) {
+    if (closed.signal.aborted) break;
+    response.write(sseFrame(event));
+  }
+  response.end();
+}
+
 async function send(response: ServerResponse, reply: Reply): Promise<void> {
   if (reply.delayMs) await sleep(reply.delayMs);
+  if (reply.events) return stream(response, reply.events);
   response.writeHead(reply.status, {
     "content-type": "application/json",
     ...reply.headers,
@@ -248,7 +284,7 @@ async function control(
   key: string,
   request: IncomingMessage,
 ): Promise<Reply> {
-  const route = CONTROL_ROUTES.get(key);
+  const route = CONTROL_ROUTES.get(key) ?? DEPLOYMENT_CONTROLS.get(key);
   if (!route) return NOT_FOUND;
   try {
     return route(state, await text(request));
@@ -259,15 +295,17 @@ async function control(
 
 async function cloud(
   state: MockState,
-  path: string,
+  url: URL,
   request: IncomingMessage,
 ): Promise<Reply | null> {
   const body = await text(request);
   try {
     return cloudReply(state, request.method ?? "GET", {
-      path,
+      path: url.pathname,
+      query: url.searchParams,
       body,
       authorization: request.headers.authorization,
+      lastEventId: request.headersDistinct["last-event-id"]?.[0],
     });
   } catch {
     return BAD_REQUEST;
@@ -290,16 +328,18 @@ export async function startMockCloud(
     slowDowns: 0,
     resources: createResourcesState(),
     variables: defaultVariables(),
+    deployments: createDeploymentState(),
   };
   const server = createServer((request, response) => {
-    const path = requestPath(request);
+    const url = requestUrl(request);
+    const path = url.pathname;
     const key = `${request.method ?? "GET"} ${path}`;
     if (path.startsWith(CONTROL_PREFIX)) {
       void control(state, key, request).then((reply) => send(response, reply));
       return;
     }
     state.requests.push(key);
-    void cloud(state, path, request).then(async (reply) => {
+    void cloud(state, url, request).then(async (reply) => {
       if (reply) await send(response, reply);
     });
   });
@@ -359,6 +399,7 @@ export async function startMockCloud(
     setApplyBusy(busy) {
       state.resources.busy = busy;
     },
+    deployments: deploymentControls(state),
     reset() {
       resetState(state);
     },
