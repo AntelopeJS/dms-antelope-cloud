@@ -12,8 +12,9 @@ import {
   RegisterPage,
 } from "@antelopejs/interface-dms/page";
 import { cloudSettings } from "../config";
-import { readCloud } from "../connection/cloud";
+import { type CloudRead, readCloud } from "../connection/cloud";
 import {
+  type CloudGap,
   followingSteps,
   type PublishSteps,
   type ReleaseLookup,
@@ -54,6 +55,15 @@ export const DEPLOYMENTS_ROUTES = {
   publishSteps: "/publish-steps",
   environments: "/environments",
 } as const;
+
+/** What the Cloud has nothing to show for after a read of the project gave no value. */
+const READ_GAPS: Readonly<
+  Record<Exclude<CloudRead<unknown>["kind"], "ok">, CloudGap>
+> = {
+  revoked: "not_connected",
+  missing: "no_project",
+  unreachable: "unreachable",
+};
 
 const LIVE_MAX_RATE_S = 2;
 const NO_ROWS: DeploymentRows = { results: [], total: 0 };
@@ -252,8 +262,7 @@ export class DeploymentsPage extends PageController("deployments", {
     const read = await readCloud(access.connection, (api) =>
       readPublish(api, access.projectId, environment, commit),
     );
-    if (read.kind === "revoked") return unavailableSteps("not_connected");
-    if (read.kind !== "ok") return unavailableSteps("unreachable");
+    if (read.kind !== "ok") return unavailableSteps(READ_GAPS[read.kind]);
     const found = read.value;
     if (found.kind === "untracked") return untrackedSteps(found.branch);
     if (found.kind === "waiting") return waitingSteps();
@@ -272,9 +281,8 @@ export class DeploymentsPage extends PageController("deployments", {
     const read = await readCloud(access.connection, (api) =>
       api.environments.list(access.projectId),
     );
-    if (read.kind === "revoked")
-      return environmentsUnavailable("not_connected");
-    if (read.kind !== "ok") return environmentsUnavailable("unreachable");
+    if (read.kind !== "ok")
+      return environmentsUnavailable(READ_GAPS[read.kind]);
     return environmentsLive(read.value, await readReleaseLookup(), LINKS.logs);
   }
 }

@@ -78,13 +78,9 @@ async function failedOnPreview(mock: MockCloud, file: string): Promise<Answer> {
   return readSteps("preview", commit);
 }
 
-describe("A publish's Cloud steps, by environment name", function () {
+describe("A publish's Cloud steps it cannot follow", function () {
   this.timeout(TIMEOUT_MS);
   const cloud = withMockCloud();
-
-  beforeEach(async () => {
-    repository = await newRepository();
-  });
 
   it("says nothing deploys while the DMS is not connected to AntelopeJS Cloud", async () => {
     const answer = await readSteps("preview", "c".repeat(40));
@@ -93,6 +89,20 @@ describe("A publish's Cloud steps, by environment name", function () {
       [answer.state, answer.state === "unavailable" ? answer.reason : null],
       ["unavailable", "not_connected"],
     );
+  });
+
+  it("says in words that the project this DMS publishes no longer exists on AntelopeJS Cloud, not that the Cloud did not answer", async () => {
+    await connectProject(cloud());
+    cloud().setProjects([]);
+
+    const answer = await readSteps("preview", "c".repeat(40));
+
+    assert.deepEqual(answer, {
+      state: "unavailable",
+      reason: "no_project",
+      message:
+        "The AntelopeJS Cloud project this DMS publishes no longer exists, so nothing deploys this version. Choose another project on the Connection page.",
+    });
   });
 
   it("says in words that no Cloud environment builds the branch of an environment it does not track", async () => {
@@ -106,6 +116,15 @@ describe("A publish's Cloud steps, by environment name", function () {
       message:
         "No AntelopeJS Cloud environment builds env/qa, so nothing deploys this version.",
     });
+  });
+});
+
+describe("A publish's Cloud steps, by environment name", function () {
+  this.timeout(TIMEOUT_MS);
+  const cloud = withMockCloud();
+
+  beforeEach(async () => {
+    repository = await newRepository();
   });
 
   it("waits for the Cloud to pick the pushed commit up, then follows its deployment through to live", async () => {

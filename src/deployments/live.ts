@@ -1,5 +1,6 @@
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import {
+  type CloudGap,
   environmentLabel,
   type ReleaseLookup,
   servedName,
@@ -42,13 +43,16 @@ const LIVE_STATES: ReadonlyMap<string, LiveState> = new Map([
   ["waiting", "waiting"],
 ]);
 
-const UNAVAILABLE: Readonly<
-  Record<"not_connected" | "unreachable", EnvironmentsLive>
-> = {
+const UNAVAILABLE: Readonly<Record<CloudGap, EnvironmentsLive>> = {
   not_connected: {
     state: "unavailable",
     message:
       "Connect this DMS to an AntelopeJS Cloud project to see what each environment serves.",
+  },
+  no_project: {
+    state: "unavailable",
+    message:
+      "The AntelopeJS Cloud project this DMS publishes no longer exists. Choose another project on the Connection page.",
   },
   unreachable: {
     state: "unavailable",
@@ -58,9 +62,7 @@ const UNAVAILABLE: Readonly<
 };
 
 /** Why the widget has no environment to show. */
-export function environmentsUnavailable(
-  reason: "not_connected" | "unreachable",
-): EnvironmentsLive {
+export function environmentsUnavailable(reason: CloudGap): EnvironmentsLive {
   return UNAVAILABLE[reason];
 }
 

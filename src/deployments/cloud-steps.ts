@@ -17,8 +17,15 @@ interface CloudStep {
 /** Where the deployment of a publish ended up, or that it still runs. */
 type PublishOutcome = "running" | "live" | "failed";
 
+/**
+ * Why the Cloud has nothing to show for the project this DMS publishes: the
+ * DMS is not connected or its sign-in was revoked, the project no longer
+ * exists on the Cloud, or the Cloud did not answer.
+ */
+export type CloudGap = "not_connected" | "no_project" | "unreachable";
+
 /** Why the Cloud steps of a publish cannot be followed. */
-type UnavailableReason = "not_connected" | "untracked" | "unreachable";
+type UnavailableReason = CloudGap | "untracked";
 
 /**
  * The Cloud steps of one publish: why they cannot be followed, `waiting`
@@ -97,11 +104,11 @@ const WAITING: PublishSteps = {
   ],
 };
 
-const UNAVAILABLE_MESSAGES: Readonly<
-  Record<Exclude<UnavailableReason, "untracked">, string>
-> = {
+const UNAVAILABLE_MESSAGES: Readonly<Record<CloudGap, string>> = {
   not_connected:
     "Connect this DMS to an AntelopeJS Cloud project to follow its deployment.",
+  no_project:
+    "The AntelopeJS Cloud project this DMS publishes no longer exists, so nothing deploys this version. Choose another project on the Connection page.",
   unreachable:
     "AntelopeJS Cloud did not answer, so its deployment cannot be followed here. Open Deployments to see it.",
 };
@@ -118,9 +125,7 @@ export function servedName(served: Served, releaseOf: ReleaseLookup): string {
 }
 
 /** Why a publish's Cloud steps cannot be followed, said in words. */
-export function unavailableSteps(
-  reason: Exclude<UnavailableReason, "untracked">,
-): PublishSteps {
+export function unavailableSteps(reason: CloudGap): PublishSteps {
   return {
     state: "unavailable",
     reason,

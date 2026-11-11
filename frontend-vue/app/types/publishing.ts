@@ -110,7 +110,7 @@ interface CloudStep {
 export type PublishSteps =
 	| {
 			state: 'unavailable'
-			reason: 'not_connected' | 'untracked' | 'unreachable'
+			reason: 'not_connected' | 'no_project' | 'untracked' | 'unreachable'
 			message: string
 	  }
 	| { state: 'waiting'; steps: CloudStep[] }

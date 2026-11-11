@@ -103,10 +103,15 @@ describe('publish state', () => {
 				} satisfies PublishSteps,
 				{
 					state: 'unavailable',
+					reason: 'no_project',
+					message: 'The AntelopeJS Cloud project no longer exists.',
+				} satisfies PublishSteps,
+				{
+					state: 'unavailable',
 					reason: 'unreachable',
 					message: 'AntelopeJS Cloud did not answer.',
 				} satisfies PublishSteps,
 			].map(isCloudSettled),
-		).toEqual([false, false, true, true, true, true, false])
+		).toEqual([false, false, true, true, true, true, true, false])
 	})
 })

@@ -47,6 +47,19 @@ describe("What's live", function () {
     });
   });
 
+  it("says in words that the project this DMS publishes no longer exists on AntelopeJS Cloud, not that the Cloud did not answer", async () => {
+    await connectProject(cloud());
+    cloud().setProjects([]);
+
+    const answer = await readLive();
+
+    assert.deepEqual(answer, {
+      state: "unavailable",
+      message:
+        "The AntelopeJS Cloud project this DMS publishes no longer exists. Choose another project on the Connection page.",
+    });
+  });
+
   it("lists each environment with what it serves by deployment number, its state, its address and its logs", async () => {
     await connectProject(cloud());
 
