@@ -20,10 +20,12 @@ import {
   type HealthAnswer,
   type MockLatency,
   type MockProject,
+  type MockRequest,
   type MockState,
   NO_LATENCY,
   type Reply,
 } from "./mock-cloud-api";
+import { holdCreation } from "./mock-cloud-projects";
 import {
   createResourcesState,
   type ResourcesState,
@@ -225,6 +227,8 @@ function initialState(origin: string): MockState {
     deployments: createDeploymentState(),
     lostAnswers: 0,
     heldCreations: undefined,
+    heldSlugs: [],
+    keyedCreations: new Map(),
     environmentsPerProject: null,
     grantedRepositories: [...DEFAULT_GRANTED_REPOSITORIES],
   };
@@ -391,18 +395,20 @@ async function cloud(
   url: URL,
   request: IncomingMessage,
 ): Promise<Reply | null> {
-  const body = await text(request);
-  if (`${request.method} ${url.pathname}` === PROJECT_CREATION) {
-    await state.heldCreations;
-  }
+  const routed: MockRequest = {
+    path: url.pathname,
+    query: url.searchParams,
+    body: await text(request),
+    authorization: request.headers.authorization,
+    lastEventId: request.headersDistinct["last-event-id"]?.[0],
+    idempotencyKey: request.headersDistinct["idempotency-key"]?.[0],
+  };
   try {
-    return cloudReply(state, request.method ?? "GET", {
-      path: url.pathname,
-      query: url.searchParams,
-      body,
-      authorization: request.headers.authorization,
-      lastEventId: request.headersDistinct["last-event-id"]?.[0],
-    });
+    if (`${request.method} ${url.pathname}` === PROJECT_CREATION) {
+      const inProgress = await holdCreation(state, routed);
+      if (inProgress) return inProgress;
+    }
+    return cloudReply(state, request.method ?? "GET", routed);
   } catch {
     return BAD_REQUEST;
   }
@@ -415,6 +421,7 @@ function holdProjectCreations(state: MockState): () => void {
   });
   return () => {
     state.heldCreations = undefined;
+    state.heldSlugs = [];
     release();
   };
 }

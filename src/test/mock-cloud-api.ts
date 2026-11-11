@@ -117,10 +117,22 @@ export interface MockState {
   lostAnswers: number;
   /** Settles when held project creations go on, `undefined` while none are held. */
   heldCreations: Promise<void> | undefined;
+  /** The slug of each held project creation. */
+  heldSlugs: string[];
+  /** What each member's `Idempotency-Key` created, by `<authorization> <key>`. */
+  keyedCreations: Map<string, KeyedCreation>;
   /** How many environments a project may hold; `null` for no limit. */
   environmentsPerProject: number | null;
   /** The repositories the workspace's GitHub installation grants, as `owner/name`. */
   grantedRepositories: string[];
+}
+
+/** A project creation sent with an `Idempotency-Key`. */
+export interface KeyedCreation {
+  /** The request's `slug`, `region`, `repository` and `branch`, as JSON. */
+  readonly request: string;
+  readonly projectId: string;
+  readonly answer: object;
 }
 
 /** What a route answers. */
@@ -144,6 +156,7 @@ export interface MockRequest {
   body: string;
   authorization: string | undefined;
   lastEventId: string | undefined;
+  idempotencyKey: string | undefined;
 }
 
 /** The health answer of a mock that nobody configured. */

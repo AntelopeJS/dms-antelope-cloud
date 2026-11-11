@@ -5,6 +5,7 @@ import {
   RegisterTable,
   Table,
 } from "@antelopejs/interface-database-decorators";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { SCHEMA_NAME } from "../connection/store";
 
@@ -29,22 +30,13 @@ const projectDraftSchema = z.discriminatedUnion("kind", [
  */
 export type ProjectDraft = z.infer<typeof projectDraftSchema>;
 
+/** A planned project that the first apply creates. */
+export type NewProjectDraft = Extract<ProjectDraft, { kind: "new" }>;
+
 const appliedSchema = z.object({ at: z.date(), projectId: z.string() });
 
 /** When the plan was last applied, and the project it put online. */
 export type Applied = z.infer<typeof appliedSchema>;
-
-const creatingSchema = z.object({
-  slug: z.string(),
-  runs: z.number().int().nonnegative(),
-});
-
-/**
- * The new project runs of apply asked AntelopeJS Cloud to create for this
- * plan. `runs` counts the runs whose creation may have made it: those that
- * wait for their answer, and those whose answer was the project or was lost.
- */
-export type Creating = z.infer<typeof creatingSchema>;
 
 const setupSchema = z.object({
   _id: z.string(),
@@ -52,7 +44,7 @@ const setupSchema = z.object({
   environments: z.array(extraStageSchema).default([]),
   applied: appliedSchema.nullable().default(null),
   notOnPlan: z.array(extraStageSchema),
-  creating: creatingSchema.nullable().default(null),
+  creationKey: z.string().nullable().default(null),
   repositoryNotVisible: z.boolean().default(false),
 });
 
@@ -60,11 +52,12 @@ const setupSchema = z.object({
  * The first-run setup of one DMS workspace (tenant), whose id is `_id`:
  * what the owner chose, nothing of which exists on AntelopeJS Cloud before the
  * plan is applied. `applied` is `null` until then. `notOnPlan` lists the
- * chosen stages the plan refused at the last apply. `creating` is `null`
- * while no run of apply that may have made the new project counts.
- * `repositoryNotVisible` says the last apply stopped because AntelopeJS Cloud
- * cannot see the repository, until an apply gets past it or the project
- * changes.
+ * chosen stages the plan refused at the last apply. `creationKey` is the
+ * `Idempotency-Key` every run of apply sends to create the planned new
+ * project, `null` until the first run asks for it and again once the plan or
+ * the published project changes. `repositoryNotVisible` says the last apply
+ * stopped because AntelopeJS Cloud cannot see the repository, until an apply
+ * gets past it or the project changes.
  */
 export type StoredSetup = z.infer<typeof setupSchema>;
 
@@ -92,8 +85,8 @@ class SetupRow extends Table {
   @Field(["string"])
   declare notOnPlan: ExtraStage[];
 
-  @Field({ slug: "string", runs: "number" })
-  declare creating: Creating | null;
+  @Field("string")
+  declare creationKey: string | null;
 
   @Field("boolean")
   declare repositoryNotVisible: boolean;
@@ -119,7 +112,7 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
         project,
         applied: null,
         notOnPlan: [],
-        creating: null,
+        creationKey: null,
         repositoryNotVisible: false,
       },
       { conflict: "update" },
@@ -127,82 +120,45 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
   }
 
   /**
-   * Counts a run of apply that is about to ask AntelopeJS Cloud for the new
-   * project `slug`, while the plan names it.
+   * The `Idempotency-Key` that creates the new project the plan names: the
+   * first run of apply stores a fresh one, and every later run reads the same,
+   * so AntelopeJS Cloud answers them all with the one project it created.
    *
-   * @returns Whether it counted the run: `false` once the plan names another
-   * project.
+   * @returns The key, or `undefined` once the plan names another project.
    */
-  async recordCreation(tenantId: string, slug: string): Promise<boolean> {
-    const first = await this.table
+  async creationKey(
+    tenantId: string,
+    { slug, region }: NewProjectDraft,
+  ): Promise<string | undefined> {
+    await this.table
       .filter((row) =>
         row
           .key("_id")
           .eq(tenantId)
           .and(row.key("project").key("kind").eq("new"))
           .and(row.key("project").key("slug").eq(slug))
-          .and(row.key("creating").eq(null)),
+          .and(row.key("project").key("region").eq(region))
+          .and(row.key("creationKey").default(null).eq(null)),
       )
-      .update({ creating: { slug, runs: 1 } });
-    if (first > 0) return true;
-    const another = await this.table
-      .filter((row) =>
-        row
-          .key("_id")
-          .eq(tenantId)
-          .and(row.key("project").key("kind").eq("new"))
-          .and(row.key("project").key("slug").eq(slug))
-          .and(row.key("creating").key("slug").eq(slug)),
-      )
-      .update((row) => ({
-        creating: { slug, runs: row.key("creating").key("runs").add(1) },
-      }));
-    if (another > 0) return true;
-    const { project } = (await this.read(tenantId)) ?? {};
-    return project?.kind === "new" && project.slug === slug
-      ? this.recordCreation(tenantId, slug)
-      : false;
+      .update({ creationKey: randomUUID() });
+    const stored = await this.read(tenantId);
+    return stored?.project.kind === "new" &&
+      stored.project.slug === slug &&
+      stored.project.region === region
+      ? (stored.creationKey ?? undefined)
+      : undefined;
   }
 
   /**
-   * Stops counting a run whose creation of the new project `slug` did not
-   * make it: AntelopeJS Cloud refused it, or the project with that slug is not
-   * this plan's. The record goes once it counts no run.
-   */
-  async forgetCreation(tenantId: string, slug: string): Promise<void> {
-    await this.table
-      .filter((row) =>
-        row
-          .key("_id")
-          .eq(tenantId)
-          .and(row.key("creating").key("slug").eq(slug))
-          .and(row.key("creating").key("runs").gt(0)),
-      )
-      .update((row) => ({
-        creating: { slug, runs: row.key("creating").key("runs").sub(1) },
-      }));
-    await this.table
-      .filter((row) =>
-        row
-          .key("_id")
-          .eq(tenantId)
-          .and(row.key("creating").key("slug").eq(slug))
-          .and(row.key("creating").key("runs").le(0)),
-      )
-      .update({ creating: null });
-  }
-
-  /**
-   * Forgets the runs counted for a new project once the connection publishes
-   * a project or stops publishing one: no later run can be the one that
-   * created it.
+   * Forgets the plan's creation key once the connection publishes a project
+   * or stops publishing one: a later run of apply asks for a new project.
    */
   async clearCreation(tenantId: string): Promise<void> {
     await this.table
       .filter((row) =>
-        row.key("_id").eq(tenantId).and(row.key("creating").ne(null)),
+        row.key("_id").eq(tenantId).and(row.key("creationKey").ne(null)),
       )
-      .update({ creating: null });
+      .update({ creationKey: null });
   }
 
   /**

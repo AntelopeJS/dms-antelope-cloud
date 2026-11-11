@@ -30,6 +30,7 @@
 			"not_connected": "This workspace is not signed in to AntelopeJS Cloud.",
 			"nothing_to_promote": "This environment serves no version built from a commit, so there is nothing to promote.",
 			"plan_changed": "The plan changed while it was applied. Apply it again.",
+			"project_creation_in_progress": "AntelopeJS Cloud is still creating this project. Apply the plan again in a moment.",
 			"project_limit": "Your plan includes no more projects.",
 			"project_name_required": "Name the project.",
 			"project_published": "This DMS already publishes a project: disconnect it on the Connection page first.",

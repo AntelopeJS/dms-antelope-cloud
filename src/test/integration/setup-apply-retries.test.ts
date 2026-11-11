@@ -9,7 +9,11 @@ import {
 } from "../helpers/connection";
 import { englishText } from "../helpers/locale";
 import { postTo } from "../helpers/pages";
-import { GITHUB_REPOSITORY, newGitHubRepository } from "../helpers/repository";
+import {
+  GITHUB_REPOSITORY,
+  git,
+  newGitHubRepository,
+} from "../helpers/repository";
 import type { MockCloud } from "../mock-cloud";
 import { DEFAULT_PROJECTS } from "../mock-cloud-api";
 
@@ -155,6 +159,10 @@ describe("First-run setup apply, retried", () => {
   for (const [whose, project] of [
     ["that builds from no repository", {}],
     ["in another region", { region: "us-east", repository: GITHUB_REPOSITORY }],
+    [
+      "in the planned region from this repository",
+      { region: "eu-central", repository: GITHUB_REPOSITORY },
+    ],
   ] as const) {
     it(`refuses a project someone else created under the planned name ${whose}, when the answer of the apply's creation is lost`, async () => {
       await signIn(cloud());
@@ -210,6 +218,72 @@ describe("First-run setup apply, retried", () => {
         .environmentsOf(PROJECT)
         .map(({ name }) => name),
       ["production", "staging"],
+    );
+  });
+});
+
+describe("First-run setup apply, while AntelopeJS Cloud is still creating the project", () => {
+  const cloud = withMockCloud();
+
+  beforeEach(newGitHubRepository);
+
+  it("answers both runs of a double-submitted apply while AntelopeJS Cloud is still creating the project, and the workspace holds one project", async () => {
+    await signIn(cloud());
+    await planNewProject();
+
+    const answers = await applyTwiceAtOnce(cloud());
+
+    assert.deepEqual(
+      [
+        answers.map((answer) => answer.slice(0, 3)),
+        (await workspaceSlugs(cloud())).filter((slug) => slug === SLUG),
+      ],
+      [["200", "200"], [SLUG]],
+      answers.join(" | "),
+    );
+  });
+
+  it("says AntelopeJS Cloud is still creating the project when another run's creation outlasts the apply's wait", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    const release = cloud().holdProjectCreations();
+    const first = postTo("setup", "/apply");
+    await eventually(
+      async () => cloud().requests.filter((key) => key === CREATION).length,
+      (count) => count === 1,
+    );
+
+    const second = await described(await postTo("setup", "/apply"));
+    release();
+
+    assert.deepEqual(
+      [second, (await first).status],
+      [
+        "409 AntelopeJS Cloud is still creating this project. Apply the plan again in a moment.",
+        200,
+      ],
+    );
+  });
+});
+
+describe("First-run setup apply, after the repository changed", () => {
+  const cloud = withMockCloud();
+
+  it("refuses the project its key created from the repository published before, as a name the workspace has", async () => {
+    const { path, origin } = await newGitHubRepository();
+    await signIn(cloud());
+    await planNewProject();
+    cloud().loseAnswers(2);
+    const lost = await described(await postTo("setup", "/apply"));
+    const moved = "https://github.com/acme/acme-blog.git";
+    await git(path, "remote", "set-url", "origin", moved);
+    await git(path, "config", `url.${origin}.insteadOf`, moved);
+
+    const next = await described(await postTo("setup", "/apply"));
+
+    assert.deepEqual(
+      [lost.slice(0, 3), next, (await readItems("/workspace"))[1].value],
+      ["502", SLUG_TAKEN, "Not chosen"],
     );
   });
 });

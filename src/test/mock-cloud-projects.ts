@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { MockState, Reply } from "./mock-cloud-api";
+import type { MockRequest, MockState, Reply } from "./mock-cloud-api";
 import {
   type AnsweringRoute,
   answered,
@@ -52,8 +52,60 @@ const newProjectSchema = z.object({
   branch: z.string().optional(),
 });
 
-function createProject(state: MockState, body: string): Reply {
-  const request = newProjectSchema.parse(JSON.parse(body));
+type NewProject = z.infer<typeof newProjectSchema>;
+
+/**
+ * Holds a project creation while a test holds them all. A keyed creation that
+ * meets a held one for its slug answers `creation_in_progress` at once, as
+ * AntelopeJS Cloud does while another create holds the slug.
+ */
+export async function holdCreation(
+  state: MockState,
+  { body, idempotencyKey }: MockRequest,
+): Promise<Reply | undefined> {
+  const held = state.heldCreations;
+  if (!held) return undefined;
+  const { slug } = newProjectSchema.parse(JSON.parse(body));
+  if (idempotencyKey !== undefined && state.heldSlugs.includes(slug)) {
+    return refusal(409, "cloud.errors.projects.creation_in_progress");
+  }
+  state.heldSlugs.push(slug);
+  await held;
+  return undefined;
+}
+
+function createProject(state: MockState, created: MockRequest): Reply {
+  const request = newProjectSchema.parse(JSON.parse(created.body));
+  if (created.idempotencyKey === undefined) return createNew(state, request);
+  const scope = `${created.authorization} ${created.idempotencyKey}`;
+  const fingerprint = JSON.stringify([
+    request.slug,
+    request.region ?? null,
+    request.repository ?? null,
+    request.branch ?? null,
+  ]);
+  const earlier = state.keyedCreations.get(scope);
+  if (earlier && state.projects.some(({ id }) => id === earlier.projectId)) {
+    return earlier.request === fingerprint
+      ? answered(earlier.answer)
+      : refusal(422, "cloud.errors.projects.idempotency_key_reused");
+  }
+  const reply = createNew(state, request);
+  if (reply.status === 200 && reply.body) {
+    state.keyedCreations.set(scope, {
+      request: fingerprint,
+      projectId: projectIdOf(request.slug),
+      answer: reply.body,
+    });
+  }
+  return reply;
+}
+
+function projectIdOf(slug: string): string {
+  return `prj-${slug}`;
+}
+
+function createNew(state: MockState, request: NewProject): Reply {
   const region = request.region ?? MOCK_REGIONS[0];
   const { length } = request.slug;
   if (
@@ -71,7 +123,7 @@ function createProject(state: MockState, body: string): Reply {
   if (state.projects.some(({ slug }) => slug === request.slug)) {
     return refusal(409, "cloud.errors.projects.slug_taken");
   }
-  const projectId = `prj-${request.slug}`;
+  const projectId = projectIdOf(request.slug);
   const environmentId = `env-${randomUUID().slice(0, 8)}`;
   const serviceId = `svc-${environmentId}-${FIRST_SERVICE}`;
   state.projects = [
@@ -119,7 +171,7 @@ export const PROJECT_ROUTES: AnsweringRoute[] = [
   {
     method: "POST",
     path: /^\/api\/cloud\/projects\/$/,
-    answer: (state, request) => createProject(state, request.body),
+    answer: (state, request) => createProject(state, request),
   },
   {
     method: "GET",
