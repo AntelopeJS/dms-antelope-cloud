@@ -84,7 +84,7 @@ describe('publish state', () => {
 		)
 	})
 
-	it('settles once the deployment is live or failed, or cannot be followed, and not while it runs or waits', () => {
+	it('settles once the deployment is live or failed, or cannot be followed, and not while it runs or waits or the Cloud did not answer', () => {
 		expect(
 			[
 				following('running'),
@@ -93,10 +93,20 @@ describe('publish state', () => {
 				following('failed'),
 				{
 					state: 'unavailable',
+					reason: 'not_connected',
+					message: 'Connect this DMS.',
+				} satisfies PublishSteps,
+				{
+					state: 'unavailable',
+					reason: 'untracked',
+					message: 'No AntelopeJS Cloud environment builds env/qa.',
+				} satisfies PublishSteps,
+				{
+					state: 'unavailable',
 					reason: 'unreachable',
 					message: 'AntelopeJS Cloud did not answer.',
 				} satisfies PublishSteps,
 			].map(isCloudSettled),
-		).toEqual([false, false, true, true, true])
+		).toEqual([false, false, true, true, true, true, false])
 	})
 })

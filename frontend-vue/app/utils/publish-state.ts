@@ -143,12 +143,15 @@ export function publishHeading(
 	return { title: `${version} is published to ${target}`, description: tagged }
 }
 
+/** Whether the answer says only that AntelopeJS Cloud did not answer the DMS: a failed read, not news about the deployment. */
+export function isCloudUnread(cloud: PublishSteps): boolean {
+	return cloud.state === 'unavailable' && cloud.reason === 'unreachable'
+}
+
 /** Whether nothing more comes of a publish's Cloud steps: it went live, failed, or cannot be followed. */
 export function isCloudSettled(cloud: PublishSteps): boolean {
-	return (
-		cloud.state === 'unavailable' ||
-		(cloud.state === 'following' && cloud.outcome !== 'running')
-	)
+	if (cloud.state === 'unavailable') return !isCloudUnread(cloud)
+	return cloud.state === 'following' && cloud.outcome !== 'running'
 }
 
 /** Refusals of the summary route that leave the chip without anything to say. */

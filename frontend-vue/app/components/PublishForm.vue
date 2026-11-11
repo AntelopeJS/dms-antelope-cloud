@@ -13,6 +13,7 @@ import {
 	environmentLabel,
 	environmentRoute,
 	isCloudSettled,
+	isCloudUnread,
 	isRetry,
 	pendingNotice,
 	publishHeading,
@@ -150,33 +151,40 @@ function stopFollowing(): void {
 	isFollowing.value = false
 }
 
+/** The Cloud steps at `url`, or null when the read failed or AntelopeJS Cloud did not answer the DMS. */
+async function readSteps(url: string): Promise<PublishSteps | null> {
+	try {
+		const answer = await $authFetch<PublishSteps>(url)
+		return isCloudUnread(answer) ? null : answer
+	} catch {
+		return null
+	}
+}
+
+function loseCloud(why: keyof typeof CLOUD_LOST): void {
+	stopFollowing()
+	cloudLost.value = why
+}
+
 async function readCloud(
 	url: string,
 	deadline: number,
 	failures: number,
 ): Promise<void> {
-	let failed = failures
-	try {
-		const answer = await $authFetch<PublishSteps>(url)
-		if (!isMounted || !isFollowing.value) return
-		cloud.value = answer
-		if (isCloudSettled(answer)) {
-			stopFollowing()
-			return
-		}
-		failed = 0
-	} catch {
-		if (!isMounted || !isFollowing.value) return
-		failed += 1
-		if (failed >= MAX_POLL_FAILURES) {
-			stopFollowing()
-			cloudLost.value = 'unreadable'
-			return
-		}
+	const answer = await readSteps(url)
+	if (!isMounted || !isFollowing.value) return
+	if (answer !== null) cloud.value = answer
+	const failed = answer === null ? failures + 1 : 0
+	if (answer !== null && isCloudSettled(answer)) {
+		stopFollowing()
+		return
+	}
+	if (failed >= MAX_POLL_FAILURES) {
+		loseCloud('unreadable')
+		return
 	}
 	if (Date.now() + CLOUD_POLL_MS > deadline) {
-		stopFollowing()
-		cloudLost.value = 'timeout'
+		loseCloud('timeout')
 		return
 	}
 	cloudTimer = setTimeout(

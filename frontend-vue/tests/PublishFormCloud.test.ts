@@ -21,6 +21,12 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		finishedAt: '2026-11-05T10:00:05.000Z',
 	})
 	const STEPS_URL = `${PROPS.cloudStepsUrl}?environment=preview&commit=${COMMIT}`
+	const UNREACHABLE: PublishSteps = {
+		state: 'unavailable',
+		reason: 'unreachable',
+		message:
+			'AntelopeJS Cloud did not answer, so its deployment cannot be followed here. Open Deployments to see it.',
+	}
 
 	function following(
 		outcome: 'running' | 'live' | 'failed',
@@ -153,6 +159,40 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		).toBe(PROPS.deploymentsUrl)
 		expect(cloudReads()).toBe(6)
 
+		await vi.advanceTimersByTimeAsync(10_000)
+		expect(cloudReads()).toBe(6)
+	})
+
+	it('keeps following through an answer that AntelopeJS Cloud did not answer, with the steps it last reported on screen', async () => {
+		installDms({ data: summary() })
+		cloudAnswers(following('running'), UNREACHABLE, following('live'))
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+
+		await vi.advanceTimersByTimeAsync(2000)
+		expect(heading(wrapper)).toBe('Publishing')
+		expect(
+			wrapper
+				.find('[data-testid="route-cloud-health"]')
+				.attributes('data-state'),
+		).toBe('running')
+
+		await vi.advanceTimersByTimeAsync(2000)
+		expect(cloudReads()).toBe(3)
+		expect(heading(wrapper)).toBe('v16 is live on Preview')
+	})
+
+	it('counts each answer that AntelopeJS Cloud did not answer as a failed read, and stops after five in a row', async () => {
+		installDms({ data: summary() })
+		cloudAnswers(following('running'), UNREACHABLE)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+
+		await vi.advanceTimersByTimeAsync(5 * 2000)
+		expect(cloudReads()).toBe(6)
+		expect(wrapper.find('[data-testid="publish-cloud-lost"] b').text()).toBe(
+			'The AntelopeJS Cloud steps could not be read.',
+		)
 		await vi.advanceTimersByTimeAsync(10_000)
 		expect(cloudReads()).toBe(6)
 	})
