@@ -205,6 +205,21 @@ describe('followLogs', () => {
 		expect(viewer.actions.some(({ type }) => type === 'dropped')).toBe(false)
 	})
 
+	it('waits no longer than the busy ceiling, whatever retry the relay names', async () => {
+		const streams = fakeStreams()
+		const viewer = follower(streams.open)
+
+		streams.requests[0]?.onEvent(
+			'status',
+			{ status: 'busy', retryMs: 3_600_000 },
+			null,
+		)
+		streams.requests[0]?.onClose?.('eof')
+		await Promise.resolve()
+
+		expect(viewer.waits).toEqual([30_000])
+	})
+
 	it('gives up on an HTTP refusal instead of retrying it', async () => {
 		const streams = fakeStreams()
 		const viewer = follower(streams.open)

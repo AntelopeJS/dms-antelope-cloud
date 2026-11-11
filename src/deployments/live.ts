@@ -1,3 +1,4 @@
+import { webUrl } from "../web-url";
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import {
   type CloudGap,
@@ -82,7 +83,7 @@ export function environmentsLive(
         ? servedName(environment.serving, releaseOf)
         : null,
       state: LIVE_STATES.get(environment.state) ?? "unknown",
-      url: environment.url,
+      url: webUrl(environment.url),
       logsUrl: logsUrl(environment.id),
     })),
   };

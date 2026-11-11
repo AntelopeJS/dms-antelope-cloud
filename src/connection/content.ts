@@ -1,3 +1,4 @@
+import { webUrl } from "../web-url";
 import type { CloudApi } from "@antelopejs/cloud-sdk";
 import type {
   BannerButtonAction,
@@ -161,6 +162,7 @@ export function guardAnswer(view: ConnectionView): GuardAnswer {
   }
   const link = URL.parse(view.verificationUri);
   const shown = link ? `${link.host}${link.pathname}` : view.verificationUri;
+  const confirmAt = webUrl(view.verificationUriComplete);
   return {
     connected: false,
     emptyState: {
@@ -169,13 +171,15 @@ export function guardAnswer(view: ConnectionView): GuardAnswer {
         "Open the link and confirm this code, signed in to your AntelopeJS Cloud workspace.",
       icon: "i-ph-device-mobile",
       code: { content: view.userCode },
-      actions: [
-        {
-          label: `Open ${shown}`,
-          icon: "i-ph-arrow-square-out",
-          to: view.verificationUriComplete,
-        },
-      ],
+      actions: confirmAt
+        ? [
+            {
+              label: `Open ${shown}`,
+              icon: "i-ph-arrow-square-out",
+              to: confirmAt,
+            },
+          ]
+        : [],
     },
   };
 }

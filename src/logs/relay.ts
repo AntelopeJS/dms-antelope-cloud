@@ -56,6 +56,8 @@ export interface LogRelay {
 /** A comment frame this often keeps idle proxies from closing the response. */
 const KEEPALIVE_MS = 15_000;
 const BUSY_RETRY_MS = 1_000;
+/** The longest wait a busy answer may ask of the viewer, whatever AntelopeJS Cloud says. */
+const MAX_BUSY_RETRY_MS = 60_000;
 const MS_PER_SECOND = 1000;
 const HTTP_TOO_MANY_REQUESTS = 429;
 
@@ -80,7 +82,9 @@ function busyFrame(retryAfterS: number | undefined): StreamEnd {
     kind: "status",
     status: "busy",
     retryMs:
-      retryAfterS === undefined ? BUSY_RETRY_MS : retryAfterS * MS_PER_SECOND,
+      retryAfterS === undefined
+        ? BUSY_RETRY_MS
+        : Math.min(retryAfterS * MS_PER_SECOND, MAX_BUSY_RETRY_MS),
   };
 }
 
