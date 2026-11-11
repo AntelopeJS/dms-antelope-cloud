@@ -438,9 +438,33 @@ export async function rollBack(
   return { kind: "done", environmentName: plan.environmentName };
 }
 
+async function deploymentOfCommit(
+  api: CloudApi,
+  projectId: string,
+  environment: EnvironmentDetail,
+  commit: string,
+): Promise<{ id: string; phase: Phase } | null> {
+  const found = [environment.target, environment.serving].find(
+    (one) => one?.commit === commit,
+  );
+  if (found) {
+    const isServing = environment.serving?.id === found.id;
+    return {
+      id: found.id,
+      phase: phaseOf(parseStatus(found.status), isServing),
+    };
+  }
+  const deployments = await readDeployments(api, projectId);
+  const newest = deployments.find(
+    (one) => one.environment.id === environment.id && one.commit === commit,
+  );
+  return newest ? { id: newest.id, phase: newest.phase } : null;
+}
+
 /**
- * The deployment of `commit` on an environment, its target first, or null
- * while the Cloud has not picked the commit up.
+ * The deployment of `commit` on an environment: its target or serving one,
+ * else the newest the project ran of it, a replaced or cancelled one
+ * included. Null while the Cloud has run none.
  */
 export async function readCommitDeployment(
   api: CloudApi,
@@ -449,17 +473,12 @@ export async function readCommitDeployment(
   commit: string,
 ): Promise<CommitDeployment | null> {
   const environment = await api.environments.read(projectId, environmentId);
-  const found = [environment.target, environment.serving].find(
-    (one) => one?.commit === commit,
-  );
+  const found = await deploymentOfCommit(api, projectId, environment, commit);
   if (!found) return null;
-  const phase = phaseOf(
-    parseStatus(found.status),
-    environment.serving?.id === found.id,
-  );
+  const { id, phase } = found;
   if (LIFECYCLE[phase].step !== "reached") {
-    return { id: found.id, phase, reached: "queued" };
+    return { id, phase, reached: "queued" };
   }
-  const detail = await api.readDeployment(found.id);
-  return { id: found.id, phase, reached: reachedStep(detail.builds ?? []) };
+  const detail = await api.readDeployment(id);
+  return { id, phase, reached: reachedStep(detail.builds ?? []) };
 }

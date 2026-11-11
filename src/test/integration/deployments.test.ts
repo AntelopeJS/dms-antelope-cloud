@@ -10,6 +10,8 @@ import {
   readRows,
   summaries,
 } from "../helpers/deployments";
+import type { MockDeployment } from "../mock-cloud-deployments";
+import { DEFAULT_DEPLOYMENTS } from "../mock-cloud-story";
 
 const ROUTE_LIST = [
   "preview #5 Building",
@@ -38,6 +40,36 @@ function readPublishSteps(environment: string, commit: string) {
 
 function stepStates(answer: z.infer<typeof publishStepsSchema>): string[] {
   return answer.steps.map(({ id, status }) => `${id} ${status}`);
+}
+
+function replacedStory(): MockDeployment[] {
+  return [
+    ...DEFAULT_DEPLOYMENTS,
+    {
+      id: "dep-production-5",
+      number: 5,
+      environmentId: "env-production",
+      status: "cancelled",
+      trigger: "push",
+      commit: "5".repeat(40),
+      branch: "env/production",
+      createdAt: "2026-11-10T10:00:00.000Z",
+      finishedAt: "2026-11-10T10:00:20.000Z",
+      revisions: [],
+    },
+    {
+      id: "dep-production-6",
+      number: 6,
+      environmentId: "env-production",
+      status: "building",
+      trigger: "push",
+      commit: "6".repeat(40),
+      branch: "env/production",
+      createdAt: "2026-11-10T10:00:30.000Z",
+      finishedAt: null,
+      revisions: [],
+    },
+  ];
 }
 
 function progressStreams(streams: readonly string[]): number {
@@ -235,5 +267,32 @@ describe("Deployments page gate and publish steps", () => {
       "health failed",
       "switch skipped",
     ]);
+  });
+
+  it("follows a commit's deployment that a newer push replaced, a cancelled one as cancelled, and a superseded one as done", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(replacedStory());
+
+    const cancelled = await readPublishSteps("env-production", "5");
+    const superseded = await readPublishSteps("env-production", "2");
+    const missing = await readPublishSteps("env-production", "7");
+
+    assert.deepEqual(
+      [cancelled.state, cancelled.deploymentId, stepStates(cancelled)],
+      [
+        "following",
+        "dep-production-5",
+        ["provision skipped", "build done", "health skipped", "switch skipped"],
+      ],
+    );
+    assert.deepEqual(
+      [superseded.state, superseded.deploymentId, stepStates(superseded)],
+      [
+        "following",
+        "dep-production-2",
+        ["provision skipped", "build done", "health done", "switch done"],
+      ],
+    );
+    assert.deepEqual([missing.state, missing.deploymentId], ["waiting", null]);
   });
 });
