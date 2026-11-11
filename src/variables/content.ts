@@ -1,0 +1,321 @@
+import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
+import type { BlockLinkAction } from "@antelopejs/interface-dms/base/display";
+import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
+import { pageRoutePath } from "@antelopejs/interface-dms/page";
+import { modulePageSlug } from "../pages/navigation";
+import type { RowMap, RowState, VariableRow } from "./model";
+import type { HardcodedSecret } from "./project-config";
+import type { VariablesRead } from "./read";
+
+export const VARIABLES_ROUTES = {
+  status: "/status",
+  hardcoded: "/hardcoded",
+  environments: "/environments",
+  list: "/list",
+  addDialog: "/add-dialog",
+  add: "/variables",
+  valueDialog: "/variables/:ref/value-dialog",
+  value: "/variables/:ref/value",
+  removeDialog: "/variables/:ref/remove-dialog",
+  remove: "/variables/:ref/remove",
+} as const;
+
+export type VariablesRoute =
+  (typeof VARIABLES_ROUTES)[keyof typeof VARIABLES_ROUTES];
+
+export function variablesRoute(route: VariablesRoute): string {
+  return pageRoutePath(modulePageSlug("variables"), route);
+}
+
+/**
+ * The URL of a row's route, for the row `ref` names, or for the row a table
+ * action runs on when `ref` is left out.
+ */
+export function rowRoute(route: VariablesRoute, ref = "{{row.ref}}"): string {
+  return variablesRoute(route).replace(":ref", ref);
+}
+
+export interface TableRow {
+  readonly ref: string;
+  readonly state: RowState;
+  readonly environmentName: string;
+  readonly key: string;
+  /** Where the variable is set: "production · web", or "production · not set". */
+  readonly location: string;
+  readonly value: string;
+  readonly valueTone?: Tone;
+  readonly source: string;
+  readonly sourceTone: Tone;
+  readonly sourceDetail?: string;
+  readonly feeds: string;
+}
+
+export interface TableAnswer {
+  readonly results: TableRow[];
+  readonly total: number;
+}
+
+interface Source {
+  readonly source: string;
+  readonly sourceTone: Tone;
+  readonly sourceDetail?: string;
+}
+
+interface StateDisplay<Row extends VariableRow> {
+  location(row: Row): string;
+  value(row: Row): string;
+  readonly valueTone?: Tone;
+  source(row: Row, rows: readonly VariableRow[]): Source;
+}
+
+const PROVIDED: Source = { source: "Provided by you", sourceTone: "neutral" };
+
+function followed(row: RowMap["wired"]): string {
+  return `${row.publisherName} · ${row.publishedKey}`;
+}
+
+function manualSource(
+  row: RowMap["secret"] | RowMap["plain"],
+  rows: readonly VariableRow[],
+): Source {
+  if (!row.overridden) return PROVIDED;
+  const wiring = rows
+    .filter(
+      (other): other is RowMap["wired"] =>
+        other.state === "wired" &&
+        other.environmentId === row.environmentId &&
+        other.key === row.key,
+    )
+    .map((other) => `${other.serviceName} follows ${followed(other)}`);
+  return {
+    source: "Overridden",
+    sourceTone: "warning",
+    sourceDetail: wiring.join(", "),
+  };
+}
+
+const held = (row: RowMap["wired" | "secret" | "plain"]): string =>
+  `${row.environmentName} · ${row.serviceName}`;
+
+type StateTable = { [S in RowState]: StateDisplay<RowMap[S]> };
+
+const STATES: StateTable = {
+  wired: {
+    location: held,
+    value: (row) => `Follows ${followed(row)}`,
+    valueTone: "info",
+    source: () => ({ source: "From resources", sourceTone: "info" }),
+  },
+  plain: {
+    location: held,
+    value: (row) => row.value,
+    source: manualSource,
+  },
+  secret: {
+    location: held,
+    value: () => "Secret · write-only",
+    valueTone: "neutral",
+    source: manualSource,
+  },
+  missing: {
+    location: (row) => `${row.environmentName} · not set`,
+    value: () => "No value",
+    valueTone: "error",
+    source: () => ({ source: "Missing", sourceTone: "error" }),
+  },
+};
+
+function cellsOf<S extends RowState>(
+  state: S,
+  row: RowMap[S],
+  rows: readonly VariableRow[],
+): TableRow {
+  const display = STATES[state];
+  return {
+    ref: row.ref,
+    state,
+    environmentName: row.environmentName,
+    key: row.key,
+    location: display.location(row),
+    value: display.value(row),
+    valueTone: display.valueTone,
+    ...display.source(row, rows),
+    feeds: row.feeds.join(", "),
+  };
+}
+
+export interface ListQuery {
+  readonly search?: string;
+  /** `filter_environmentName`, as `<mode>:<name>`. */
+  readonly environment?: string;
+}
+
+function environmentNamed(filter: string): string {
+  return filter.slice(filter.indexOf(":") + 1);
+}
+
+/**
+ * The rows the table lists for the query, in the order of the rows: none
+ * while the page cannot read the project, its status banner says why.
+ */
+export function tableAnswer(
+  read: VariablesRead,
+  query: ListQuery,
+): TableAnswer {
+  if (read.kind !== "ok") return { results: [], total: 0 };
+  const environment = query.environment
+    ? environmentNamed(query.environment)
+    : undefined;
+  const search = query.search?.trim().toLowerCase() ?? "";
+  const results = read.rows
+    .filter(
+      (row) =>
+        (environment === undefined || row.environmentName === environment) &&
+        row.key.toLowerCase().includes(search),
+    )
+    .map((row) => cellsOf(row.state, row, read.rows));
+  return { results, total: results.length };
+}
+
+const CONNECTION_LINK: BlockLinkAction = {
+  label: "Open Connection",
+  icon: "i-ph-plugs-connected",
+  to: modulePageSlug("connection"),
+};
+
+const UNAVAILABLE: Record<
+  Exclude<VariablesRead["kind"], "ok">,
+  BannerContent
+> = {
+  disconnected: {
+    tone: "primary",
+    title: "Not connected to Antelope Cloud",
+    description:
+      "Connect this DMS to the project it publishes to read and set the variables of its environments.",
+    actions: [CONNECTION_LINK],
+  },
+  no_project: {
+    tone: "info",
+    title: "Choose the project this DMS publishes",
+    description: "The variables are those of its environments.",
+    actions: [CONNECTION_LINK],
+  },
+  revoked: {
+    tone: "warning",
+    title: "Your Antelope Cloud sign-in was revoked",
+    description: "Sign in again to read and set the variables.",
+    actions: [{ ...CONNECTION_LINK, label: "Sign in again" }],
+  },
+  missing: {
+    tone: "warning",
+    title: "Antelope Cloud has no such project any more",
+    description: "Choose the project this DMS publishes again.",
+    actions: [CONNECTION_LINK],
+  },
+  unreachable: {
+    tone: "error",
+    title: "Antelope Cloud did not answer",
+    description: "The variables show again once it answers.",
+  },
+};
+
+/** Names items as a sentence does: "a", "a and b", "a, b and c". */
+export function names(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+function missingBanner(rows: readonly VariableRow[]): BannerContent | null {
+  const missing = rows.filter(({ state }) => state === "missing");
+  const [first] = missing;
+  if (!first) return null;
+  const environments = names([
+    ...new Set(missing.map(({ environmentName }) => environmentName)),
+  ]);
+  const description =
+    "envOverrides feeds a config path from it, and no service of the environment holds it. Set a value on its row.";
+  if (missing.length > 1) {
+    return {
+      tone: "error",
+      title: `${missing.length} variables have no value on ${environments}`,
+      description,
+    };
+  }
+  const ref = encodeURIComponent(first.ref);
+  return {
+    tone: "error",
+    title: `${first.key} has no value on ${environments}`,
+    description,
+    actions: [
+      {
+        label: "Set value",
+        icon: "i-ph-lock-key",
+        target: {
+          type: "api",
+          url: rowRoute(VARIABLES_ROUTES.value, ref),
+          method: "POST",
+          successMessage: "Value saved",
+        },
+        confirm: { from: rowRoute(VARIABLES_ROUTES.valueDialog, ref) },
+      },
+    ],
+  };
+}
+
+/** Why the page shows nothing, or which `envOverrides` keys have no value; `null` when all is set. */
+export function statusBanner(read: VariablesRead): BannerContent | null {
+  if (read.kind !== "ok") return UNAVAILABLE[read.kind];
+  return missingBanner(read.rows);
+}
+
+/**
+ * The secrets the config file sets for every environment, and the
+ * `envOverrides` lines that hand them to this page; `null` when there is
+ * none. It names paths, never a value.
+ */
+export function hardcodedBanner(
+  secrets: readonly HardcodedSecret[],
+): BannerContent | null {
+  if (secrets.length === 0) return null;
+  const count = secrets.length;
+  const lines = secrets
+    .map(({ path, variable }) => `${variable}: "${path}",`)
+    .join(" ");
+  return {
+    tone: "warning",
+    icon: "i-ph-warning-diamond",
+    title: `${count} ${count === 1 ? "secret" : "secrets"} hardcoded in antelope.config.ts`,
+    description: `${names(secrets.map(({ path }) => path))} ${count === 1 ? "has" : "have"} a value in the file and no envOverrides entry, so each environment signs with the same value. Add an envOverrides entry so Antelope Cloud takes the value from this page: ${lines}`,
+  };
+}
+
+export function environmentsBanner(read: VariablesRead): BannerContent | null {
+  if (read.kind !== "ok" || read.environments.length === 0) return null;
+  const page = modulePageSlug("variables");
+  const links = read.environments.map(({ id, name }): BlockLinkAction => {
+    const missing = read.rows.filter(
+      (row) => row.state === "missing" && row.environmentId === id,
+    ).length;
+    return {
+      label: missing > 0 ? `${name} · ${missing} missing` : name,
+      to: `${page}?environment=${encodeURIComponent(name)}`,
+      variant: "outline",
+      color: missing > 0 ? "error" : "neutral",
+    };
+  });
+  return {
+    tone: "info",
+    size: "sm",
+    icon: "i-ph-stack",
+    title: "Environments",
+    actions: [
+      ...links,
+      {
+        label: "All environments",
+        to: page,
+        variant: "outline",
+        color: "neutral",
+      },
+    ],
+  };
+}

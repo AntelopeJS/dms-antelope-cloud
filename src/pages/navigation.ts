@@ -79,12 +79,7 @@ const NAVIGATION = [
     label: "Antelope Cloud",
     pages: [
       { id: "resources", label: "Resources", icon: "i-ph-cube" },
-      {
-        id: "variables",
-        label: "Variables",
-        icon: "i-ph-key",
-        stub: "The values behind the envOverrides of antelope.config.ts, for each environment.",
-      },
+      { id: "variables", label: "Variables", icon: "i-ph-key" },
       {
         id: "logs",
         label: "Logs",

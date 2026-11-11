@@ -25,6 +25,11 @@ import {
   createResourcesState,
   type ResourcesState,
 } from "./mock-cloud-resources";
+import {
+  defaultVariables,
+  type MockVariable,
+  VARIABLE_CONTROL_ROUTES,
+} from "./mock-cloud-variables";
 
 export type {
   DeviceDecision,
@@ -46,8 +51,9 @@ export type {
  * {@link MockCloud.revokeTokens}, `POST /__mock/resources` takes
  * `{ environmentId, resources }`, `POST /__mock/tier` takes `{ tier }`,
  * `POST /__mock/catalog` takes `{ entries }`, `POST /__mock/apply-busy`
- * takes `{ busy }`, and `POST /__mock/reset` calls {@link MockCloud.reset}.
- * Those calls are not recorded.
+ * takes `{ busy }`, `GET /__mock/variables` answers the variables with their
+ * values and `POST /__mock/variables` replaces them, and `POST /__mock/reset`
+ * calls {@link MockCloud.reset}. Those calls are not recorded.
  */
 export interface MockCloud {
   /** Its base URL, such as `http://127.0.0.1:5198`. */
@@ -58,6 +64,8 @@ export interface MockCloud {
   readonly deviceCodes: readonly string[];
   /** Every access token it issued, in order. */
   readonly tokens: readonly string[];
+  /** Every variable its services hold, with its value, secrets included. */
+  readonly variables: readonly MockVariable[];
   /** Sets how the health route answers from now on. */
   setHealth(answer: HealthAnswer): void;
   /**
@@ -127,6 +135,7 @@ function resetState(state: MockState): void {
   state.latency = NO_LATENCY;
   state.slowDowns = 0;
   state.resources = createResourcesState();
+  state.variables = defaultVariables();
 }
 
 const CONTROL_ROUTES = new Map<
@@ -172,6 +181,7 @@ const CONTROL_ROUTES = new Map<
       return NO_CONTENT;
     },
   ],
+  ...VARIABLE_CONTROL_ROUTES,
   [
     `POST ${CONTROL_PREFIX}resources`,
     (state, body) => {
@@ -279,6 +289,7 @@ export async function startMockCloud(
     latency: NO_LATENCY,
     slowDowns: 0,
     resources: createResourcesState(),
+    variables: defaultVariables(),
   };
   const server = createServer((request, response) => {
     const path = requestPath(request);
@@ -312,6 +323,9 @@ export async function startMockCloud(
     },
     get tokens() {
       return [...state.tokens];
+    },
+    get variables() {
+      return structuredClone(state.variables.variables);
     },
     setHealth(answer) {
       state.health = answer;
