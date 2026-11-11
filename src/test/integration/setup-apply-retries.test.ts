@@ -9,7 +9,11 @@ import {
 } from "../helpers/connection";
 import { englishText } from "../helpers/locale";
 import { postTo } from "../helpers/pages";
-import { GITHUB_REPOSITORY, newGitHubRepository } from "../helpers/repository";
+import {
+  GITHUB_REPOSITORY,
+  git,
+  newGitHubRepository,
+} from "../helpers/repository";
 import type { MockCloud } from "../mock-cloud";
 import { DEFAULT_PROJECTS } from "../mock-cloud-api";
 
@@ -258,6 +262,28 @@ describe("First-run setup apply, while AntelopeJS Cloud is still creating the pr
         "409 AntelopeJS Cloud is still creating this project. Apply the plan again in a moment.",
         200,
       ],
+    );
+  });
+});
+
+describe("First-run setup apply, after the repository changed", () => {
+  const cloud = withMockCloud();
+
+  it("refuses the project its key created from the repository published before, as a name the workspace has", async () => {
+    const { path, origin } = await newGitHubRepository();
+    await signIn(cloud());
+    await planNewProject();
+    cloud().loseAnswers(2);
+    const lost = await described(await postTo("setup", "/apply"));
+    const moved = "https://github.com/acme/acme-blog.git";
+    await git(path, "remote", "set-url", "origin", moved);
+    await git(path, "config", `url.${origin}.insteadOf`, moved);
+
+    const next = await described(await postTo("setup", "/apply"));
+
+    assert.deepEqual(
+      [lost.slice(0, 3), next, (await readItems("/workspace"))[1].value],
+      ["502", SLUG_TAKEN, "Not chosen"],
     );
   });
 });
