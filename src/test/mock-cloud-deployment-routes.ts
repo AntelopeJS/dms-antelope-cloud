@@ -17,6 +17,9 @@ import {
 } from "./mock-cloud-deployments";
 import type { MockEvent } from "./mock-cloud-feed";
 
+/** The seconds a busy log read asks the reader to wait, in its `Retry-After`. */
+const BUSY_RETRY_AFTER_S = 30;
+
 type MockEnvironment = MockProject["environments"][number];
 
 type Revision = MockDeployment["revisions"][number];
@@ -378,7 +381,11 @@ function logs(
   });
   if (deployments.busyLogReads > 0) {
     deployments.busyLogReads -= 1;
-    return { status: 429, body: { error: "too_many_streams" } };
+    return {
+      status: 429,
+      body: { error: "too_many_streams" },
+      headers: { "retry-after": String(BUSY_RETRY_AFTER_S) },
+    };
   }
   if (deployments.logOutage) {
     return { status: 503, body: { error: "unavailable" } };

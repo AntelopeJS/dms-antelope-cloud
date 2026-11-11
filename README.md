@@ -164,7 +164,7 @@ The backend tests drive it in process. The e2e run starts it as its own process,
 | `POST /__mock/deployments/drop` | Ends every open stream as a network drop would; `{ "outage": true }` also answers 503 to log reads until `restore` |
 | `POST /__mock/deployments/restore` | Answers log reads again after an outage |
 | `POST /__mock/deployments/sleep` | Scales a service to zero or wakes it: `{ "serviceId": "…", "sleeping": true }` |
-| `POST /__mock/deployments/busy` | Answers the next log reads with 429: `{ "times": 1 }` |
+| `POST /__mock/deployments/busy` | Answers the next log reads with 429 and `Retry-After: 30`: `{ "times": 1 }` |
 | `POST /__mock/deployments/fail-rollbacks` | Answers a service's next rollbacks with 500: `{ "serviceId": "…", "times": 1 }` |
 | `POST /__mock/deployments/project-route` | Serves the project deployments route, or answers it with 404: `{ "available": false }` |
 

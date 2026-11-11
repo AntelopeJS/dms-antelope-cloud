@@ -122,7 +122,7 @@ describe("Logs page stream", () => {
     assert.deepEqual(story(await stream.end()).slice(-1), ["status ended"]);
   });
 
-  it("ends with busy and a retry when every Cloud stream slot is taken", async () => {
+  it("ends with busy and the wait the Cloud asks for in its Retry-After when every Cloud stream slot is taken", async () => {
     await connectProject(cloud());
     cloud().deployments.refuseLogReads(1);
 
@@ -135,7 +135,7 @@ describe("Logs page stream", () => {
         retry,
         statusSchema.parse(JSON.parse(data)),
       ]),
-      [["status", "1000", { status: "busy", retryMs: 1000 }]],
+      [["status", "30000", { status: "busy", retryMs: 30_000 }]],
     );
   });
 
