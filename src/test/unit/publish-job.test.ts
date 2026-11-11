@@ -54,6 +54,23 @@ describe("publish job", () => {
     assert.equal(job.finishedAt, null);
   });
 
+  it("names its commit only once the commit step ended", () => {
+    const sha = "4be81a2".padEnd(40, "0");
+    const committing = reduceJob(newJob(), { type: "started", step: "commit" });
+
+    const named = reduceJob(finish(newJob(), "commit"), {
+      type: "committed",
+      commit: sha,
+    });
+
+    assert.equal(newJob().commit, null);
+    assert.equal(named.commit, sha);
+    assert.throws(() =>
+      reduceJob(committing, { type: "committed", commit: sha }),
+    );
+    assert.throws(() => reduceJob(named, { type: "committed", commit: sha }));
+  });
+
   it("refuses to start a step before the ones before it ended", () => {
     assert.throws(() => reduceJob(newJob(), { type: "started", step: "tag" }));
   });

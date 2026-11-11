@@ -40,6 +40,8 @@ export type PublishJob = {
   readonly environment: string;
   readonly steps: readonly PublishStep[];
   readonly failure: PublishFailure | null;
+  /** The commit the publish pushes, known once the commit step ended; `null` before. */
+  readonly commit: string | null;
   readonly startedAt: string;
   readonly finishedAt: string | null;
 };
@@ -55,6 +57,7 @@ export type JobEvent =
       readonly log: string;
       readonly at: string;
     }
+  | { readonly type: "committed"; readonly commit: string }
   | {
       readonly type: "failed";
       readonly step: StepId;
@@ -89,6 +92,7 @@ export function startJob(
       log: "",
     })),
     failure: null,
+    commit: null,
     startedAt,
     finishedAt: null,
   };
@@ -126,15 +130,26 @@ function start(job: PublishJob, step: StepId): PublishJob {
   };
 }
 
+function committed(job: PublishJob, commit: string): PublishJob {
+  const step = job.steps.find(({ id }) => id === "commit");
+  const ended = step?.state === "done" || step?.state === "skipped";
+  if (job.status !== "running" || !ended || job.commit !== null) {
+    throw new Error(`Publish ${job.id} cannot name its commit now`);
+  }
+  return { ...job, commit };
+}
+
 /**
  * Applies an event to a publish. A step starts only after the ones before it
- * ended; the publish succeeds when its last step ends, and fails, leaving the
- * steps after it to do, when one step fails.
+ * ended; the publish names its commit once the commit step ended; it succeeds
+ * when its last step ends, and fails, leaving the steps after it to do, when
+ * one step fails.
  *
  * @throws When the event does not follow from the publish's state.
  */
 export function reduceJob(job: PublishJob, event: JobEvent): PublishJob {
   if (event.type === "started") return start(job, event.step);
+  if (event.type === "committed") return committed(job, event.commit);
   const running = expectState(job, event.step, "running");
   if (event.type === "failed") {
     return {
