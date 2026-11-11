@@ -68,7 +68,10 @@ describe("Overview page", () => {
 
     const banner = await readRoute("overview", "/banner", bannerSchema);
 
-    assert.equal(banner?.title, "Put this project online with AntelopeJS Cloud");
+    assert.equal(
+      banner?.title,
+      "Put this project online with AntelopeJS Cloud",
+    );
   });
 
   it("sums up the project and shows what each stage of the pipeline serves", async () => {

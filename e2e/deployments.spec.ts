@@ -66,7 +66,9 @@ test.afterEach(async ({ page }) => {
     .getByRole("dialog")
     .getByRole("button", { name: "Sign out" })
     .click();
-  await expect(page.getByText("Not connected to AntelopeJS Cloud")).toBeVisible();
+  await expect(
+    page.getByText("Not connected to AntelopeJS Cloud"),
+  ).toBeVisible();
 });
 
 test("the owner follows a deployment live, rolls production back and reads its logs", async ({

@@ -203,7 +203,9 @@ test("the owner connects the workspace to AntelopeJS Cloud, chooses its project,
   await test.step("Sign out returns to the not-connected state", async () => {
     await page.getByRole("button", { name: "Sign out" }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Sign out of AntelopeJS Cloud?")).toBeVisible();
+    await expect(
+      dialog.getByText("Sign out of AntelopeJS Cloud?"),
+    ).toBeVisible();
     await dialog.getByRole("button", { name: "Sign out" }).click();
     await expect(
       page.getByText("Not connected to AntelopeJS Cloud"),
