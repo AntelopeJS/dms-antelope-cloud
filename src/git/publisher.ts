@@ -240,6 +240,7 @@ async function runPublish(
   };
   try {
     const commit = await step("commit", (log) => commitChanges(plan, log));
+    update({ type: "committed", commit });
     await step("tag", (log) => createTag(plan, commit, log));
     await step("move", (log) => moveEnvironment(plan, commit, log));
     await step("push", (log) => pushVersion(plan, commit, log));

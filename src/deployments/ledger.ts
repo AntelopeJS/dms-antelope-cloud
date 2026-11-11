@@ -508,16 +508,20 @@ async function deploymentOfCommit(
 export async function readCommitDeployment(
   api: CloudApi,
   projectId: string,
-  environmentId: string,
+  environment: EnvironmentDetail,
   commit: string,
 ): Promise<CommitDeployment | null> {
-  const environment = await api.environments.read(projectId, environmentId);
   const found = await deploymentOfCommit(api, projectId, environment, commit);
   if (!found) return null;
   const { id, phase } = found;
   if (LIFECYCLE[phase].step !== "reached") {
-    return { id, phase, reached: "queued" };
+    return { id, phase, reached: "queued", failure: null };
   }
   const detail = await api.readDeployment(id);
-  return { id, phase, reached: reachedStep(detail.builds ?? []) };
+  return {
+    id,
+    phase,
+    reached: reachedStep(detail.builds ?? []),
+    failure: failureOf(phase, detail),
+  };
 }

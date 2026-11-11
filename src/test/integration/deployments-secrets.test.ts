@@ -14,7 +14,7 @@ const READ_PATHS = [
   deploymentsPath("/list"),
   deploymentsPath(
     "/publish-steps",
-    `?environment=env-preview&commit=${"c".repeat(40)}`,
+    `?environment=preview&commit=${"c".repeat(40)}`,
   ),
   deploymentPath("dep-production-2", "/facts"),
   deploymentPath("dep-production-2", "/steps"),

@@ -92,4 +92,6 @@ export interface CommitDeployment {
   readonly phase: Phase;
   /** The step it got to, read from its builds when the phase does not say. */
   readonly reached: StepId;
+  /** Null unless it failed or was cancelled. */
+  readonly failure: DeploymentFailure | null;
 }

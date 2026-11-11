@@ -1,4 +1,5 @@
-import { Get, Parameter } from "@antelopejs/interface-api";
+import { Get, HTTPResult, Parameter } from "@antelopejs/interface-api";
+import { CustomComponent } from "@antelopejs/interface-dms/base/custom";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { pageToolbar } from "@antelopejs/interface-dms/base/page-toolbar";
 import {
@@ -10,18 +11,34 @@ import {
   pageRoutePath,
   RegisterPage,
 } from "@antelopejs/interface-dms/page";
-import { readCloud } from "../connection/cloud";
+import { cloudSettings } from "../config";
+import { type CloudRead, readCloud } from "../connection/cloud";
+import {
+  type CloudGap,
+  followingSteps,
+  type PublishSteps,
+  type ReleaseLookup,
+  unavailableSteps,
+  untrackedSteps,
+  waitingSteps,
+} from "../deployments/cloud-steps";
 import {
   type DeploymentRows,
   deploymentRow,
-  type PublishSteps,
-  publishSteps,
   type RowLinks,
   selectRows,
 } from "../deployments/content";
 import { DEPLOYMENTS_TOPIC, follow } from "../deployments/follow";
-import { readCommitDeployment, readDeployments } from "../deployments/ledger";
+import { readDeployments } from "../deployments/ledger";
 import { LIFECYCLE } from "../deployments/lifecycle";
+import {
+  type EnvironmentsLive,
+  environmentsLive,
+  environmentsUnavailable,
+} from "../deployments/live";
+import { readPublish } from "../deployments/publish-read";
+import { readRepository } from "../git/repository";
+import { publishedVersionOf } from "../git/versions";
 import { navigationEntry } from "./navigation";
 import { detailPageSlug, modulePageSlug } from "./slugs";
 import {
@@ -36,7 +53,17 @@ export const DEPLOYMENTS_ROUTES = {
   gate: "/gate",
   list: "/list",
   publishSteps: "/publish-steps",
+  environments: "/environments",
 } as const;
+
+/** What the Cloud has nothing to show for after a read of the project gave no value. */
+const READ_GAPS: Readonly<
+  Record<Exclude<CloudRead<unknown>["kind"], "ok">, CloudGap>
+> = {
+  revoked: "not_connected",
+  missing: "no_project",
+  unreachable: "unreachable",
+};
 
 const LIVE_MAX_RATE_S = 2;
 const NO_ROWS: DeploymentRows = { results: [], total: 0 };
@@ -54,6 +81,24 @@ const LINKS: RowLinks = {
   logs: (environmentId) =>
     `${modulePageSlug("logs")}?environment=${encodeURIComponent(environmentId)}`,
 };
+
+const NO_RELEASE: ReleaseLookup = () => null;
+
+/** Names a commit by the published version tagged on it, read from the repository; none when it cannot be read. */
+async function readReleaseLookup(): Promise<ReleaseLookup> {
+  const read = await readRepository(
+    cloudSettings().repositoryPath,
+    "recent",
+  ).catch(() => null);
+  if (read?.kind !== "read") return NO_RELEASE;
+  return (commit) => publishedVersionOf(read.snapshot, commit);
+}
+
+function missingParameters(): HTTPResult {
+  return new HTTPResult(400, {
+    message: "Name the environment and the commit of the publish.",
+  });
+}
 
 function text(name: string, order: number) {
   return { name, type: new DefaultDataTypes.StringType(), order };
@@ -78,6 +123,17 @@ export class DeploymentsPage extends PageController("deployments", {
   live: { maxRate: LIVE_MAX_RATE_S },
 }) {
   static toolbar = pageToolbar({ period: false });
+
+  static live = CustomComponent("AntelopeCloudDashboardEnvironments")
+    .options({
+      fetchUrl: route(DEPLOYMENTS_ROUTES.environments),
+      deploymentsUrl: modulePageSlug("deployments"),
+    })
+    .meta({
+      name: "$dms_antelope_cloud.dashboard_environments.name",
+      description: "$dms_antelope_cloud.dashboard_environments.description",
+      icon: "i-ph-rocket-launch",
+    });
 
   static deployments = projectGuard(route(DEPLOYMENTS_ROUTES.gate)).child(
     "table",
@@ -191,18 +247,42 @@ export class DeploymentsPage extends PageController("deployments", {
 
   /**
    * The four Cloud steps of a publish that pushed `commit` to the branch of
-   * `environment`: `waiting` until the Cloud picks the commit up.
+   * the environment named `environment`: why they cannot be followed,
+   * `waiting` until the Cloud runs a deployment of the commit, then that
+   * deployment's steps, and what visitors see once it failed.
    */
   @Get(DEPLOYMENTS_ROUTES.publishSteps)
   async readPublishSteps(
-    @Parameter("environment", "query") environmentId: string | undefined,
+    @Parameter("environment", "query") environment: string | undefined,
     @Parameter("commit", "query") commit: string | undefined,
   ): Promise<PublishSteps> {
+    if (!environment || !commit) throw missingParameters();
     const access = await projectAccess(this.tenantId);
-    if (!access || !environmentId || !commit) return publishSteps(null);
+    if (!access) return unavailableSteps("not_connected");
     const read = await readCloud(access.connection, (api) =>
-      readCommitDeployment(api, access.projectId, environmentId, commit),
+      readPublish(api, access.projectId, environment, commit),
     );
-    return publishSteps(read.kind === "ok" ? read.value : null);
+    if (read.kind !== "ok") return unavailableSteps(READ_GAPS[read.kind]);
+    const found = read.value;
+    if (found.kind === "untracked") return untrackedSteps(found.branch);
+    if (found.kind === "waiting") return waitingSteps();
+    return followingSteps(
+      found.followed,
+      LINKS.detail(found.followed.deployment.id),
+      readReleaseLookup,
+    );
+  }
+
+  /** Each environment of the project with the version it serves, for the "What's live" widget. */
+  @Get(DEPLOYMENTS_ROUTES.environments)
+  async readEnvironments(): Promise<EnvironmentsLive> {
+    const access = await projectAccess(this.tenantId);
+    if (!access) return environmentsUnavailable("not_connected");
+    const read = await readCloud(access.connection, (api) =>
+      api.environments.list(access.projectId),
+    );
+    if (read.kind !== "ok")
+      return environmentsUnavailable(READ_GAPS[read.kind]);
+    return environmentsLive(read.value, await readReleaseLookup(), LINKS.logs);
   }
 }

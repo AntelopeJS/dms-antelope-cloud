@@ -24,7 +24,7 @@ const ROUTE_LIST = [
 
 const publishStepsSchema = z.object({
   state: z.string(),
-  deploymentId: z.string().nullable(),
+  deploymentId: z.string().optional(),
   steps: z.array(z.object({ id: z.string(), status: z.string() })),
 });
 
@@ -265,17 +265,17 @@ describe("Deployments page gate and publish steps", () => {
   it("answers a publish's Cloud steps: waiting until the Cloud picks its commit up, then each step as the deployment moves", async () => {
     await connectProject(cloud());
 
-    const unknown = await readPublishSteps("env-preview", "f");
-    const building = await readPublishSteps("env-preview", "c");
+    const unknown = await readPublishSteps("preview", "f");
+    const building = await readPublishSteps("preview", "c");
     cloud().deployments.advance("dep-preview-5", "checking");
-    const checking = await readPublishSteps("env-preview", "c");
-    const failedCheck = await readPublishSteps("env-production", "4");
+    const checking = await readPublishSteps("preview", "c");
+    const failedCheck = await readPublishSteps("production", "4");
 
     assert.deepEqual(
       [unknown.state, unknown.deploymentId, stepStates(unknown)],
       [
         "waiting",
-        null,
+        undefined,
         ["provision todo", "build todo", "health todo", "switch todo"],
       ],
     );
@@ -305,9 +305,9 @@ describe("Deployments page gate and publish steps", () => {
     await connectProject(cloud());
     cloud().deployments.set(replacedStory());
 
-    const cancelled = await readPublishSteps("env-production", "5");
-    const superseded = await readPublishSteps("env-production", "2");
-    const missing = await readPublishSteps("env-production", "7");
+    const cancelled = await readPublishSteps("production", "5");
+    const superseded = await readPublishSteps("production", "2");
+    const missing = await readPublishSteps("production", "7");
 
     assert.deepEqual(
       [cancelled.state, cancelled.deploymentId, stepStates(cancelled)],
@@ -325,6 +325,9 @@ describe("Deployments page gate and publish steps", () => {
         ["provision skipped", "build done", "health done", "switch done"],
       ],
     );
-    assert.deepEqual([missing.state, missing.deploymentId], ["waiting", null]);
+    assert.deepEqual(
+      [missing.state, missing.deploymentId],
+      ["waiting", undefined],
+    );
   });
 });

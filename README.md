@@ -11,7 +11,7 @@ The sidebar has the pages of the Publishing design, grouped as Release, Environm
 - **Overview.** It shows the workspace, the project, its region and the repository it builds from, what each stage of the pipeline serves, and the git commands that add a GitHub remote when the repository the module publishes has none. A project with one environment gets a hint to add Staging.
 - **Resources.** The owner sees what AntelopeJS Cloud runs for each environment of the chosen project, derived from the modules in the running project's `antelope.config.ts`: the databases that run, the ones the plan creates, and the needs Cloud cannot provide, each with the figures the Cloud API gives. A banner tells how many dependencies are not running yet, and **Review plan** opens the plan as Cloud computes it, with its cost, its limits and every refusal. The plan can be applied only when Cloud accepts it, and the backend applies it with the stored token. The page also answers, for an environment name, what the next version would add there, as a banner the publish form can show.
 - **Variables.** The owner lists and edits the variables of each environment, as described below.
-- **Deployments.** Every deployment AntelopeJS Cloud ran for the project, newest first: its environment, status, trigger, start and duration, with In progress, Failed and Rollbacks tabs. A deployment that still runs updates on screen without a reload. Opening one shows its route from Queued to Live, where a failed one stopped and what its environment still serves, and offers to roll the environment back to it.
+- **Deployments.** Every deployment AntelopeJS Cloud ran for the project, newest first: its environment, status, trigger, start and duration, with In progress, Failed and Rollbacks tabs. A deployment that still runs updates on screen without a reload. Opening one shows its route from Queued to Live, where a failed one stopped and what its environment still serves, and offers to roll the environment back to it. The page opens with the [What's live widget](#whats-live-widget).
 - **Logs.** What a service of an environment prints, streamed live, with a search and a level filter. The page says when the environment sleeps, and when the stream dropped and is resuming; it replays the lines it missed.
 
 The sign-in runs on the DMS backend: the browser only shows the code to confirm and the link to confirm it at. The backend keeps one AntelopeJS Cloud token per DMS workspace, encrypted with the `secretKey` option in the module's MongoDB collection, and never sends it to the browser.
@@ -185,6 +185,7 @@ The backend tests drive it in process. The e2e run starts it as its own process,
 | `GET /__mock/variables` | Answers `{ variables, published, revealSecrets }`, secret values included |
 | `POST /__mock/variables` | Replaces the variables state. `revealSecrets: true` makes the variables list answer secret values, as a cloud breaking its contract would |
 | `POST /__mock/deployments/advance` | Moves a deployment to a status: `{ "deploymentId": "dep-preview-5", "status": "succeeded" }` |
+| `POST /__mock/deployments/commit` | Starts a queued deployment of a pushed commit and answers `{ "deploymentId" }`: `{ "environmentId": "env-preview", "commit": "<sha>" }`. With `"buildFailure": "<summary>"` its build fails with that summary once it is advanced to `failed`; without it, it fails at the health check. `advance` moves it on |
 | `POST /__mock/deployments/log` | Appends a line to a service's logs: `{ "serviceId": "svc-production-web", "level": "error", "message": "…" }` |
 | `POST /__mock/deployments/end-logs` | Ends a service's log streams for good: `{ "serviceId": "…" }` |
 | `POST /__mock/deployments/drop` | Ends every open stream as a network drop would; `{ "outage": true }` also answers 503 to log reads until `restore` |
@@ -202,7 +203,7 @@ The backend tests drive it in process. The e2e run starts it as its own process,
 
 The backend tests of the Resources page need modules to plan for. `ajs module test` takes the module's folder as the project folder and reads the project's modules from the `antelope.config.ts` it finds there, so those suites write one before each test and remove it after (`src/test/helpers/project.ts`). The file is ignored by git. The e2e run reads the playground's own `antelope.config.ts`.
 
-The backend tests can also hold answers back in process, with `setLatency({ device, token })`: the device route's answer, and the answer that hands out a token, arrive that many milliseconds after the mock decided them. In process, `setEnvironments`, `setEnvironmentAllowance`, `grantRepositories` and `failNextBuild` do what the control routes do, `loseAnswers(count)` makes the next `count` Cloud API requests answer 502 once the mock acted on them, and `environmentsOf`, `linkedRepository` and `servicesOf` read what the mock holds. They read the variables the mock holds, secret values included, from its `variables` property. In process, `deployments` holds the same controls as `/__mock/deployments/*`, plus `set(deployments)` to replace every deployment and `setLaterPages(mode)` to make the project route refuse, repeat, empty or ignore the cursor of the pages after the first, and records `rollbacks`, `logReads` and the `openStreams`.
+The backend tests can also hold answers back in process, with `setLatency({ device, token })`: the device route's answer, and the answer that hands out a token, arrive that many milliseconds after the mock decided them. In process, `setEnvironments`, `setEnvironmentAllowance`, `grantRepositories` and `failNextBuild` do what the control routes do, `loseAnswers(count)` makes the next `count` Cloud API requests answer 502 once the mock acted on them, and `environmentsOf`, `linkedRepository` and `servicesOf` read what the mock holds. Each environment the mock lists builds `env/<name>` and answers on `https://<name>.acme-shop.example.test`. They read the variables the mock holds, secret values included, from its `variables` property. In process, `deployments` holds the same controls as `/__mock/deployments/*` (`deployCommit` for `commit`), plus `set(deployments)` to replace every deployment and `setLaterPages(mode)` to make the project route refuse, repeat, empty or ignore the cursor of the pages after the first, and records `rollbacks`, `logReads` and the `openStreams`.
 
 ## Keep non-production hosts out
 
@@ -254,6 +255,10 @@ A publish checks the repository and reads origin's refs, then runs four steps:
 
 AntelopeJS Cloud builds what `env/<name>` points to. One publish runs at a time, and none while a promotion pushes. Production is never a target: it only receives promoted versions.
 
+The publish names its commit, the SHA it pushes, once the commit step ended. The form shows, above **Deploy to**, what the version adds to the chosen environment, as the Resources page's `publish-note` route answers it: "This version adds a dependency: Redis", and a link to review the plan.
+
+After the push, the publish dialog follows the four AntelopeJS Cloud steps (provision, build, health check, switch traffic) of the commit on the Cloud environment that builds `env/<name>`. It reads the Deployments page's `publish-steps?environment=<name>&commit=<sha>` route every 2 s until the deployment is live or failed, for 20 minutes at most, and stops after 5 failed reads in a row with a link to Deployments. It keeps reading while the dialog is closed. A failed deployment says the step it stopped at, with the build's summary, and what visitors see: "Visitors still see v15 on Preview: AntelopeJS Cloud kept it serving.", naming the serving deployment by the published version tagged on its commit, else by its number. The route says in words when no Cloud environment builds the branch, or the DMS is not connected. A publish that had ended before the page opened is not followed.
+
 After a refused push, the next publish picks its version from where HEAD stands:
 
 - HEAD is the pending version's commit and the working copy is clean: the publish skips the commit and the tag, then moves `env/<name>` and pushes that version's existing tag. The request needs no commit message, and its version name and release notes are not used: the form asks only for the environment. Any other publish needs a commit message.
@@ -271,6 +276,19 @@ These rules hold:
 - Git runs with no shell and no terminal prompt. On Linux and macOS, git runs without the DMS's terminal, and ssh may not open a password dialog unless `SSH_ASKPASS_REQUIRE` says otherwise, so ssh fails rather than ask for a passphrase or a host key. The ssh the user configures (`core.sshCommand`, `GIT_SSH_COMMAND`, `~/.ssh/config`, an agent) still applies. A git call past its time limit is asked to stop, so it can remove its lock files, and killed 5 s later; git calls still running when the DMS exits are stopped too. A push may run for 15 minutes; any other git call is stopped after 60 s. Logs hide the user and password a URL carries.
 
 The backend tests publish to a working repository with a bare repository as its origin, both rebuilt for each test.
+
+## What's live widget
+
+`AntelopeCloudDashboardEnvironments` shows each environment of the connected AntelopeJS Cloud project in one row: its name, the version it serves (`v15`, else the deployment number), its state and its address, with a link to Deployments. It reads the Deployments page's `/environments` route on mount and every 15 s while the page shows. The Deployments page puts it first. Any DMS dashboard page can place it the same way:
+
+```typescript fragment
+import { CustomComponent } from "@antelopejs/interface-dms/base/custom";
+
+static live = CustomComponent("AntelopeCloudDashboardEnvironments").options({
+  fetchUrl: "/dms/pages/modules/antelope-cloud/deployments/environments",
+  deploymentsUrl: "/modules/antelope-cloud/deployments",
+});
+```
 
 ## Package release
 

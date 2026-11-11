@@ -73,6 +73,10 @@
 		},
 		"environments": {
 			"deployed": "Deployed {when}"
+		},
+		"dashboard_environments": {
+			"name": "What's live",
+			"description": "Each environment of the AntelopeJS Cloud project with the version it serves, its state and its address, read again every 15 seconds."
 		}
 	}
 }
