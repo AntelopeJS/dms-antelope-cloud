@@ -102,6 +102,13 @@ describe("What's live", function () {
     });
     cloud().deployments.advance(id, "succeeded");
     cloud().deployments.setSleeping("svc-preview-web", true);
+    const broken = cloud().deployments.deployCommit({
+      environmentId: "env-production",
+      commit: "b".repeat(40),
+      buildFailure: "pnpm install failed: the lockfile is out of date",
+    });
+    cloud().deployments.advance(broken, "building");
+    cloud().deployments.advance(broken, "failed");
 
     const answer = await readLive();
 
