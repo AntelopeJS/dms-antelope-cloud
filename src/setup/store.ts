@@ -53,6 +53,7 @@ const setupSchema = z.object({
   applied: appliedSchema.nullable().default(null),
   notOnPlan: z.array(extraStageSchema),
   creating: creatingSchema.nullable().default(null),
+  repositoryNotVisible: z.boolean().default(false),
 });
 
 /**
@@ -61,6 +62,9 @@ const setupSchema = z.object({
  * plan is applied. `applied` is `null` until then. `notOnPlan` lists the
  * chosen stages the plan refused at the last apply. `creating` is `null`
  * while no run of apply that may have made the new project counts.
+ * `repositoryNotVisible` says the last apply stopped because AntelopeJS Cloud
+ * cannot see the repository, until an apply gets past it or the project
+ * changes.
  */
 export type StoredSetup = z.infer<typeof setupSchema>;
 
@@ -90,6 +94,9 @@ class SetupRow extends Table {
 
   @Field({ slug: "string", runs: "number" })
   declare creating: Creating | null;
+
+  @Field("boolean")
+  declare repositoryNotVisible: boolean;
 }
 
 /** Reads and writes the first-run setup of each tenant. */
@@ -113,6 +120,7 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
         applied: null,
         notOnPlan: [],
         creating: null,
+        repositoryNotVisible: false,
       },
       { conflict: "update" },
     );
@@ -227,6 +235,18 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
     await this.table
       .get(tenantId)
       .update({ applied, notOnPlan: [...notOnPlan] });
+  }
+
+  /**
+   * Records whether the last apply stopped because AntelopeJS Cloud cannot
+   * see the repository, so the page keeps saying what to do once the answer
+   * of that apply is gone from the screen.
+   */
+  async markRepositoryNotVisible(
+    tenantId: string,
+    repositoryNotVisible: boolean,
+  ): Promise<void> {
+    await this.table.get(tenantId).update({ repositoryNotVisible });
   }
 }
 

@@ -1,10 +1,15 @@
 import type { CloudApi, EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import { chooseProject, PROJECT_REFUSALS } from "../connection/actions";
 import { announce, announceProject } from "../connection/announce";
-import { type CloudCall, callCloud } from "../connection/cloud";
+import {
+  type CloudCall,
+  type CloudFailure,
+  callCloud,
+} from "../connection/cloud";
 import {
   badRequest,
   callOrRefuse,
+  cloudRefusal,
   type CloudRefusals,
   conflict,
   NOT_CONNECTED,
@@ -68,6 +73,24 @@ const REPOSITORY_REFUSALS: CloudRefusals = {
 };
 
 type NewProjectDraft = Extract<ProjectDraft, { kind: "new" }>;
+
+/**
+ * The page's refusal of a failed call of the apply. When the refusal is that
+ * AntelopeJS Cloud cannot see the repository, the setup records it first and
+ * tells the open pages: they then keep saying what to do after the answer
+ * left the screen.
+ */
+async function refusalOf(
+  tenantId: string,
+  failure: CloudFailure,
+  refusals: CloudRefusals,
+): Promise<ReturnType<typeof refuse>> {
+  if (cloudRefusal(failure, refusals) === REPOSITORY_NOT_VISIBLE) {
+    await setups().markRepositoryNotVisible(tenantId, true);
+    await announceProject(tenantId);
+  }
+  return refuseCloud(tenantId, failure, refusals);
+}
 
 function isSlugTaken(answer: CloudCall<unknown>): boolean {
   return answer.kind === "refused" && answer.code === SLUG_TAKEN;
@@ -171,7 +194,7 @@ async function createProject(
     if (created.kind !== "unreachable") {
       await setups().forgetCreation(tenantId, slug);
     }
-    throw await refuseCloud(tenantId, created, PROJECT_CREATION_REFUSALS);
+    throw await refusalOf(tenantId, created, PROJECT_CREATION_REFUSALS);
   }
   if (await isPlannedProject(connection, listed, draft, repository)) {
     return listed;
@@ -211,11 +234,12 @@ async function applyRepository(
     REPOSITORY_REFUSALS,
   );
   if (linked?.toLowerCase() !== repository.toLowerCase()) {
-    await callOrRefuse(
-      connection,
-      (api) => api.projectRepository.link(projectId, repository),
-      REPOSITORY_REFUSALS,
+    const link = await callCloud(connection, (api) =>
+      api.projectRepository.link(projectId, repository),
     );
+    if (link.kind !== "ok") {
+      throw await refusalOf(connection._id, link, REPOSITORY_REFUSALS);
+    }
   }
   return { step: "repository", repository, outcome: "linked" };
 }
@@ -317,6 +341,9 @@ export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
     project.projectId,
     remote.label,
   );
+  if (stored?.repositoryNotVisible) {
+    await model.markRepositoryNotVisible(tenantId, false);
+  }
   const environments = await applyEnvironments(
     connection,
     project.projectId,
