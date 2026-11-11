@@ -4,11 +4,11 @@ import type { MockState, Reply } from "./mock-cloud-api";
 import {
   type AnsweringRoute,
   answered,
+  type CloudProject,
   PROJECT_PATH,
   projectRepository,
   refusal,
   SLUG,
-  storeEnvironments,
   withProject,
 } from "./mock-cloud-environments";
 
@@ -19,7 +19,7 @@ const NOT_GRANTED = "cloud.errors.projects.repository_not_granted";
 const FIRST_SERVICE = "app";
 
 function grantOf(state: MockState, repository: string): string | undefined {
-  return state.environments.granted.find(
+  return state.grantedRepositories.find(
     (name) => name.toLowerCase() === repository.toLowerCase(),
   );
 }
@@ -28,18 +28,17 @@ const repositoryLinkSchema = z.object({ repository: z.string().nullable() });
 
 function linkRepository(
   state: MockState,
-  projectId: string,
+  project: CloudProject,
   body: string,
 ): Reply {
   const { repository } = repositoryLinkSchema.parse(JSON.parse(body));
-  const { repositories } = state.environments;
   if (repository === null) {
-    repositories.delete(projectId);
+    project.repository = null;
     return answered({ repository: null });
   }
   const grant = grantOf(state, repository);
   if (!grant) return refusal(403, NOT_GRANTED);
-  repositories.set(projectId, grant);
+  project.repository = grant;
   return answered({ repository: grant });
 }
 
@@ -75,7 +74,6 @@ function createProject(state: MockState, body: string): Reply {
   const projectId = `prj-${request.slug}`;
   const environmentId = `env-${randomUUID().slice(0, 8)}`;
   const serviceId = `svc-${environmentId}-${FIRST_SERVICE}`;
-  if (grant) state.environments.sources.set(serviceId, grant);
   state.projects = [
     ...state.projects,
     {
@@ -83,32 +81,21 @@ function createProject(state: MockState, body: string): Reply {
       slug: request.slug,
       status: "active",
       region,
-      environments: [],
+      repository: null,
+      environments: [
+        {
+          id: environmentId,
+          name: "production",
+          branch: (grant && request.branch) || null,
+          url: null,
+          isProtected: true,
+          services: grant
+            ? [{ id: serviceId, name: FIRST_SERVICE, repository: grant }]
+            : [],
+        },
+      ],
     },
   ];
-  storeEnvironments(state, projectId, [
-    {
-      id: environmentId,
-      name: "production",
-      branch: (grant && request.branch) || null,
-      state: "waiting",
-      url: null,
-      isProtected: true,
-      preview: null,
-      serving: null,
-      target: null,
-      services: grant
-        ? [
-            {
-              id: serviceId,
-              name: FIRST_SERVICE,
-              servingRevisionId: null,
-              targetRevisionId: null,
-            },
-          ]
-        : [],
-    },
-  ]);
   return answered({
     projectId,
     slug: request.slug,
@@ -137,15 +124,15 @@ export const PROJECT_ROUTES: AnsweringRoute[] = [
   {
     method: "GET",
     path: new RegExp(String.raw`${PROJECT_PATH}\/repository$`),
-    answer: withProject((state, _environments, projectId) =>
-      answered({ repository: projectRepository(state, projectId) }),
+    answer: withProject((_state, project) =>
+      answered({ repository: projectRepository(project) }),
     ),
   },
   {
     method: "PUT",
     path: new RegExp(String.raw`${PROJECT_PATH}\/repository$`),
-    answer: withProject((state, _environments, projectId, { body }) =>
-      linkRepository(state, projectId, body),
+    answer: withProject((state, project, { body }) =>
+      linkRepository(state, project, body),
     ),
   },
 ];

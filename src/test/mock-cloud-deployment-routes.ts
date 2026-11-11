@@ -1,9 +1,4 @@
-import type {
-  MockProject,
-  MockRequest,
-  MockState,
-  Reply,
-} from "./mock-cloud-api";
+import type { MockRequest, MockState, Reply } from "./mock-cloud-api";
 import {
   BUILDING,
   environmentDeployments,
@@ -15,12 +10,11 @@ import {
   rollServiceBack,
   TERMINAL,
 } from "./mock-cloud-deployments";
+import { type CloudEnvironment, projectOf } from "./mock-cloud-environments";
 import type { MockEvent } from "./mock-cloud-feed";
 
 /** The seconds a busy log read asks the reader to wait, in its `Retry-After`. */
 const BUSY_RETRY_AFTER_S = 30;
-
-type MockEnvironment = MockProject["environments"][number];
 
 type Revision = MockDeployment["revisions"][number];
 
@@ -43,68 +37,13 @@ const REVISION_STATES = new Map<string, string>([
   ["cancelled", "failed"],
 ]);
 
-function projectEnvironments(
-  state: MockState,
-  projectId: string,
-): MockEnvironment[] | undefined {
-  return state.projects.find(({ id }) => id === projectId)?.environments;
-}
-
 function serviceEnvironment(
   state: MockState,
   serviceId: string,
-): MockEnvironment | undefined {
+): CloudEnvironment | undefined {
   return state.projects
     .flatMap(({ environments }) => environments)
     .find(({ services }) => services.some(({ id }) => id === serviceId));
-}
-
-function environmentDeployment(deployment: MockDeployment | undefined) {
-  if (!deployment) return null;
-  const { id, number, status, commit, branch, createdAt } = deployment;
-  return { id, number, status, commit, branch, createdAt };
-}
-
-function environmentState(
-  deployments: MockDeploymentState,
-  environment: MockEnvironment,
-  target: MockDeployment | undefined,
-): string {
-  if (environment.services.some(({ id }) => deployments.sleeping.has(id))) {
-    return "sleep";
-  }
-  if (target && !TERMINAL.has(target.status)) return "build";
-  return deployments.serving.has(environment.id) ? "live" : "failed";
-}
-
-function environmentDetail(state: MockState, environment: MockEnvironment) {
-  const { deployments } = state;
-  const [target] = environmentDeployments(deployments, environment.id);
-  const serving = findDeployment(
-    deployments,
-    deployments.serving.get(environment.id) ?? "",
-  );
-  return {
-    id: environment.id,
-    name: environment.name,
-    branch: `env/${environment.name}`,
-    state: environmentState(deployments, environment, target),
-    url: null,
-    isProtected: environment.name === "production",
-    preview: null,
-    serving: environmentDeployment(serving),
-    target: environmentDeployment(target),
-    services: environment.services.map(({ id, name }) => {
-      const running = deployments.desired.get(id) ?? null;
-      const shipped = target?.revisions.find((one) => one.serviceId === id);
-      return {
-        id,
-        name,
-        servingRevisionId: running,
-        targetRevisionId: shipped?.revisionId ?? running,
-      };
-    }),
-  };
 }
 
 function revisionSummary(
@@ -185,7 +124,7 @@ function projectDeployments(
   projectId: string,
   query: URLSearchParams,
 ): Reply {
-  const environments = projectEnvironments(state, projectId);
+  const environments = projectOf(state, projectId)?.environments;
   if (!environments || state.deployments.projectRouteMissing) return NOT_FOUND;
   const environmentId = query.get("environmentId");
   const statuses = query.getAll("status");
@@ -301,7 +240,7 @@ function rollback(
   return { status: 200, body: {} };
 }
 
-function health(environment: MockEnvironment, sleeping: ReadonlySet<string>) {
+function health(environment: CloudEnvironment, sleeping: ReadonlySet<string>) {
   return {
     environmentId: environment.id,
     services: environment.services.map(({ id, name }) => ({
@@ -416,48 +355,21 @@ function progress(state: MockState, deploymentId: string): Reply {
   };
 }
 
-function environmentReply(
-  state: MockState,
-  [projectId, environmentId]: string[],
-  answer: (environment: MockEnvironment) => object,
-): Reply {
-  const environment = projectEnvironments(state, projectId)?.find(
-    ({ id }) => id === environmentId,
-  );
-  return environment ? { status: 200, body: answer(environment) } : NOT_FOUND;
-}
-
-/** The Cloud API routes of deployments, environments and logs. */
+/** The Cloud API routes of deployments, environment health and logs. */
 export const DEPLOYMENT_ROUTES: SignedInRoute[] = [
   {
     method: "GET",
-    path: /^\/api\/cloud\/projects\/([^/]+)\/environments$/,
-    answer: (state, _request, [projectId]) => {
-      const environments = projectEnvironments(state, projectId);
-      if (!environments) return NOT_FOUND;
+    path: /^\/api\/cloud\/projects\/([^/]+)\/environments\/([^/]+)\/health$/,
+    answer: (state, _request, [projectId, environmentId]) => {
+      const environment = projectOf(state, projectId)?.environments.find(
+        ({ id }) => id === environmentId,
+      );
+      if (!environment) return NOT_FOUND;
       return {
         status: 200,
-        body: {
-          environments: environments.map((one) =>
-            environmentDetail(state, one),
-          ),
-        },
+        body: health(environment, state.deployments.sleeping),
       };
     },
-  },
-  {
-    method: "GET",
-    path: /^\/api\/cloud\/projects\/([^/]+)\/environments\/([^/]+)$/,
-    answer: (state, _request, path) =>
-      environmentReply(state, path, (one) => environmentDetail(state, one)),
-  },
-  {
-    method: "GET",
-    path: /^\/api\/cloud\/projects\/([^/]+)\/environments\/([^/]+)\/health$/,
-    answer: (state, _request, path) =>
-      environmentReply(state, path, (one) =>
-        health(one, state.deployments.sleeping),
-      ),
   },
   {
     method: "GET",

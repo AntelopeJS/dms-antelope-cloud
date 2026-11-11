@@ -163,7 +163,7 @@ describe("Environments page promotion, followed until it serves or fails", () =>
     );
     assert.equal(
       (await readRows())[2].serving,
-      `#11 · ${short(commits.staging)}`,
+      `#3 · ${short(commits.staging)}`,
     );
   });
 
@@ -272,7 +272,7 @@ describe("Environments page promotion", () => {
       [
         ["Preview", `#6 · ${short(commits.preview)}`],
         ["Staging", `#5 · ${short(commits.staging)}`],
-        ["Production", `#11 · ${short(commits.staging)}`],
+        ["Production", `#3 · ${short(commits.staging)}`],
       ],
     );
   });
@@ -289,7 +289,7 @@ describe("Environments page promotion", () => {
       [
         `#2 · ${short(commits.production)}`,
         "Live",
-        "#11 failed · #2 keeps the traffic",
+        "#3 failed · #2 keeps the traffic",
       ],
     );
   });

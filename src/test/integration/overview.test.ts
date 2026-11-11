@@ -3,8 +3,27 @@ import { z } from "zod";
 import { postRoute, signIn, withMockCloud } from "../helpers/connection";
 import { readRoute } from "../helpers/pages";
 import { newGitHubRepository, newRepository } from "../helpers/repository";
+import type { MockEnvironmentInput } from "../mock-cloud";
 
 const PROJECT = "prj-acme-shop";
+
+const PIPELINE: MockEnvironmentInput[] = [
+  {
+    id: "env-preview",
+    name: "preview",
+    branch: "env/preview",
+    serving: { number: 3, commit: "3f9c2e14b8d07a6e5c1f2a9b0d3e4f5a6b7c8d9e" },
+    services: ["web"],
+  },
+  {
+    id: "env-production",
+    name: "production",
+    branch: "env/production",
+    isProtected: true,
+    serving: { number: 2, commit: "a71d09b2c4e6f8a0b1c3d5e7f9a2b4c6d8e0f1a3" },
+    services: ["web", "worker"],
+  },
+];
 
 const bannerSchema = z
   .object({ title: z.string(), description: z.string().optional() })
@@ -55,6 +74,7 @@ describe("Overview page", () => {
   it("sums up the project and shows what each stage of the pipeline serves", async () => {
     await signIn(cloud());
     await postRoute("/project", { projectId: PROJECT });
+    cloud().setEnvironments(PROJECT, PIPELINE);
 
     const summary = await readItems("/summary");
     const pipeline = await readItems("/pipeline");
@@ -82,6 +102,7 @@ describe("Overview page", () => {
   it("shows a failed build beside the version that kept the traffic", async () => {
     await signIn(cloud());
     await postRoute("/project", { projectId: PROJECT });
+    cloud().setEnvironments(PROJECT, PIPELINE);
     cloud().failNextBuild();
     cloud().push("env/production", "1".repeat(40));
 
@@ -89,7 +110,7 @@ describe("Overview page", () => {
 
     assert.deepEqual(
       [production.value, production.detail, production.detailTone],
-      ["#2 · a71d09b", "#11 failed · #2 keeps the traffic", "error"],
+      ["#2 · a71d09b", "#3 failed · #2 keeps the traffic", "error"],
     );
   });
 

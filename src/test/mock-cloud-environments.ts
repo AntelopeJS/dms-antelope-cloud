@@ -12,46 +12,61 @@ import type {
   MockState,
   Reply,
 } from "./mock-cloud-api";
+import {
+  deploy,
+  environmentDeployments,
+  findDeployment,
+  type MockDeployment,
+  type MockDeploymentState,
+  TERMINAL,
+} from "./mock-cloud-deployments";
 
 /** A route of the mock Cloud API that always answers. */
 export interface AnsweringRoute extends CloudRoute {
   answer: (state: MockState, request: MockRequest, path: string[]) => Reply;
 }
 
-/**
- * What the mock keeps for the environment, repository, onboarding and
- * project-creation routes of the Cloud API.
- */
-export interface MockEnvironments {
-  /** Each project's environments, by project id, in the order Cloud lists them. */
-  byProject: Map<string, EnvironmentDetail[]>;
-  /** The repository each project links, as `owner/name`, by project id. */
-  repositories: Map<string, string>;
-  /**
-   * The repository each service builds from, as `owner/name`, by service id.
-   * A service it does not hold builds from none, as a CLI upload does.
-   */
-  sources: Map<string, string>;
-  /** How many durable environments a project may hold; `null` for no limit. */
-  allowance: number | null;
-  /** The repositories the workspace's GitHub installation grants, as `owner/name`. */
-  granted: string[];
-  /** Whether the build of the next promotion fails. */
-  failNextBuild: boolean;
-  /** The number of the last deployment the mock made. */
-  lastDeployment: number;
+/** A service of an environment, and the repository it builds from. */
+export interface CloudService {
+  readonly id: string;
+  readonly name: string;
+  /** The repository it builds from, as `owner/name`: `null` for none, as a CLI upload does. */
+  readonly repository: string | null;
 }
 
-/** When the deployments the mock is seeded with were made. */
-export const SEEDED_AT = "2026-11-10T08:00:00.000Z";
-const PREVIEW_COMMIT = "3f9c2e14b8d07a6e5c1f2a9b0d3e4f5a6b7c8d9e";
-const PRODUCTION_COMMIT = "a71d09b2c4e6f8a0b1c3d5e7f9a2b4c6d8e0f1a3";
-const FIRST_DEPLOYMENT = 10;
+/**
+ * A durable environment as the mock holds it. What it serves and targets, its
+ * state and its services' revisions follow from its deployments in
+ * `MockState.deployments`.
+ */
+export interface CloudEnvironment {
+  readonly id: string;
+  readonly name: string;
+  readonly branch: string | null;
+  readonly url: string | null;
+  readonly isProtected: boolean;
+  readonly services: readonly CloudService[];
+}
+
+/** A project of the mock's workspace and its environments, in the order Cloud lists them. */
+export interface CloudProject {
+  readonly id: string;
+  readonly slug: string;
+  readonly status: string;
+  readonly region: string;
+  /** The repository it links, as `owner/name`: `null` for none. */
+  repository: string | null;
+  environments: CloudEnvironment[];
+}
+
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** The repositories the GitHub installation of a mock nobody configured grants. */
 export const DEFAULT_GRANTED_REPOSITORIES = ["acme/acme-shop"];
+
+/** The repository the services of the seeded `acme-shop` build from. */
+export const SEEDED_REPOSITORY = "acme/acme-shop";
 
 const NOT_FOUND: Reply = { status: 404, body: { error: "not_found" } };
 const ACCEPTED: Reply = { status: 200, text: "" };
@@ -65,145 +80,111 @@ export function refusal(status: number, code: string): Reply {
   return { status, text: JSON.stringify(code) };
 }
 
-function deployment(
-  number: number,
-  commit: string,
-  branch: string,
-): EnvironmentDeployment {
-  return {
-    id: `dep-${number}`,
-    number,
-    status: "succeeded",
-    commit,
-    branch,
-    createdAt: SEEDED_AT,
-  };
-}
-
-function seededEnvironment(
-  name: string,
-  serving: EnvironmentDeployment,
-  services: string[],
-  overrides: Pick<EnvironmentDetail, "url" | "isProtected">,
-): EnvironmentDetail {
-  return {
-    id: `env-${name}`,
-    name,
-    branch: `env/${name}`,
-    state: "live",
-    preview: null,
-    serving,
-    target: serving,
-    services: services.map((service) => ({
-      id: `svc-${name}-${service}`,
-      name: service,
-      servingRevisionId: `rev-${name}-${service}`,
-      targetRevisionId: `rev-${name}-${service}`,
-    })),
-    ...overrides,
-  };
-}
-
-/** The repository the services of the seeded `acme-shop` build from. */
-export const SEEDED_REPOSITORY = "acme/acme-shop";
-
 /**
- * The environment state of a mock that nobody configured: `acme-shop` runs
- * Preview and Production, built from {@link SEEDED_REPOSITORY}.
+ * The projects `projects` lists, as the mock holds them: each environment
+ * builds `env/<name>`, `production` is protected, and every service builds
+ * from {@link SEEDED_REPOSITORY}.
  */
-export function defaultEnvironments(): MockEnvironments {
-  const seeded = [
-    seededEnvironment(
-      "preview",
-      deployment(3, PREVIEW_COMMIT, "env/preview"),
-      ["web"],
-      {
-        url: "https://acme-shop-preview.example.test",
-        isProtected: false,
-      },
-    ),
-    seededEnvironment(
-      "production",
-      deployment(2, PRODUCTION_COMMIT, "env/production"),
-      ["web", "worker"],
-      { url: "https://acme-shop.example.test", isProtected: true },
-    ),
-  ];
-  return {
-    byProject: new Map([["prj-acme-shop", seeded]]),
-    repositories: new Map(),
-    sources: new Map(
-      seeded.flatMap(({ services }) =>
-        services.map(({ id }): [string, string] => [id, SEEDED_REPOSITORY]),
-      ),
-    ),
-    allowance: null,
-    granted: [...DEFAULT_GRANTED_REPOSITORIES],
-    failNextBuild: false,
-    lastDeployment: FIRST_DEPLOYMENT,
-  };
+export function cloudProjects(
+  projects: readonly MockProject[],
+): CloudProject[] {
+  return projects.map(({ environments, ...project }) => ({
+    ...project,
+    repository: null,
+    environments: environments.map(({ id, name, services }) => ({
+      id,
+      name,
+      branch: `env/${name}`,
+      url: null,
+      isProtected: name === "production",
+      services: services.map((service) => ({
+        id: service.id,
+        name: service.name,
+        repository: SEEDED_REPOSITORY,
+      })),
+    })),
+  }));
 }
 
-function projectOf(
+export function projectOf(
   state: MockState,
   projectId: string,
-): MockProject | undefined {
+): CloudProject | undefined {
   return state.projects.find(({ id }) => id === projectId);
 }
 
+function summary(
+  deployment: MockDeployment | undefined,
+): EnvironmentDeployment | null {
+  if (!deployment) return null;
+  const { id, number, status, commit, branch, createdAt } = deployment;
+  return { id, number, status, commit, branch, createdAt };
+}
+
+function environmentState(
+  deployments: MockDeploymentState,
+  environment: CloudEnvironment,
+  target: MockDeployment | undefined,
+): EnvironmentDetail["state"] {
+  if (environment.services.some(({ id }) => deployments.sleeping.has(id))) {
+    return "sleep";
+  }
+  if (!target) return "waiting";
+  if (!TERMINAL.has(target.status)) return "build";
+  return deployments.serving.has(environment.id) ? "live" : "failed";
+}
+
 /**
- * Stores a project's environments, and lists them in the project as
- * `GET /api/cloud/projects/{id}` answers it.
+ * An environment as the Cloud API answers it: it serves the last deployment
+ * that went live and targets the latest one.
  */
-export function storeEnvironments(
-  state: MockState,
-  projectId: string,
-  environments: EnvironmentDetail[],
-): void {
-  state.environments.byProject.set(projectId, environments);
-  state.projects = state.projects.map((project) =>
-    project.id !== projectId
-      ? project
-      : {
-          ...project,
-          environments: environments
-            .filter(({ preview }) => preview === null)
-            .map(({ id, name, services, serving }) => ({
-              id,
-              name,
-              services: services.map((service) => ({
-                id: service.id,
-                name: service.name,
-                status: serving ? "running" : "pending",
-                primaryHost: null,
-                deployment: null,
-              })),
-            })),
-        },
+export function environmentDetail(
+  deployments: MockDeploymentState,
+  environment: CloudEnvironment,
+): EnvironmentDetail {
+  const [target] = environmentDeployments(deployments, environment.id);
+  const serving = findDeployment(
+    deployments,
+    deployments.serving.get(environment.id) ?? "",
   );
+  return {
+    id: environment.id,
+    name: environment.name,
+    branch: environment.branch,
+    state: environmentState(deployments, environment, target),
+    url: environment.url,
+    isProtected: environment.isProtected,
+    preview: null,
+    serving: summary(serving),
+    target: summary(target),
+    services: environment.services.map(({ id, name }) => {
+      const running = deployments.desired.get(id) ?? null;
+      const shipped = target?.revisions.find((one) => one.serviceId === id);
+      return {
+        id,
+        name,
+        servingRevisionId: running,
+        targetRevisionId: shipped?.revisionId ?? running,
+      };
+    }),
+  };
 }
 
 /**
  * The answer of a route below `/api/cloud/projects/{id}`: 404 for a project
- * the mock does not hold, else what `answer` gives with its environments.
+ * the mock does not hold, else what `answer` gives for it.
  */
 export function withProject(
   answer: (
     state: MockState,
-    environments: EnvironmentDetail[],
-    projectId: string,
+    project: CloudProject,
     request: { body: string; path: string[] },
   ) => Reply,
 ): AnsweringRoute["answer"] {
   return (state, request, path) => {
-    const [projectId] = path;
-    if (!projectOf(state, projectId)) return NOT_FOUND;
-    return answer(
-      state,
-      state.environments.byProject.get(projectId) ?? [],
-      projectId,
-      { body: request.body, path },
-    );
+    const project = projectOf(state, path[0]);
+    if (!project) return NOT_FOUND;
+    return answer(state, project, { body: request.body, path });
   };
 }
 
@@ -221,8 +202,7 @@ const newEnvironmentSchema = z.object({
 
 function createEnvironment(
   state: MockState,
-  environments: EnvironmentDetail[],
-  projectId: string,
+  project: CloudProject,
   body: string,
 ): Reply {
   const request = newEnvironmentSchema.parse(JSON.parse(body));
@@ -234,44 +214,33 @@ function createEnvironment(
   if (branch !== "" && !isValidBranch(branch)) {
     return refusal(400, "cloud.errors.project.invalid_branch");
   }
+  const { environments } = project;
   const source = environments.find(({ id }) => id === request.cloneFrom);
   if (request.cloneFrom && !source) {
     return refusal(404, "cloud.errors.project.unknown_environment");
   }
-  const { allowance } = state.environments;
-  const durable = environments.filter(({ preview }) => preview === null);
-  if (allowance !== null && durable.length >= allowance) {
+  const allowance = state.environmentsPerProject;
+  if (allowance !== null && environments.length >= allowance) {
     return refusal(409, "cloud.errors.limits.environments_per_project");
   }
   if (environments.some((environment) => environment.name === name)) {
     return refusal(409, "cloud.errors.project.environment_name_taken");
   }
   const id = `env-${randomUUID().slice(0, 8)}`;
-  const { sources } = state.environments;
-  for (const service of source?.services ?? []) {
-    const repository = sources.get(service.id);
-    if (repository) sources.set(`svc-${id}-${service.name}`, repository);
-  }
-  storeEnvironments(state, projectId, [
+  project.environments = [
     ...environments,
     {
       id,
       name,
       branch: branch || null,
-      state: "waiting",
       url: null,
       isProtected: false,
-      preview: null,
-      serving: null,
-      target: null,
       services: (source?.services ?? []).map((service) => ({
+        ...service,
         id: `svc-${id}-${service.name}`,
-        name: service.name,
-        servingRevisionId: null,
-        targetRevisionId: null,
       })),
     },
-  ]);
+  ];
   return answered({ environmentId: id, name });
 }
 
@@ -292,17 +261,11 @@ function sameRepository(left: string, right: string): boolean {
  * The repository a project builds from, as Antelope Cloud names it: the one
  * it links, else the one most of its services build from, `null` for none.
  */
-export function projectRepository(
-  state: MockState,
-  projectId: string,
-): string | null {
-  const { byProject, repositories, sources } = state.environments;
-  const linked = repositories.get(projectId);
-  if (linked) return linked;
+export function projectRepository(project: CloudProject): string | null {
+  if (project.repository) return project.repository;
   const counts = new Map<string, number>();
-  for (const { services } of byProject.get(projectId) ?? []) {
-    for (const { id } of services) {
-      const repository = sources.get(id);
+  for (const { services } of project.environments) {
+    for (const { repository } of services) {
       if (repository) counts.set(repository, (counts.get(repository) ?? 0) + 1);
     }
   }
@@ -312,23 +275,23 @@ export function projectRepository(
 
 function promote(
   state: MockState,
-  environment: EnvironmentDetail,
-  projectId: string,
+  project: CloudProject,
+  environment: CloudEnvironment,
   body: string,
 ): Reply {
   const promotion = promotionSchema.safeParse(JSON.parse(body));
   if (!promotion.success) {
     return refusal(400, "cloud.errors.promotion.invalid");
   }
-  const repository = projectRepository(state, projectId);
+  const repository = projectRepository(project);
   if (repository === null) {
     return refusal(409, "cloud.errors.promotion.no_repository");
   }
-  const { sources } = state.environments;
-  const targets = environment.services.filter(({ id }) => {
-    const source = sources.get(id);
-    return source !== undefined && sameRepository(source, repository);
-  });
+  const targets = environment.services.filter(
+    (service) =>
+      service.repository !== null &&
+      sameRepository(service.repository, repository),
+  );
   if (targets.length === 0) {
     return refusal(409, "cloud.errors.promotion.no_target_services");
   }
@@ -336,33 +299,14 @@ function promote(
     "commit" in promotion.data
       ? promotion.data.commit
       : branchTip(promotion.data.branch);
-  const built = deploy(state, environment, commit);
-  return answered({ deploymentId: built.id, commit });
-}
-
-function deploy(
-  state: MockState,
-  environment: EnvironmentDetail,
-  commit: string,
-): EnvironmentDeployment {
-  const environments = state.environments;
-  environments.lastDeployment += 1;
-  const number = environments.lastDeployment;
-  const built: EnvironmentDeployment = {
-    id: `dep-${number}`,
-    number,
-    status: environments.failNextBuild ? "failed" : "succeeded",
-    commit,
+  const built = deploy(state.deployments, {
+    environmentId: environment.id,
     branch: environment.branch,
-    createdAt: new Date().toISOString(),
-  };
-  environments.failNextBuild = false;
-  environment.target = built;
-  if (built.status === "succeeded") {
-    environment.serving = built;
-    environment.state = "live";
-  }
-  return built;
+    serviceIds: targets.map(({ id }) => id),
+    commit,
+    trigger: "promotion",
+  });
+  return answered({ deploymentId: built.id, commit });
 }
 
 /**
@@ -374,31 +318,29 @@ export function pushBranch(
   branch: string,
   commit: string,
 ): void {
-  for (const environments of state.environments.byProject.values()) {
+  for (const { environments } of state.projects) {
     for (const environment of environments) {
-      if (environment.branch === branch) deploy(state, environment, commit);
+      if (environment.branch !== branch) continue;
+      deploy(state.deployments, {
+        environmentId: environment.id,
+        branch,
+        serviceIds: environment.services.map(({ id }) => id),
+        commit,
+        trigger: "push",
+      });
     }
   }
 }
 
 function deleteEnvironment(
-  state: MockState,
-  environments: EnvironmentDetail[],
-  projectId: string,
-  environmentId: string,
+  project: CloudProject,
+  environment: CloudEnvironment,
 ): Reply {
-  const environment = environments.find(({ id }) => id === environmentId);
-  if (!environment) return NOT_FOUND;
   if (environment.isProtected) {
     return refusal(409, "cloud.errors.project.environment_protected");
   }
-  storeEnvironments(
-    state,
-    projectId,
-    environments.filter(
-      ({ id, preview }) =>
-        id !== environmentId && preview?.sourceEnvironmentId !== environmentId,
-    ),
+  project.environments = project.environments.filter(
+    ({ id }) => id !== environment.id,
   );
   return ACCEPTED;
 }
@@ -406,53 +348,60 @@ function deleteEnvironment(
 function withEnvironment(
   answer: (
     state: MockState,
-    environment: EnvironmentDetail,
-    environments: EnvironmentDetail[],
-    projectId: string,
+    project: CloudProject,
+    environment: CloudEnvironment,
     body: string,
   ) => Reply,
 ): AnsweringRoute["answer"] {
-  return withProject((state, environments, projectId, { body, path }) => {
-    const environment = environments.find(({ id }) => id === path[1]);
+  return withProject((state, project, { body, path }) => {
+    const environment = project.environments.find(({ id }) => id === path[1]);
     if (!environment) return NOT_FOUND;
-    return answer(state, environment, environments, projectId, body);
+    return answer(state, project, environment, body);
   });
 }
 
 export const PROJECT_PATH = String.raw`^\/api\/cloud\/projects\/([^/]+)`;
 const ENVIRONMENT = String.raw`${PROJECT_PATH}\/environments\/([^/]+)`;
 
+/** The Cloud API routes of a project's environments. */
 export const ENVIRONMENT_ROUTES: AnsweringRoute[] = [
   {
     method: "GET",
     path: new RegExp(String.raw`${PROJECT_PATH}\/environments$`),
-    answer: withProject((_state, environments) => answered({ environments })),
+    answer: withProject(({ deployments }, { environments }) =>
+      answered({
+        environments: environments.map((environment) =>
+          environmentDetail(deployments, environment),
+        ),
+      }),
+    ),
   },
   {
     method: "POST",
     path: new RegExp(String.raw`${PROJECT_PATH}\/environments$`),
-    answer: withProject((state, environments, projectId, { body }) =>
-      createEnvironment(state, environments, projectId, body),
+    answer: withProject((state, project, { body }) =>
+      createEnvironment(state, project, body),
     ),
   },
   {
     method: "GET",
     path: new RegExp(`${ENVIRONMENT}$`),
-    answer: withEnvironment((_state, environment) => answered(environment)),
+    answer: withEnvironment(({ deployments }, _project, environment) =>
+      answered(environmentDetail(deployments, environment)),
+    ),
   },
   {
     method: "POST",
     path: new RegExp(String.raw`${ENVIRONMENT}\/promotion$`),
-    answer: withEnvironment(
-      (state, environment, _environments, projectId, body) =>
-        promote(state, environment, projectId, body),
+    answer: withEnvironment((state, project, environment, body) =>
+      promote(state, project, environment, body),
     ),
   },
   {
     method: "POST",
     path: new RegExp(String.raw`${ENVIRONMENT}\/deletion$`),
-    answer: withEnvironment((state, environment, environments, projectId) =>
-      deleteEnvironment(state, environments, projectId, environment.id),
+    answer: withEnvironment((_state, project, environment) =>
+      deleteEnvironment(project, environment),
     ),
   },
 ];

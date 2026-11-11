@@ -1,90 +1,107 @@
-import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import { z } from "zod";
 import type { MockState, Reply } from "./mock-cloud-api";
 import {
+  type MockDeployment,
+  replaceDeployments,
+  STATUSES,
+  TERMINAL,
+} from "./mock-cloud-deployments";
+import {
+  type CloudEnvironment,
+  projectOf,
   pushBranch,
-  SEEDED_AT,
   SEEDED_REPOSITORY,
-  storeEnvironments,
 } from "./mock-cloud-environments";
 
-const deploymentSchema = z
-  .object({
-    id: z.string().optional(),
-    number: z.number().int(),
-    status: z
-      .enum([
-        "queued",
-        "building",
-        "checking",
-        "switching",
-        "succeeded",
-        "failed",
-        "cancelled",
-      ])
-      .default("succeeded"),
-    commit: z.string().nullable(),
-    branch: z.string().nullable().default(null),
-    createdAt: z.string().default(SEEDED_AT),
-  })
-  .transform(({ id, ...rest }) => ({
-    ...rest,
-    id: id ?? `dep-${rest.number}`,
-  }));
+/** When the deployments that `POST /__mock/environments` seeds were made, unless they say. */
+const SEEDED_AT = "2026-11-10T08:00:00.000Z";
+
+const deploymentSchema = z.object({
+  id: z.string().optional(),
+  number: z.number().int(),
+  status: z.enum(STATUSES).default("succeeded"),
+  commit: z.string().nullable(),
+  branch: z.string().nullable().default(null),
+  createdAt: z.string().default(SEEDED_AT),
+});
+
+type SeededDeployment = z.infer<typeof deploymentSchema>;
+
+function seeded(
+  environment: CloudEnvironment,
+  { id, number, status, commit, branch, createdAt }: SeededDeployment,
+): MockDeployment {
+  return {
+    id: id ?? `dep-${environment.id}-${number}`,
+    number,
+    environmentId: environment.id,
+    status,
+    trigger: commit === null ? "upload" : "push",
+    commit,
+    branch,
+    createdAt,
+    finishedAt: TERMINAL.has(status) ? createdAt : null,
+    revisions: environment.services.map(({ id: serviceId }) => ({
+      serviceId,
+      revisionId: `rev-${serviceId}-${number}`,
+      number,
+    })),
+  };
+}
 
 const mockEnvironmentSchema = z
   .object({
     id: z.string(),
     name: z.string(),
     branch: z.string().nullable().default(null),
-    state: z
-      .enum(["live", "build", "waiting", "sleep", "failed", "unknown"])
-      .default("live"),
     url: z.string().nullable().default(null),
     isProtected: z.boolean().default(false),
     serving: deploymentSchema.nullable().default(null),
-    target: deploymentSchema.nullable().optional(),
+    target: deploymentSchema.optional(),
     services: z.array(z.string()).default([]),
     repository: z.string().nullable().default(SEEDED_REPOSITORY),
   })
   .transform(
-    ({ target, services, repository, ...environment }): MockEnvironment => ({
-      environment: {
-        ...environment,
-        preview: null,
-        target: target === undefined ? environment.serving : target,
+    ({ serving, target, services, repository, ...fields }): MockEnvironment => {
+      const environment: CloudEnvironment = {
+        ...fields,
         services: services.map((name) => ({
-          id: `svc-${environment.id}-${name}`,
+          id: `svc-${fields.id}-${name}`,
           name,
-          servingRevisionId: null,
-          targetRevisionId: null,
+          repository,
         })),
-      },
-      repository,
-    }),
+      };
+      return {
+        environment,
+        deployments: [serving, target].flatMap((deployment) =>
+          deployment ? [seeded(environment, deployment)] : [],
+        ),
+      };
+    },
   );
 
 interface MockEnvironment {
-  readonly environment: EnvironmentDetail;
-  /** The repository its services build from: `null` for none. */
-  readonly repository: string | null;
+  readonly environment: CloudEnvironment;
+  /** What it served, then what it targets when that differs. */
+  readonly deployments: readonly MockDeployment[];
 }
 
-function storeMockEnvironments(
+function storeEnvironments(
   state: MockState,
   projectId: string,
   parsed: readonly MockEnvironment[],
 ): void {
-  for (const { environment, repository } of parsed) {
-    for (const { id } of environment.services) {
-      if (repository === null) state.environments.sources.delete(id);
-      else state.environments.sources.set(id, repository);
-    }
-  }
-  storeEnvironments(
-    state,
-    projectId,
-    parsed.map(({ environment }) => environment),
+  const project = projectOf(state, projectId);
+  if (!project) throw new Error(`The mock cloud has no project ${projectId}`);
+  const environments = parsed.map(({ environment }) => environment);
+  const replaced = new Set(
+    [...project.environments, ...environments].map(({ id }) => id),
+  );
+  project.environments = environments;
+  replaceDeployments(
+    state.deployments,
+    replaced,
+    parsed.flatMap(({ deployments }) => deployments),
   );
 }
 
@@ -103,18 +120,22 @@ export const environmentControlSchemas = {
 
 /**
  * A durable environment as `POST /__mock/environments` takes it, before its
- * defaults: its services build from `repository`, {@link SEEDED_REPOSITORY}
- * unless it says otherwise, `null` for none.
+ * defaults: it serves `serving` and targets `target`, `serving` unless it
+ * says otherwise, and its services build from `repository`,
+ * {@link SEEDED_REPOSITORY} unless it says otherwise, `null` for none.
  */
 export type MockEnvironmentInput = z.input<typeof mockEnvironmentSchema>;
 
-/** Sets a project's durable environments: what `POST /__mock/environments` does. */
+/**
+ * Sets a project's durable environments and replaces their deployments with
+ * what each serves and targets: what `POST /__mock/environments` does.
+ */
 export function setEnvironments(
   state: MockState,
   projectId: string,
   environments: MockEnvironmentInput[],
 ): void {
-  storeMockEnvironments(
+  storeEnvironments(
     state,
     projectId,
     environments.map((environment) => mockEnvironmentSchema.parse(environment)),
@@ -136,14 +157,14 @@ export const ENVIRONMENT_CONTROLS: [
     (state, body) => {
       const { projectId, environments } =
         environmentControlSchemas.environments.parse(JSON.parse(body));
-      storeMockEnvironments(state, projectId, environments);
+      storeEnvironments(state, projectId, environments);
       return NO_CONTENT;
     },
   ],
   [
     "plan",
     (state, body) => {
-      state.environments.allowance = environmentControlSchemas.plan.parse(
+      state.environmentsPerProject = environmentControlSchemas.plan.parse(
         JSON.parse(body),
       ).environmentsPerProject;
       return NO_CONTENT;
@@ -152,7 +173,7 @@ export const ENVIRONMENT_CONTROLS: [
   [
     "github",
     (state, body) => {
-      state.environments.granted = environmentControlSchemas.github.parse(
+      state.grantedRepositories = environmentControlSchemas.github.parse(
         JSON.parse(body),
       ).repositories;
       return NO_CONTENT;
@@ -161,7 +182,7 @@ export const ENVIRONMENT_CONTROLS: [
   [
     "fail-next-build",
     (state) => {
-      state.environments.failNextBuild = true;
+      state.deployments.failNextBuild = true;
       return NO_CONTENT;
     },
   ],

@@ -45,7 +45,13 @@ import {
   type MockEnvironmentInput,
   setEnvironments,
 } from "./mock-cloud-environment-controls";
-import { defaultEnvironments, pushBranch } from "./mock-cloud-environments";
+import {
+  cloudProjects,
+  DEFAULT_GRANTED_REPOSITORIES,
+  environmentDetail,
+  projectOf,
+  pushBranch,
+} from "./mock-cloud-environments";
 
 export type {
   DeviceDecision,
@@ -98,7 +104,11 @@ export interface MockCloud {
    * @throws When no device code was issued.
    */
   decideDevice(decision: DeviceDecision): void;
-  /** Sets the projects of the workspace. */
+  /**
+   * Sets the projects of the workspace. Their environments build
+   * `env/<name>`, `production` is protected, and their services build from
+   * `acme/acme-shop`.
+   */
   setProjects(projects: MockProject[]): void;
   /** Refuses every token issued so far with a 401. */
   revokeTokens(): void;
@@ -117,9 +127,12 @@ export interface MockCloud {
   setCatalog(entries: ResourcesState["catalog"]): void;
   /** Makes the apply answer 503, as when another apply holds the lock. */
   setApplyBusy(busy: boolean): void;
-  /** The deployments, environments and logs it serves, and their controls. */
+  /** The deployments and logs it serves, and their controls. */
   readonly deployments: MockDeployments;
-  /** Sets the durable environments of a project. */
+  /**
+   * Sets the durable environments of a project, and replaces their
+   * deployments with what each serves and targets.
+   */
   setEnvironments(
     projectId: string,
     environments: MockEnvironmentInput[],
@@ -204,7 +217,7 @@ function initialState(origin: string): MockState {
     devices: new Map(),
     tokens: [],
     acceptedTokens: new Set(),
-    projects: DEFAULT_PROJECTS,
+    projects: cloudProjects(DEFAULT_PROJECTS),
     latency: NO_LATENCY,
     slowDowns: 0,
     resources: createResourcesState(),
@@ -212,7 +225,8 @@ function initialState(origin: string): MockState {
     deployments: createDeploymentState(),
     lostAnswers: 0,
     heldCreations: undefined,
-    environments: defaultEnvironments(),
+    environmentsPerProject: null,
+    grantedRepositories: [...DEFAULT_GRANTED_REPOSITORIES],
   };
 }
 
@@ -246,7 +260,9 @@ const CONTROL_ROUTES = new Map<
   [
     `POST ${CONTROL_PREFIX}projects`,
     (state, body) => {
-      state.projects = controlSchemas.projects.parse(JSON.parse(body)).projects;
+      state.projects = cloudProjects(
+        controlSchemas.projects.parse(JSON.parse(body)).projects,
+      );
       return NO_CONTENT;
     },
   ],
@@ -403,7 +419,6 @@ function holdProjectCreations(state: MockState): () => void {
   };
 }
 
-/** Starts a mock Antelope Cloud API. */
 function environmentMethods(
   state: MockState,
 ): Pick<
@@ -424,13 +439,13 @@ function environmentMethods(
       setEnvironments(state, projectId, environments);
     },
     setEnvironmentAllowance(count) {
-      state.environments.allowance = count;
+      state.environmentsPerProject = count;
     },
     grantRepositories(repositories) {
-      state.environments.granted = repositories;
+      state.grantedRepositories = repositories;
     },
     failNextBuild() {
-      state.environments.failNextBuild = true;
+      state.deployments.failNextBuild = true;
     },
     push(branch, commit) {
       pushBranch(state, branch, commit);
@@ -442,24 +457,27 @@ function environmentMethods(
       return holdProjectCreations(state);
     },
     environmentsOf(projectId) {
-      return structuredClone(state.environments.byProject.get(projectId) ?? []);
+      return (projectOf(state, projectId)?.environments ?? []).map(
+        (environment) => environmentDetail(state.deployments, environment),
+      );
     },
     linkedRepository(projectId) {
-      return state.environments.repositories.get(projectId) ?? null;
+      return projectOf(state, projectId)?.repository ?? null;
     },
     servicesOf(projectId) {
-      const { byProject, sources } = state.environments;
-      return (byProject.get(projectId) ?? []).flatMap(({ name, services }) =>
-        services.map((service) => ({
-          environment: name,
-          service: service.name,
-          repository: sources.get(service.id) ?? null,
-        })),
+      return (projectOf(state, projectId)?.environments ?? []).flatMap(
+        ({ name, services }) =>
+          services.map((service) => ({
+            environment: name,
+            service: service.name,
+            repository: service.repository,
+          })),
       );
     },
   };
 }
 
+/** Starts a mock Antelope Cloud API. */
 export async function startMockCloud(
   options: MockCloudOptions = {},
 ): Promise<MockCloud> {
@@ -510,7 +528,7 @@ export async function startMockCloud(
       }
     },
     setProjects(projects) {
-      state.projects = projects;
+      state.projects = cloudProjects(projects);
     },
     revokeTokens() {
       state.acceptedTokens.clear();

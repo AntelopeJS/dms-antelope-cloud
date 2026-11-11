@@ -224,7 +224,7 @@ test("the owner promotes Staging to Production by a push of env/production, and 
       commit: await originBranch(E2E_PROJECT, PRODUCTION_BRANCH),
     });
     await expect(environmentRow(page, "env/production")).toContainText(
-      `#11 · ${short(commits.staging)}`,
+      `#3 · ${short(commits.staging)}`,
       { timeout: FOLLOWED_DEPLOYMENT_TIMEOUT_MS },
     );
     await saveProof(page, "environments-promoted");
@@ -277,7 +277,7 @@ test("the Overview says what runs where, a failed build, and a project with one 
     await page.reload();
     await expect(valueOf(page, "Project")).toContainText("acme-shop");
     await expect(
-      page.getByText("#11 failed · #2 keeps the traffic"),
+      page.getByText("#3 failed · #2 keeps the traffic"),
     ).toBeVisible();
     await saveProof(page, "overview-failed-build");
   });
