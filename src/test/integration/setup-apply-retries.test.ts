@@ -155,6 +155,10 @@ describe("First-run setup apply, retried", () => {
   for (const [whose, project] of [
     ["that builds from no repository", {}],
     ["in another region", { region: "us-east", repository: GITHUB_REPOSITORY }],
+    [
+      "in the planned region from this repository",
+      { region: "eu-central", repository: GITHUB_REPOSITORY },
+    ],
   ] as const) {
     it(`refuses a project someone else created under the planned name ${whose}, when the answer of the apply's creation is lost`, async () => {
       await signIn(cloud());
