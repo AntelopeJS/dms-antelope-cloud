@@ -170,7 +170,7 @@ The backend tests drive it in process. The e2e run starts it as its own process,
 
 The backend tests of the Resources page need modules to plan for. `ajs module test` takes the module's folder as the project folder and reads the project's modules from the `antelope.config.ts` it finds there, so those suites write one before each test and remove it after (`src/test/helpers/project.ts`). The file is ignored by git. The e2e run reads the playground's own `antelope.config.ts`.
 
-The backend tests can also hold answers back in process, with `setLatency({ device, token })`: the device route's answer, and the answer that hands out a token, arrive that many milliseconds after the mock decided them. They read the variables the mock holds, secret values included, from its `variables` property. In process, `deployments` holds the same controls as `/__mock/deployments/*`, plus `set(deployments)` to replace the story, and records `rollbacks`, `logReads` and the `openStreams`.
+The backend tests can also hold answers back in process, with `setLatency({ device, token })`: the device route's answer, and the answer that hands out a token, arrive that many milliseconds after the mock decided them. They read the variables the mock holds, secret values included, from its `variables` property. In process, `deployments` holds the same controls as `/__mock/deployments/*`, plus `set(deployments)` to replace the story and `setLaterPages(mode)` to make the project route refuse, repeat or empty the pages after the first, and records `rollbacks`, `logReads` and the `openStreams`.
 
 ## Keep non-production hosts out
 

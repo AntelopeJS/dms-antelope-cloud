@@ -205,20 +205,36 @@ async function composedRecords(
   return records.sort(newestFirst);
 }
 
+/**
+ * The project's deployments from the Cloud project route, newest first, up
+ * to {@link MAX_DEPLOYMENTS}. Only the first page's refusal reaches the
+ * caller. A later page that fails, adds nothing or repeats a cursor ends the
+ * list with the pages read so far.
+ */
 async function routeRecords(
   api: CloudApi,
   projectId: string,
 ): Promise<DeploymentRecord[]> {
-  const records: DeploymentRecord[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await api.projectDeployments.list(projectId, {
-      limit: Math.min(PAGE_SIZE, MAX_DEPLOYMENTS - records.length),
-      cursor,
-    });
+  const first = await api.projectDeployments.list(projectId, {
+    limit: PAGE_SIZE,
+  });
+  const records = first.deployments.map(fromRoute);
+  const seen = new Set<string>();
+  let cursor = first.nextCursor;
+  while (
+    cursor !== null &&
+    !seen.has(cursor) &&
+    records.length < MAX_DEPLOYMENTS
+  ) {
+    seen.add(cursor);
+    const limit = Math.min(PAGE_SIZE, MAX_DEPLOYMENTS - records.length);
+    const page = await api.projectDeployments
+      .list(projectId, { cursor, limit })
+      .catch(() => null);
+    if (!page || page.deployments.length === 0) break;
     records.push(...page.deployments.map(fromRoute));
-    cursor = page.nextCursor ?? undefined;
-  } while (cursor !== undefined && records.length < MAX_DEPLOYMENTS);
+    cursor = page.nextCursor;
+  }
   return records;
 }
 

@@ -10,6 +10,7 @@ import {
   feedOf,
   findDeployment,
   type MockDeployment,
+  type LaterPages,
   type MockDeploymentState,
   rollServiceBack,
   TERMINAL,
@@ -190,15 +191,33 @@ function projectDeployments(
     .flatMap(({ id }) => environmentDeployments(state.deployments, id))
     .filter(({ status }) => statuses.length === 0 || statuses.includes(status))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const start = Number(query.get("cursor") ?? 0);
+  const cursor = query.get("cursor");
+  const start = Number(cursor ?? 0);
   const end = start + Number(query.get("limit") ?? DEFAULT_PAGE_SIZE);
-  return {
-    status: 200,
-    body: {
-      deployments: deployments.slice(start, end).map(projectDeployment),
-      nextCursor: end < deployments.length ? String(end) : null,
-    },
+  const page = {
+    deployments: deployments.slice(start, end).map(projectDeployment),
+    nextCursor: end < deployments.length ? String(end) : null,
   };
+  return cursor === null
+    ? { status: 200, body: page }
+    : laterPage(state.deployments.laterPages, cursor, page);
+}
+
+function laterPage(
+  mode: LaterPages,
+  cursor: string,
+  page: { deployments: object[]; nextCursor: string | null },
+): Reply {
+  const pages: Record<LaterPages, () => Reply> = {
+    served: () => ({ status: 200, body: page }),
+    refused: () => ({ status: 400, body: { error: "invalid_cursor" } }),
+    repeated: () => ({ status: 200, body: { ...page, nextCursor: cursor } }),
+    empty: () => ({
+      status: 200,
+      body: { deployments: [], nextCursor: String(Number(cursor) + 1) },
+    }),
+  };
+  return pages[mode]();
 }
 
 function buildsOf(deployment: MockDeployment) {

@@ -68,12 +68,21 @@ export interface MockDeploymentState {
   failingRollbacks: Map<string, number>;
   /** The project route answers 404, as the Cloud does until it ships it. */
   projectRouteMissing: boolean;
+  /** How the project route answers a page after the first. */
+  laterPages: LaterPages;
   logReads: { serviceId: string; lastEventId: string | null }[];
   /** Every rollback asked, answered or not. */
   rollbacks: { serviceId: string; revisionId: string }[];
   /** One entry per stream open now: `progress <id>` or `logs <serviceId>`. */
   openStreams: string[];
 }
+
+/**
+ * How the project route answers a page after the first: as the Cloud should
+ * (`served`), with 400 `invalid_cursor` (`refused`), with the same next
+ * cursor every time (`repeated`), or empty with a next cursor (`empty`).
+ */
+export type LaterPages = "served" | "refused" | "repeated" | "empty";
 
 /**
  * In-process control of the deployments half, `MockCloud.deployments`. The
@@ -97,6 +106,7 @@ export interface MockDeployments {
   failRollbacks(serviceId: string, times: number): void;
   /** Makes the project deployments route answer, or answer 404 as today's Cloud does. */
   setProjectRoute(available: boolean): void;
+  setLaterPages(mode: LaterPages): void;
   readonly logReads: readonly {
     serviceId: string;
     lastEventId: string | null;
@@ -161,6 +171,7 @@ export function createDeploymentState(
     logOutage: false,
     failingRollbacks: new Map(),
     projectRouteMissing: false,
+    laterPages: "served",
     logReads: [],
     rollbacks: [],
     openStreams: [],
@@ -289,6 +300,9 @@ export function deploymentControls(state: MockState): MockDeployments {
     },
     setProjectRoute(available) {
       deployments().projectRouteMissing = !available;
+    },
+    setLaterPages(mode) {
+      deployments().laterPages = mode;
     },
     get logReads() {
       return [...deployments().logReads];

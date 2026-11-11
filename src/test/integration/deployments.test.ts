@@ -117,6 +117,31 @@ describe("Deployments list", () => {
     assert.equal(rows[rows.length - 1]?.name, "#6");
   });
 
+  it("keeps the pages it read when the Cloud refuses a later one, instead of failing the list or falling back", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(105));
+    cloud().deployments.setLaterPages("refused");
+
+    const rows = await readRows();
+
+    assert.equal(rows.length, 100);
+    assert.equal(rows[0]?.name, "#105");
+  });
+
+  it("stops following pages that repeat their cursor or add no deployment", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(105));
+
+    cloud().deployments.setLaterPages("repeated");
+    const repeated = await readRows();
+    cloud().deployments.setLaterPages("empty");
+    const empty = await readRows();
+
+    assert.equal(repeated.length, 105);
+    assert.equal(new Set(repeated.map(({ name }) => name)).size, 105);
+    assert.equal(empty.length, 100);
+  });
+
   it("composes the list from the environments and their histories while the project route answers 404, a history-only deployment included", async () => {
     await connectProject(cloud());
     cloud().deployments.setProjectRoute(false);
