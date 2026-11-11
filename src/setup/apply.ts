@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type { CloudApi, EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import { chooseProject, PROJECT_REFUSALS } from "../connection/actions";
 import { announce, announceProject } from "../connection/announce";
@@ -20,7 +21,12 @@ import {
 import { readPublishedRepository } from "../connection/repository";
 import { type ConnectedConnection, connections } from "../connection/store";
 import { defaultBranch } from "../environments/pipeline";
-import { type ExtraStage, type ProjectDraft, setups } from "./store";
+import {
+  type ExtraStage,
+  type NewProjectDraft,
+  type ProjectDraft,
+  setups,
+} from "./store";
 
 /** What applying the plan did to one thing it names. */
 export type ApplyItem =
@@ -37,16 +43,19 @@ const PLAN_CHANGED = conflict("plan_changed");
 const NO_GITHUB_REMOTE = conflict("no_github_remote");
 const ENVIRONMENT_LIMIT = "cloud.errors.limits.environments_per_project";
 const ENVIRONMENT_NAME_TAKEN = "cloud.errors.project.environment_name_taken";
-const SLUG_TAKEN = "cloud.errors.projects.slug_taken";
 const PROJECT_SLUG_TAKEN = conflict("project_slug_taken");
+const CREATION_IN_PROGRESS = "cloud.errors.projects.creation_in_progress";
+const IN_PROGRESS_WAITS = 5;
+const IN_PROGRESS_WAIT_MS = 1000;
 const REPOSITORY_NOT_VISIBLE = unprocessable("repository_not_visible");
 const NOT_GRANTED = "cloud.errors.projects.repository_not_granted";
 const PRODUCTION = "production";
 
 /**
- * A project creation as AntelopeJS Cloud reads it: the SDK's body, with the
+ * A project creation as the setup sends it: the SDK's body, always with the
  * repository its first service builds from, as `owner/name`, and the branch
- * Production tracks. The SDK's type does not declare them yet.
+ * Production tracks. The key ties a retry to the same body, so neither may be
+ * left out.
  */
 type NewProjectBody = Parameters<CloudApi["createProject"]>[0] & {
   repository: string;
@@ -56,7 +65,9 @@ type NewProjectBody = Parameters<CloudApi["createProject"]>[0] & {
 const PROJECT_CREATION_REFUSALS: CloudRefusals = {
   missing: unprocessable("unknown_project"),
   codes: new Map([
-    [SLUG_TAKEN, PROJECT_SLUG_TAKEN],
+    ["cloud.errors.projects.slug_taken", PROJECT_SLUG_TAKEN],
+    ["cloud.errors.projects.idempotency_key_reused", PROJECT_SLUG_TAKEN],
+    [CREATION_IN_PROGRESS, conflict("project_creation_in_progress")],
     ["cloud.errors.limits.projects_per_workspace", conflict("project_limit")],
     ["cloud.errors.projects.invalid_slug", badRequest("invalid_project_slug")],
     ["cloud.errors.projects.unknown_region", badRequest("unknown_region")],
@@ -71,8 +82,6 @@ const REPOSITORY_REFUSALS: CloudRefusals = {
     [NOT_GRANTED, REPOSITORY_NOT_VISIBLE],
   ]),
 };
-
-type NewProjectDraft = Extract<ProjectDraft, { kind: "new" }>;
 
 /**
  * The page's refusal of a failed call of the apply. When the refusal is that
@@ -92,72 +101,30 @@ async function refusalOf(
   return refuseCloud(tenantId, failure, refusals);
 }
 
-function isSlugTaken(answer: CloudCall<unknown>): boolean {
-  return answer.kind === "refused" && answer.code === SLUG_TAKEN;
+function isInProgress(answer: CloudCall<unknown>): boolean {
+  return answer.kind === "refused" && answer.code === CREATION_IN_PROGRESS;
 }
 
 /**
- * Whether the project under the planned slug may be this plan's, after a
- * creation that gave no value: AntelopeJS Cloud lost the answer of this run's
- * request, or refused the slug while another run's creation may have made
- * it.
+ * Asks AntelopeJS Cloud for the plan's new project under the plan's key. A
+ * lost answer is asked again once, and a creation that AntelopeJS Cloud is
+ * still running is waited for: both resend the same key, so the answer is the
+ * project that key created and never a project someone else holds.
  */
-async function mayBeOwnProject(
-  tenantId: string,
-  slug: string,
-  answer: CloudCall<unknown>,
-): Promise<boolean> {
-  if (answer.kind === "unreachable") return true;
-  if (!isSlugTaken(answer)) return false;
-  const creating = (await setups().read(tenantId))?.creating;
-  return creating?.slug === slug && creating.runs > 1;
-}
-
-/**
- * The project under the planned slug when the connection publishes it
- * already: another run of this plan created and published it while this
- * run's creation was refused for its slug.
- */
-async function publishedMeanwhile(
+async function sendCreation(
   connection: ConnectedConnection,
-  slug: string,
-): Promise<string | undefined> {
-  const now = await connections().read(connection._id);
-  if (now?.state !== "connected" || now.projectId === null) return undefined;
-  const listed = await workspaceProjectId(connection, slug);
-  return listed === now.projectId ? listed : undefined;
-}
-
-async function workspaceProjectId(
-  connection: ConnectedConnection,
-  slug: string,
-): Promise<string | undefined> {
-  const { projects } = await callOrRefuse(
-    connection,
-    (api) => api.listProjects(),
-    PROJECT_REFUSALS,
-  );
-  return projects.find((project) => project.slug === slug)?.id;
-}
-
-async function isPlannedProject(
-  connection: ConnectedConnection,
-  projectId: string,
-  { region }: NewProjectDraft,
-  repository: string,
-): Promise<boolean> {
-  const project = await callOrRefuse(
-    connection,
-    (api) => api.readProject(projectId),
-    PROJECT_REFUSALS,
-  );
-  if (project.region !== region) return false;
-  const builds = await callOrRefuse(
-    connection,
-    (api) => api.projectRepository.read(projectId),
-    REPOSITORY_REFUSALS,
-  );
-  return builds?.toLowerCase() === repository.toLowerCase();
+  body: NewProjectBody,
+  idempotencyKey: string,
+): Promise<CloudCall<{ projectId: string }>> {
+  const send = async (): Promise<CloudCall<{ projectId: string }>> =>
+    callCloud(connection, (api) => api.createProject(body, { idempotencyKey }));
+  let answer = await send();
+  if (answer.kind === "unreachable") answer = await send();
+  for (let wait = 0; wait < IN_PROGRESS_WAITS && isInProgress(answer); wait++) {
+    await sleep(IN_PROGRESS_WAIT_MS);
+    answer = await send();
+  }
+  return answer;
 }
 
 async function createProject(
@@ -166,41 +133,17 @@ async function createProject(
   repository: string,
 ): Promise<string> {
   const tenantId = connection._id;
-  const { slug, region } = draft;
-  if (!(await setups().recordCreation(tenantId, slug))) {
-    throw refuse(PLAN_CHANGED);
-  }
+  const idempotencyKey = await setups().creationKey(tenantId, draft);
+  if (idempotencyKey === undefined) throw refuse(PLAN_CHANGED);
   const body: NewProjectBody = {
-    slug,
-    region,
+    slug: draft.slug,
+    region: draft.region,
     repository,
     branch: defaultBranch(PRODUCTION),
   };
-  const created = await callCloud(connection, (api) => api.createProject(body));
+  const created = await sendCreation(connection, body, idempotencyKey);
   if (created.kind === "ok") return created.value.projectId;
-  const published = isSlugTaken(created)
-    ? await publishedMeanwhile(connection, slug)
-    : undefined;
-  if (
-    published !== undefined &&
-    (await isPlannedProject(connection, published, draft, repository))
-  ) {
-    return published;
-  }
-  const listed = (await mayBeOwnProject(tenantId, slug, created))
-    ? await workspaceProjectId(connection, slug)
-    : undefined;
-  if (listed === undefined) {
-    if (created.kind !== "unreachable") {
-      await setups().forgetCreation(tenantId, slug);
-    }
-    throw await refusalOf(tenantId, created, PROJECT_CREATION_REFUSALS);
-  }
-  if (await isPlannedProject(connection, listed, draft, repository)) {
-    return listed;
-  }
-  await setups().forgetCreation(tenantId, slug);
-  throw refuse(PROJECT_SLUG_TAKEN);
+  throw await refusalOf(tenantId, created, PROJECT_CREATION_REFUSALS);
 }
 
 async function applyProject(
@@ -218,7 +161,6 @@ async function applyProject(
   }
   const createdId = await createProject(connection, draft, repository);
   await connections().setProject(tenantId, createdId);
-  await setups().clearCreation(tenantId);
   await announce(tenantId);
   return { step: "project", projectId: createdId, outcome: "created" };
 }
@@ -310,12 +252,11 @@ async function applyEnvironments(
  * the GitHub repository the module publishes, the link to that repository,
  * then each chosen stage with the services of Production. Each step reads
  * what exists first, so a run after a failed one creates only what is
- * missing. The project a run of this plan asked for is published once
- * AntelopeJS Cloud holds it in the planned region, building from this
- * repository, and a stage another run created is taken as it is, so a run
- * whose answer was lost and a double-submitted apply both converge on one
- * project. A project someone else created under the planned name is refused,
- * and so is one met after AntelopeJS Cloud refused the plan's last creation. A
+ * missing. Every run of the plan creates its new project under one stored
+ * `Idempotency-Key`, and publishes only the project AntelopeJS Cloud answers
+ * for that key. A stage another run created is taken as it is. So a run whose
+ * answer was lost and a double-submitted apply both converge on one project,
+ * and a project someone else created under the planned name is refused. A
  * stage the plan does not include is reported, and the run goes on.
  *
  * @returns What each step did, in order.

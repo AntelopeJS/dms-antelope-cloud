@@ -218,6 +218,50 @@ describe("First-run setup apply, retried", () => {
   });
 });
 
+describe("First-run setup apply, while AntelopeJS Cloud is still creating the project", () => {
+  const cloud = withMockCloud();
+
+  beforeEach(newGitHubRepository);
+
+  it("answers both runs of a double-submitted apply while AntelopeJS Cloud is still creating the project, and the workspace holds one project", async () => {
+    await signIn(cloud());
+    await planNewProject();
+
+    const answers = await applyTwiceAtOnce(cloud());
+
+    assert.deepEqual(
+      [
+        answers.map((answer) => answer.slice(0, 3)),
+        (await workspaceSlugs(cloud())).filter((slug) => slug === SLUG),
+      ],
+      [["200", "200"], [SLUG]],
+      answers.join(" | "),
+    );
+  });
+
+  it("says AntelopeJS Cloud is still creating the project when another run's creation outlasts the apply's wait", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    const release = cloud().holdProjectCreations();
+    const first = postTo("setup", "/apply");
+    await eventually(
+      async () => cloud().requests.filter((key) => key === CREATION).length,
+      (count) => count === 1,
+    );
+
+    const second = await described(await postTo("setup", "/apply"));
+    release();
+
+    assert.deepEqual(
+      [second, (await first).status],
+      [
+        "409 AntelopeJS Cloud is still creating this project. Apply the plan again in a moment.",
+        200,
+      ],
+    );
+  });
+});
+
 describe("First-run setup apply, after the plan's project was published", () => {
   const cloud = withMockCloud();
 
