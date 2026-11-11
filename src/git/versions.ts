@@ -178,6 +178,17 @@ export function publishedReleases(
   );
 }
 
+/** The number of the newest published version whose tagged commit is `commit`, else `null`. */
+export function publishedVersionOf(
+  snapshot: RepositorySnapshot,
+  commit: string,
+): number | null {
+  return (
+    publishedReleases(snapshot).find((release) => release.commit === commit)
+      ?.number ?? null
+  );
+}
+
 /** Every published version of the repository, newest first. */
 export function listVersions(snapshot: RepositorySnapshot): VersionSummary[] {
   const environments = listEnvironments(snapshot);
