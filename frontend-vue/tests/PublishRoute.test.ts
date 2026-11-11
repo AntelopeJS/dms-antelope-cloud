@@ -151,7 +151,7 @@ describe('PublishRoute', () => {
 			},
 		})
 		expect(cloudSteps(wrapper)).toEqual([
-			'provision skipped Provision resources Not needed',
+			'provision skipped Provision resources Skipped',
 			'build done Build image Done',
 			'health running Health check In progress',
 			'switch todo Switch traffic Waiting',

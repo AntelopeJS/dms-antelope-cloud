@@ -51,7 +51,7 @@ describe('publish state', () => {
 				({ id, state, detail }) => `${id} ${state} ${detail}`,
 			),
 		).toEqual([
-			'provision skipped Not needed',
+			'provision skipped Skipped',
 			'build running In progress',
 			'health todo Waiting',
 			'switch todo Waiting',

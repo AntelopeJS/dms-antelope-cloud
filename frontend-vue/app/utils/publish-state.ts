@@ -58,7 +58,7 @@ const CLOUD_DETAILS: Record<StepState, string> = {
 	todo: 'Waiting',
 	running: 'In progress',
 	done: 'Done',
-	skipped: 'Not needed',
+	skipped: 'Skipped',
 	failed: 'Failed',
 }
 
