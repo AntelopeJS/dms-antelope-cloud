@@ -187,7 +187,7 @@ function start(): void {
 }
 
 onMounted(() => {
-	watch(() => [environment.value?.id, service.value?.id], start, {
+	watch([() => environment.value?.id, () => service.value?.id], start, {
 		immediate: true,
 	})
 })

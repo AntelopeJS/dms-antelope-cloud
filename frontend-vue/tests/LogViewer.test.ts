@@ -33,7 +33,8 @@ function line(message: string, level = 'info') {
 
 async function mountViewer(environment: string) {
 	const requests: SseRequest[] = []
-	vi.stubGlobal('useApiData', () => ({ data: ref(SOURCES) }))
+	const sources = ref(SOURCES)
+	vi.stubGlobal('useApiData', () => ({ data: sources }))
 	vi.stubGlobal('useDmsRoute', () => ({ query: { environment } }))
 	vi.stubGlobal('useDmsRuntimeConfig', () => ({
 		public: { dms: { baseURL: 'http://api.test' } },
@@ -44,7 +45,7 @@ async function mountViewer(environment: string) {
 	})
 	const wrapper = mount(LogViewer, { props: PROPS })
 	await flushPromises()
-	return { wrapper, requests }
+	return { wrapper, requests, sources }
 }
 
 function lines(wrapper: Awaited<ReturnType<typeof mountViewer>>['wrapper']) {
@@ -69,6 +70,15 @@ describe('AntelopeCloudLogViewer', () => {
 		expect(lines(wrapper)).toHaveLength(1)
 		expect(lines(wrapper)[0]).toContain('Listening on port 3000')
 		expect(wrapper.find('[data-testid="log-live"]').exists()).toBe(true)
+	})
+
+	it('keeps its one stream when the sources answer again with the same environment and service', async () => {
+		const { requests, sources } = await mountViewer('env-production')
+
+		sources.value = structuredClone(SOURCES)
+		await flushPromises()
+
+		expect(requests).toHaveLength(1)
 	})
 
 	it('offers a service switch only for an environment that runs more than one service', async () => {
