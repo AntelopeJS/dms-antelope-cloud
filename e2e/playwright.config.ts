@@ -19,6 +19,7 @@ const ROOT = resolve(__dirname, "..");
  */
 export default defineConfig({
   testDir: ".",
+  globalSetup: "./warm-up.ts",
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI
