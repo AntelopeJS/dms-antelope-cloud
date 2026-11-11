@@ -95,7 +95,7 @@ export function cloudProjects(
       id,
       name,
       branch: `env/${name}`,
-      url: null,
+      url: `https://${name}.acme-shop.example.test`,
       isProtected: name === "production",
       services: services.map((service) => ({
         id: service.id,

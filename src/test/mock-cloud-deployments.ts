@@ -1,5 +1,10 @@
 import { z } from "zod";
 import type { MockState, Reply } from "./mock-cloud-api";
+import {
+  type CommitPush,
+  commitPushSchema,
+  deployCommit,
+} from "./mock-cloud-commits";
 import { createFeed, type MockFeed } from "./mock-cloud-feed";
 import { DEFAULT_DEPLOYMENTS, DEFAULT_LOGS } from "./mock-cloud-story";
 
@@ -102,6 +107,8 @@ export interface MockDeployments {
   set(deployments: MockDeployment[]): void;
   /** Moves a deployment to `status`; its open progress streams hear it. */
   advance(deploymentId: string, status: MockStatus): void;
+  /** Starts a queued deployment of a pushed commit and answers its id. */
+  deployCommit(push: CommitPush): string;
   /** Appends a line to a service's logs; its open log streams get it. */
   log(serviceId: string, line: { level: string; message: string }): void;
   /** Ends a service's log streams for good, with the Cloud's `end` event. */
@@ -356,6 +363,9 @@ export function deploymentControls(state: MockState): MockDeployments {
     advance(deploymentId, status) {
       advance(deployments(), deploymentId, status);
     },
+    deployCommit(push) {
+      return deployCommit(state, push);
+    },
     log(serviceId, line) {
       feedOf(deployments().logs, serviceId).push({
         at: new Date().toISOString(),
@@ -435,6 +445,17 @@ export const DEPLOYMENT_CONTROLS = new Map<
       deploymentControls(state).advance(deploymentId, status);
       return NO_CONTENT;
     },
+  ],
+  [
+    "POST /__mock/deployments/commit",
+    (state, body) => ({
+      status: 200,
+      body: {
+        deploymentId: deploymentControls(state).deployCommit(
+          commitPushSchema.parse(JSON.parse(body)),
+        ),
+      },
+    }),
   ],
   [
     "POST /__mock/deployments/log",
