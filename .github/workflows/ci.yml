@@ -72,7 +72,13 @@ jobs:
             ~/.cache/ms-playwright
           key: e2e-${{ runner.os }}-${{ hashFiles('playground/antelope.config.ts', 'playground/antelope-lock/**', 'src/test/stack.ts', 'pnpm-lock.yaml', 'frontend-vue/pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      - name: Install Chromium and its system packages
+        run: |
+          if timeout 240 pnpm exec playwright install --with-deps chromium; then
+            exit 0
+          fi
+          echo "::warning::Chromium's system packages did not install (the package mirrors of the runner did not answer): installing the browser alone"
+          pnpm exec playwright install chromium
       - run: pnpm e2e
       - if: failure()
         uses: actions/upload-artifact@v4
