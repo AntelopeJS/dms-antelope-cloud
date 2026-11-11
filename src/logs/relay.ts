@@ -111,6 +111,30 @@ async function forward(
   return null;
 }
 
+/**
+ * `write`, plus a `live` status before the first line a sleeping service
+ * prints at or after `since`: the lines it printed before still arrive while
+ * it sleeps, and a newer one means it woke.
+ */
+function wakingWrite(
+  opened: LogFrame,
+  since: number,
+  write: (frame: LogFrame) => void,
+): (frame: LogFrame) => void {
+  let sleeping = opened.kind === "status" && opened.status === "sleeping";
+  return (frame) => {
+    if (
+      sleeping &&
+      frame.kind === "line" &&
+      Date.parse(frame.line.at) >= since
+    ) {
+      sleeping = false;
+      write({ kind: "status", status: "live" });
+    }
+    write(frame);
+  };
+}
+
 async function streamLogs(
   api: CloudApi,
   relay: LogRelay,
@@ -164,13 +188,15 @@ export async function relayLogs(relay: LogRelay): Promise<void> {
     if (!closed.aborted) out.write(": keep-alive\n\n");
   }, KEEPALIVE_MS);
   try {
+    const since = Date.now();
     const opened: LogFrame = {
       kind: "status",
       status: (await isSleeping(relay)) ? "sleeping" : "live",
     };
+    const relayed = wakingWrite(opened, since, write);
     const read = await readCloud(
       relay.connection,
-      (api) => streamLogs(api, relay, opened, write),
+      (api) => streamLogs(api, relay, opened, relayed),
       { signal: closed },
     );
     const end = read.kind === "ok" ? read.value : READ_ENDS[read.kind];

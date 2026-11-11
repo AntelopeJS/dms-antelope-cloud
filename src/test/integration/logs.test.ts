@@ -101,20 +101,6 @@ describe("Logs page stream", () => {
     assert.deepEqual(open, []);
   });
 
-  it("says sleeping before any line while every replica is scaled to zero", async () => {
-    await connectProject(cloud());
-    cloud().deployments.setSleeping(WEB, true);
-
-    const stream = await openStream(STREAM);
-    const frames = await stream.until((shown) => lineCount(shown) === 2);
-    stream.close();
-
-    assert.deepEqual(story(frames).slice(0, 2), [
-      "status sleeping",
-      "1 Listening on port 3000",
-    ]);
-  });
-
   it("ends with not-deployed for a service the Cloud runs nothing on", async () => {
     await connectProject(cloud());
     cloud().deployments.set([]);
@@ -178,6 +164,44 @@ describe("Logs page stream", () => {
 
     assert.equal(answer.status, 404);
     assert.deepEqual(cloud().deployments.logReads, []);
+  });
+});
+
+describe("Logs page sleeping", () => {
+  const cloud = withMockCloud();
+
+  it("says sleeping before any line while every replica is scaled to zero", async () => {
+    await connectProject(cloud());
+    cloud().deployments.setSleeping(WEB, true);
+
+    const stream = await openStream(STREAM);
+    const frames = await stream.until((shown) => lineCount(shown) === 2);
+    stream.close();
+
+    assert.deepEqual(story(frames).slice(0, 2), [
+      "status sleeping",
+      "1 Listening on port 3000",
+    ]);
+  });
+
+  it("says live once a sleeping service prints a line after the stream opened, not for the lines it printed before", async () => {
+    await connectProject(cloud());
+    cloud().deployments.setSleeping(WEB, true);
+
+    const stream = await openStream(STREAM);
+    await stream.until((frames) => lineCount(frames) === 2);
+    cloud().deployments.setSleeping(WEB, false);
+    cloud().deployments.log(WEB, { level: "info", message: "Woke up" });
+    const frames = await stream.until((shown) => lineCount(shown) === 3);
+    stream.close();
+
+    assert.deepEqual(story(frames), [
+      "status sleeping",
+      "1 Listening on port 3000",
+      "2 Slow query on orders took 812 ms",
+      "status live",
+      "3 Woke up",
+    ]);
   });
 });
 
