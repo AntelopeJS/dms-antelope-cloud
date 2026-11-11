@@ -134,7 +134,9 @@ test.afterEach(async ({ page }) => {
     .getByRole("dialog")
     .getByRole("button", { name: "Sign out" })
     .click();
-  await expect(page.getByText("Not connected to Antelope Cloud")).toBeVisible();
+  await expect(
+    page.getByText("Not connected to AntelopeJS Cloud"),
+  ).toBeVisible();
 });
 
 test("the owner sees the Redis the version adds, publishes it, and follows AntelopeJS Cloud to live without a reload", async ({
