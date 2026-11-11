@@ -2,6 +2,7 @@ import type {
 	ChangesSummary,
 	ChipState,
 	CloudStepId,
+	EnvironmentLive,
 	PublishEnvironment,
 	PublishJob,
 	PublishStep,
@@ -276,4 +277,20 @@ export function refusalOf(error: unknown): Refusal | undefined {
 	if (typeof body !== 'object' || body === null || !('refusal' in body))
 		return undefined
 	return isRefusal(body.refusal) ? body.refusal : undefined
+}
+
+/** How the "What's live" widget reads the routes it polls. */
+export const LIVE_POLL_MS = 15_000
+
+/** The badge of an environment's state in the "What's live" widget. */
+export const LIVE_BADGES: Record<
+	EnvironmentLive['state'],
+	{ label: string; color: 'success' | 'info' | 'neutral' | 'error' | 'warning' }
+> = {
+	live: { label: 'Live', color: 'success' },
+	building: { label: 'Building', color: 'info' },
+	sleeping: { label: 'Sleeping', color: 'neutral' },
+	failed: { label: 'Failed', color: 'error' },
+	waiting: { label: 'Waiting', color: 'warning' },
+	unknown: { label: 'Unknown', color: 'neutral' },
 }

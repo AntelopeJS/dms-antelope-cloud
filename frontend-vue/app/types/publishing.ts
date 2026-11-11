@@ -131,3 +131,19 @@ export interface PublishNote {
 	icon?: string
 	actions?: { label: string; to?: string }[]
 }
+
+/** One environment and what it serves, for the "What's live" widget. */
+export interface EnvironmentLive {
+	id: string
+	name: string
+	label: string
+	version: string | null
+	state: 'live' | 'building' | 'sleeping' | 'failed' | 'waiting' | 'unknown'
+	url: string | null
+	logsUrl: string
+}
+
+/** What the "What's live" widget's route answers. */
+export type EnvironmentsLive =
+	| { state: 'unavailable'; message: string }
+	| { state: 'ok'; environments: EnvironmentLive[] }
