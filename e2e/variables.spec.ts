@@ -15,21 +15,26 @@ test.beforeAll(async ({ playwright }) => {
   await request.dispose();
 });
 
+const OVERVIEW = "/modules/antelope-cloud/overview";
+
+/** Signs the workspace out when an earlier spec left it signed in, then returns to the overview. */
 async function signOutIfConnected(page: Page): Promise<void> {
   await page.getByRole("link", { name: "Connection" }).click();
   const signOut = page.getByRole("button", { name: "Sign out" });
   await expect(
     page.getByRole("button", { name: "Connect", exact: true }).or(signOut),
   ).toBeVisible();
-  if (!(await signOut.isVisible())) return;
-  await signOut.click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Sign out" })
-    .click();
-  await expect(
-    page.getByRole("button", { name: "Connect", exact: true }),
-  ).toBeVisible();
+  if (await signOut.isVisible()) {
+    await signOut.click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Sign out" })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Connect", exact: true }),
+    ).toBeVisible();
+  }
+  await page.goto(OVERVIEW);
 }
 
 const PLAYGROUND_HARDCODED = [
