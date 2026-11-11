@@ -183,6 +183,75 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		expect(cloudReads()).toBe(6)
 	})
 
+	it('counts only failed reads in a row: a good read between them starts the count again', async () => {
+		installDms({ data: summary() })
+		const fail = new Error('502')
+		cloudAnswers(
+			following('running'),
+			fail,
+			fail,
+			fail,
+			fail,
+			following('running'),
+			fail,
+			fail,
+			fail,
+			fail,
+			following('running'),
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+
+		await vi.advanceTimersByTimeAsync(10 * 2000)
+
+		expect(cloudReads()).toBe(11)
+		expect(wrapper.find('[data-testid="publish-cloud-lost"]').exists()).toBe(
+			false,
+		)
+		expect(heading(wrapper)).toBe('Publishing')
+	})
+
+	it('reads the steps of a replaced publish no more once the next publish starts', async () => {
+		installDms({ data: summary() })
+		const posted = [PUSHED, NEXT_RUNNING]
+		dms.authFetch.mockImplementation(
+			async (url: string, options?: { method?: string }) => {
+				if (options?.method === 'POST') return { job: posted.shift() }
+				if (url === PROPS.statusUrl) return { job: NEXT_RUNNING }
+				return following('running')
+			},
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+		expect(cloudReads()).toBe(1)
+		await wrapper.find('[role="dialog"] button').trigger('click')
+
+		await publish(wrapper)
+		await vi.advanceTimersByTimeAsync(10_000)
+
+		expect(cloudReads()).toBe(1)
+	})
+
+	it('stops following the publish before once it shows a publish started elsewhere', async () => {
+		const stub = installDms({ data: summary() })
+		dms.authFetch.mockImplementation(
+			async (url: string, options?: { method?: string }) => {
+				if (options?.method === 'POST') return { job: PUSHED }
+				if (url === PROPS.statusUrl) return { job: NEXT_RUNNING }
+				return following('running')
+			},
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+		expect(cloudReads()).toBe(1)
+
+		stub.data.value = summary({ job: NEXT_RUNNING })
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(10_000)
+
+		expect(cloudReads()).toBe(1)
+	})
+
 	it('keeps following through an answer that AntelopeJS Cloud did not answer, with the steps it last reported on screen', async () => {
 		installDms({ data: summary() })
 		cloudAnswers(following('running'), UNREACHABLE, following('live'))
