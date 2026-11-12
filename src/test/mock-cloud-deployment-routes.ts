@@ -203,9 +203,11 @@ function deploymentDetail(deployment: MockDeployment) {
     failure:
       deployment.status === "failed"
         ? {
-            key: failedBuild
-              ? "deployment.build_failed"
-              : "deployment.health_check_failed",
+            key:
+              deployment.failureKey ??
+              (failedBuild
+                ? "deployment.build_failed"
+                : "deployment.health_check_failed"),
           }
         : null,
     builds: buildsOf(deployment),

@@ -45,6 +45,8 @@ export interface MockDeployment {
   revisions: { serviceId: string; revisionId: string; number: number }[];
   /** The summary of a failed build; the build succeeded when absent. */
   buildFailure?: string;
+  /** The key AntelopeJS Cloud ends it with when it failed for a reason of the Cloud's own; a made-up one when absent. */
+  failureKey?: string;
   queuePosition?: number;
 }
 
