@@ -48,6 +48,7 @@
 			"repository_not_visible": "AntelopeJS Cloud can't see this repository yet: install the AntelopeJS Cloud GitHub App on it, then apply the plan again.",
 			"resources": {
 				"apply_in_progress": "AntelopeJS Cloud is already applying resources to this environment. Try again in a moment.",
+				"connect_failed": "The databases run, but AntelopeJS Cloud refused a variable that connects the app to one of them. Connect it again from the Resources page.",
 				"over_database_limit": "This environment would pass the database limit of its plan. Remove a database or upgrade the plan.",
 				"over_service_limit": "This environment would pass the service limit of its plan. Remove a service or upgrade the plan.",
 				"preview_environment": "A preview environment cannot run databases on the Free plan. Upgrade the plan or apply to another environment.",

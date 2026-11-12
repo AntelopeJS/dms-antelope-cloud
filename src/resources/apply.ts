@@ -13,6 +13,11 @@ import {
 import { announce } from "../connection/announce";
 import { readCloud } from "../connection/cloud";
 import type { StoredConnection } from "../connection/store";
+import {
+  type ProjectConfig,
+  readProjectConfig,
+} from "../variables/project-config";
+import { connect, plannedConnections } from "./connect";
 import { readProjectModules } from "./modules";
 import { PLAN_REFUSALS, refusalOfCloudKey } from "./refusals";
 import { pickEnvironment } from "./read";
@@ -26,7 +31,8 @@ type ApplyAnswer =
   | { kind: "applied" }
   | { kind: "refused"; refusal: ResourcePlanRefusal }
   | { kind: "busy" }
-  | { kind: "missing" };
+  | { kind: "missing" }
+  | { kind: "unconnected" };
 
 const NO_PROJECT_CHOSEN = badRequest("project_required");
 
@@ -36,7 +42,52 @@ const APPLY_REFUSALS = {
     status: HTTP_UNPROCESSABLE,
     error: "resources.unknown_environment",
   },
-} as const satisfies Record<"busy" | "missing", Refusal>;
+  unconnected: { status: HTTP_CONFLICT, error: "resources.connect_failed" },
+} as const satisfies Record<"busy" | "missing" | "unconnected", Refusal>;
+
+const CLIENT_ERRORS = { from: 400, to: 499 };
+const HTTP_UNAUTHORIZED = 401;
+
+/** An environment of the project and the ids of its services. */
+interface EnvironmentServices {
+  readonly id: string;
+  readonly services: readonly { readonly id: string }[];
+}
+
+/**
+ * Connects the apps of an environment to its databases: each app service
+ * gets the variables it lacks, following what its databases publish.
+ * A variable AntelopeJS Cloud refuses leaves the databases as they are, and
+ * reads as `unconnected`.
+ */
+async function tryConnect(
+  api: CloudApi,
+  projectId: string,
+  environment: EnvironmentServices,
+  config: ProjectConfig,
+): Promise<ApplyAnswer> {
+  try {
+    const [{ resources }, { variables }] = await Promise.all([
+      api.environmentResources(projectId, environment.id),
+      api.listVariables(projectId, environment.id),
+    ]);
+    const serviceIds = environment.services.map(({ id }) => id);
+    const { missing } = plannedConnections(
+      { resources, serviceIds, variables },
+      config,
+    );
+    await connect(api, missing);
+    return { kind: "applied" };
+  } catch (error) {
+    const isRefused =
+      error instanceof CloudApiError &&
+      error.status !== HTTP_UNAUTHORIZED &&
+      error.status >= CLIENT_ERRORS.from &&
+      error.status <= CLIENT_ERRORS.to;
+    if (!isRefused) throw error;
+    return { kind: "unconnected" };
+  }
+}
 
 async function tryApply(
   api: CloudApi,
@@ -73,8 +124,11 @@ function refusalOf(answer: Exclude<ApplyAnswer, { kind: "applied" }>): Refusal {
  * Asks AntelopeJS Cloud, signed in with the tenant's stored token, to create
  * the databases the running project's modules need on an environment, named
  * by name or id, or the project's first one. Cloud computes the plan again
- * and refuses before any write when it cannot be applied. The tenant's open
- * Resources pages then read again.
+ * and refuses before any write when it cannot be applied. The environment's
+ * apps are then connected to its databases, those it ran before included:
+ * each gets the variable the project's `envOverrides` feed the module's
+ * address from, following the connection variable the database publishes.
+ * The tenant's open Resources pages then read again.
  *
  * @throws The refusal to answer with, as an `HTTPResult` whose message is an
  * i18n key the dashboard translates.
@@ -87,18 +141,24 @@ export async function applyResources(
   if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
   const { projectId } = stored;
   if (projectId === null) throw refuse(NO_PROJECT_CHOSEN);
-  const { packages } = await readProjectModules();
+  const [{ packages }, config] = await Promise.all([
+    readProjectModules(),
+    readProjectConfig(),
+  ]);
   const outcome = await readCloud(stored, async (api): Promise<ApplyAnswer> => {
     const project = await api.readProject(projectId);
     const environment = pickEnvironment(project.environments, requested);
     if (!environment) return { kind: "missing" };
-    return tryApply(api, projectId, environment.id, packages);
+    const applied = await tryApply(api, projectId, environment.id, packages);
+    return applied.kind === "applied"
+      ? tryConnect(api, projectId, environment, config)
+      : applied;
   });
   if (outcome.kind === "revoked") await announce(tenantId);
   if (outcome.kind === "missing") throw refuse(APPLY_REFUSALS.missing);
   if (outcome.kind !== "ok") {
     throw refuse(cloudRefusal(outcome, APPLY_REFUSALS));
   }
-  if (outcome.value.kind !== "applied") throw refuse(refusalOf(outcome.value));
   await announceResources(tenantId);
+  if (outcome.value.kind !== "applied") throw refuse(refusalOf(outcome.value));
 }

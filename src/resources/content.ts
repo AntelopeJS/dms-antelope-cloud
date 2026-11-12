@@ -3,6 +3,7 @@ import type {
   BannerContent,
 } from "@antelopejs/interface-dms/base/banner";
 import type { NavCardItem } from "@antelopejs/interface-dms/base/nav-card-grid";
+import type { Connection, Unfed } from "./connect";
 import { dependencies } from "./format";
 import type { ResourcesRead } from "./read";
 import { environmentRoute, RESOURCES_ROUTES, resourcesPageUrl } from "./routes";
@@ -32,11 +33,53 @@ export function unknownEnvironmentTexts(requested: string) {
   };
 }
 
+function unique(values: readonly string[]): string[] {
+  return [...new Set(values)];
+}
+
+function connectBanner(
+  environment: string,
+  missing: readonly Connection[],
+): BannerContent {
+  const databases = unique(missing.map(({ database }) => database.label));
+  const variables = unique(missing.map(({ variable }) => variable));
+  const one = variables.length === 1;
+  return {
+    tone: "info",
+    icon: "i-ph-plugs",
+    title: `${databases.join(", ")} on ${environment} ${databases.length === 1 ? "isn't" : "aren't"} connected to the app`,
+    description: `The app does not receive ${variables.join(", ")} yet. Connect, and AntelopeJS Cloud sets ${one ? "it" : "them"} from what the database publishes and keeps ${one ? "it" : "them"} current; the next deployment reads ${one ? "it" : "them"}.`,
+    actions: [
+      {
+        label: "Connect",
+        icon: "i-ph-plugs-connected",
+        target: {
+          type: "api",
+          url: environmentRoute(RESOURCES_ROUTES.apply, environment),
+          method: "POST",
+          successMessage: "Database connected",
+        },
+      },
+    ],
+  };
+}
+
+function unfedBanner([first]: readonly [Unfed, ...Unfed[]]): BannerContent {
+  return {
+    tone: "warning",
+    icon: "i-ph-plugs",
+    title: `Nothing carries the address of ${first.database.label} into the app`,
+    description: `antelope.config.ts has no envOverrides entry that feeds ${first.path}. Add one, such as ${first.suggestion}: "${first.path}", and AntelopeJS Cloud sets it from the database.`,
+  };
+}
+
 /**
  * The call to action at the top of the page: how many dependencies of the
  * environment are not running yet, and the plan to review. On a plan Cloud
- * refuses, it warns that they cannot be created. `null` when the plan creates
- * nothing.
+ * refuses, it warns that they cannot be created. Once they all run, it says
+ * which database the app is not connected to, with the action that connects
+ * it, or the `envOverrides` line whose absence leaves a database unreachable.
+ * `null` when the plan creates nothing and every database is connected.
  */
 export function resourcesBanner(read: ResourcesRead): BannerContent | null {
   if (read.kind === "unknown_environment") {
@@ -46,9 +89,15 @@ export function resourcesBanner(read: ResourcesRead): BannerContent | null {
       ...unknownEnvironmentTexts(read.requested),
     };
   }
-  if (read.kind !== "ok" || read.plan.create.length === 0) return null;
+  if (read.kind !== "ok") return null;
   const { name } = read.environment;
   const { length } = read.plan.create;
+  if (length === 0) {
+    const { missing, unfed } = read.connections;
+    if (missing.length > 0) return connectBanner(name, missing);
+    const [first, ...others] = unfed;
+    return first ? unfedBanner([first, ...others]) : null;
+  }
   const count = dependencies(length);
   if (!read.plan.canApply) {
     return {
