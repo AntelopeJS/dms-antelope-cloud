@@ -1,7 +1,7 @@
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { z } from "zod";
 import type { MockCloud } from "../mock-cloud";
-import type { MockVariable } from "../mock-cloud-variables";
+import type { MockVariable, VariablesState } from "../mock-cloud-variables";
 import { callApi, ownerToken } from "./api";
 import { postRoute, signIn } from "./connection";
 
@@ -26,6 +26,25 @@ export async function connectProject(mock: MockCloud): Promise<void> {
   await signIn(mock);
   const chosen = await postRoute("/project", { projectId: PROJECT_ID });
   if (!chosen.ok) throw new Error(`Choose project answered ${chosen.status}`);
+}
+
+/**
+ * Changes how the mock holds and answers its variables: the fields `patch`
+ * names, the rest as it is.
+ */
+export async function patchVariables(
+  mock: MockCloud,
+  patch: Partial<Pick<VariablesState, "revealSecrets" | "refusedKey">>,
+): Promise<void> {
+  const state = await fetch(`${mock.origin}/__mock/variables`);
+  const patched = await fetch(`${mock.origin}/__mock/variables`, {
+    method: "POST",
+    body: JSON.stringify({
+      ...z.record(z.unknown()).parse(await state.json()),
+      ...patch,
+    }),
+  });
+  if (!patched.ok) throw new Error("The mock did not take its variables");
 }
 
 export async function readText(route: string): Promise<string> {

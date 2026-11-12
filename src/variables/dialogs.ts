@@ -62,13 +62,23 @@ function blocked(text: DialogText): ConfirmDialogSerialized {
   return serializeConfirmDialog({ ...text, blocked: true });
 }
 
+/** The dialog of an action the page cannot run: why it cannot read the project. */
+export function unavailableDialog(
+  kind: Exclude<VariablesRead["kind"], "ok">,
+): ConfirmDialogSerialized {
+  return blocked(UNAVAILABLE[kind]);
+}
+
 function where(row: VariableRow): string {
   if (row.feeds.length > 0) {
     return `Feeds ${names(row.feeds)} on ${row.environmentName}.`;
   }
-  return row.state === "missing"
+  if (row.state !== "missing") {
+    return `Set on ${row.serviceName} on ${row.environmentName}.`;
+  }
+  return row.serviceName === undefined
     ? `Not set on ${row.environmentName}.`
-    : `Set on ${row.serviceName} on ${row.environmentName}.`;
+    : `${row.serviceName} reads it and does not hold it on ${row.environmentName}.`;
 }
 
 function secretValueField(): FormField {
@@ -131,6 +141,15 @@ const VALUE_DIALOGS: DialogTable = {
     ],
   }),
   missing: (row, read) => {
+    if (row.serviceName !== undefined) {
+      return {
+        title: `Set ${row.key} on ${row.serviceName}`,
+        description: where(row),
+        icon: "i-ph-lock-key",
+        confirmLabel: "Save secret",
+        fields: [secretValueField(), secretFlagField()],
+      };
+    }
     const services =
       read.environments.find(({ id }) => id === row.environmentId)?.services ??
       [];

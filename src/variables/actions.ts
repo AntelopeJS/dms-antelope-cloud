@@ -6,7 +6,8 @@ import { type CloudRead, readCloud } from "../connection/cloud";
 import { connections } from "../connection/store";
 import { parseRef, type RowRef, variableKeySchema } from "./model";
 
-interface Refusal {
+/** Why a route of the Variables page refuses a request. */
+export interface Refusal {
   readonly status: number;
   readonly error: string;
 }
@@ -87,11 +88,22 @@ export function parseValueBody(body: unknown): ValueBody | undefined {
   return valueBodySchema.safeParse(body).data;
 }
 
-type Outcome = "written" | Refusal;
+/** What a write to the project did: it went through, or why it is refused. */
+export type Outcome = "written" | Refusal;
 
-type ProjectWrite = (api: CloudApi, projectId: string) => Promise<Outcome>;
+/** A write to the project the tenant publishes, with the Cloud API signed in. */
+export type ProjectWrite = (
+  api: CloudApi,
+  projectId: string,
+) => Promise<Outcome>;
 
-async function send(write: () => Promise<void>): Promise<Outcome> {
+/**
+ * Sends one write of a variable: `written`, or the refusal of a write
+ * AntelopeJS Cloud refuses.
+ *
+ * @throws What is not such a refusal: a revoked token, or no answer
+ */
+export async function send(write: () => Promise<void>): Promise<Outcome> {
   try {
     await write();
     return "written";
@@ -128,7 +140,17 @@ async function holds(
   );
 }
 
-async function write(tenantId: string, act: ProjectWrite): Promise<void> {
+/**
+ * Runs a write on the project the tenant publishes, signed in with its
+ * stored token.
+ *
+ * @throws The refusal of a tenant without a project, of a failed call, or
+ * the one `act` answers
+ */
+export async function write(
+  tenantId: string,
+  act: ProjectWrite,
+): Promise<void> {
   const stored = await connections().read(tenantId);
   if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
   const { projectId } = stored;
@@ -194,7 +216,7 @@ export async function addVariable(
 /**
  * Sets the value of the row `ref` names. A held variable keeps its kind; a
  * missing row is created on the service the body names, which must run in
- * the row's environment.
+ * the row's environment, or on the one service the row is missing on.
  */
 export async function setValue(
   tenantId: string,
@@ -207,6 +229,11 @@ export async function setValue(
     if (body.serviceId === undefined) throw refuse(INVALID);
     const variable = { ...body, serviceId: body.serviceId, key: target.key };
     await write(tenantId, create(variable, target.environmentId));
+    return;
+  }
+  if (target.kind === "missing") {
+    const variable = { ...body, serviceId: target.serviceId, key: target.key };
+    await write(tenantId, create(variable, undefined));
     return;
   }
   await write(

@@ -217,3 +217,111 @@ describe("variables model secrets and row ids", () => {
     );
   });
 });
+
+describe("variables model in an environment that runs a dashboard", () => {
+  const BOTH: CloudEnvironment = {
+    id: "env-production",
+    name: "production",
+    services: [
+      { id: "svc-api", name: "api" },
+      { id: "svc-dashboard", name: "dashboard" },
+      { id: "svc-mongo", name: "mongodb" },
+    ],
+  };
+  const ROLES = { apps: ["svc-api"], dashboard: "svc-dashboard" };
+  const OVERRIDES = {
+    JWT_SECRET: "modules.dms.config.auth.jwtSecret",
+    DMS_CLIENT_BASE_URL: "modules.dms.config.clientBaseUrl",
+  };
+
+  function missing(rows: VariableRow[]): string[] {
+    return rows.flatMap((row) =>
+      row.state === "missing"
+        ? [`${row.serviceName ?? "no service"} ${row.key} ${row.ref}`]
+        : [],
+    );
+  }
+
+  it("tells what is missing per service: the envOverrides keys on the app, the variables a dashboard reads on the dashboard", () => {
+    const rows = deriveRows(
+      [{ environment: BOTH, variables: [], roles: ROLES }],
+      feeds(OVERRIDES),
+    );
+
+    assert.deepEqual(missing(rows), [
+      "dashboard DMS_API_BASE_URL m.svc-dashboard.DMS_API_BASE_URL",
+      "dashboard DMS_BOOTSTRAP_SECRET m.svc-dashboard.DMS_BOOTSTRAP_SECRET",
+      "api DMS_CLIENT_BASE_URL m.svc-api.DMS_CLIENT_BASE_URL",
+      "dashboard DMS_CLIENT_BASE_URL m.svc-dashboard.DMS_CLIENT_BASE_URL",
+      "dashboard DMS_SESSION_SECRET m.svc-dashboard.DMS_SESSION_SECRET",
+      "api JWT_SECRET m.svc-api.JWT_SECRET",
+    ]);
+  });
+
+  it("still misses on the app a key only the dashboard holds, and on the dashboard one only the app holds", () => {
+    const rows = deriveRows(
+      [
+        {
+          environment: BOTH,
+          variables: [
+            manual("svc-dashboard", "DMS_CLIENT_BASE_URL", "https://d.test"),
+            manual("svc-dashboard", "JWT_SECRET", null),
+            manual("svc-api", "DMS_SESSION_SECRET", null),
+            manual("svc-dashboard", "DMS_API_BASE_URL", "https://a.test"),
+            manual("svc-dashboard", "DMS_BOOTSTRAP_SECRET", null),
+          ],
+          roles: ROLES,
+        },
+      ],
+      feeds(OVERRIDES),
+    );
+
+    assert.deepEqual(missing(rows), [
+      "api DMS_CLIENT_BASE_URL m.svc-api.DMS_CLIENT_BASE_URL",
+      "dashboard DMS_SESSION_SECRET m.svc-dashboard.DMS_SESSION_SECRET",
+      "api JWT_SECRET m.svc-api.JWT_SECRET",
+    ]);
+    assert.deepEqual(
+      rows.flatMap((row) =>
+        row.state !== "missing" && row.serviceId === "svc-dashboard"
+          ? [row.feeds]
+          : [],
+      ),
+      [[], [], [], []],
+    );
+  });
+
+  it("misses a key for the environment, as without a dashboard, when several services run the app", () => {
+    const rows = deriveRows(
+      [
+        {
+          environment: BOTH,
+          variables: [],
+          roles: { apps: ["svc-api", "svc-mongo"], dashboard: "svc-dashboard" },
+        },
+        {
+          environment: PREVIEW,
+          variables: [],
+          roles: { apps: ["svc-preview-web"], dashboard: null },
+        },
+      ],
+      feeds({ JWT_SECRET: "modules.dms.config.auth.jwtSecret" }),
+    );
+
+    assert.deepEqual(
+      missing(rows).filter((row) => row.includes("JWT_SECRET")),
+      [
+        "no service JWT_SECRET e.env-production.JWT_SECRET",
+        "no service JWT_SECRET e.env-preview.JWT_SECRET",
+      ],
+    );
+  });
+
+  it("reads the id of a row one service misses", () => {
+    assert.deepEqual(parseRef("m.svc-dashboard.DMS_SESSION_SECRET"), {
+      kind: "missing",
+      serviceId: "svc-dashboard",
+      key: "DMS_SESSION_SECRET",
+    });
+  });
+});
