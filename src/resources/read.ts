@@ -5,6 +5,12 @@ import type {
 } from "@antelopejs/cloud-sdk";
 import { readCloud } from "../connection/cloud";
 import type { StoredConnection } from "../connection/store";
+import { readProjectConfig } from "../variables/project-config";
+import {
+  type ConnectionFacts,
+  type Connections,
+  plannedConnections,
+} from "./connect";
 import { type ProjectModules, readProjectModules } from "./modules";
 
 /** An environment of the project, as the resource routes name it. */
@@ -36,20 +42,24 @@ export type ResourcesRead =
       modules: ProjectModules;
       resources: EnvironmentResource[];
       plan: ResourcePlan;
+      /** What stands between the environment's databases and its apps. */
+      connections: Connections;
     };
 
 type EnvironmentView =
-  | Omit<Extract<ResourcesRead, { kind: "ok" }>, "modules">
+  | (Omit<Extract<ResourcesRead, { kind: "ok" }>, "modules" | "connections"> & {
+      facts: ConnectionFacts;
+    })
   | Extract<ResourcesRead, { kind: "unknown_environment" | "missing" }>;
 
 /**
  * The environment a request names by name or id, the first of the project's
  * when it names none, `undefined` when the project has no such environment.
  */
-export function pickEnvironment(
-  environments: readonly EnvironmentRef[],
+export function pickEnvironment<Environment extends EnvironmentRef>(
+  environments: readonly Environment[],
   requested: string | undefined,
-): EnvironmentRef | undefined {
+): Environment | undefined {
   if (requested === undefined) return environments[0];
   return environments.find(
     ({ id, name }) => id === requested || name === requested,
@@ -73,11 +83,20 @@ async function readEnvironment(
       ? { kind: "missing" }
       : { kind: "unknown_environment", requested, environments };
   }
-  const [{ resources }, plan] = await Promise.all([
+  const [{ resources }, plan, { variables }] = await Promise.all([
     api.environmentResources(projectId, environment.id),
     api.planResources(projectId, environment.id, packages),
+    api.listVariables(projectId, environment.id),
   ]);
-  return { kind: "ok", environments, environment, resources, plan };
+  const services =
+    project.environments.find(({ id }) => id === environment.id)?.services ??
+    [];
+  const facts = {
+    resources,
+    serviceIds: services.map(({ id }) => id),
+    variables,
+  };
+  return { kind: "ok", environments, environment, resources, plan, facts };
 }
 
 /**
@@ -101,5 +120,10 @@ export async function readResources(
   );
   if (view.kind !== "ok") return { kind: view.kind };
   if (view.value.kind !== "ok") return view.value;
-  return { ...view.value, modules };
+  const { facts, ...environment } = view.value;
+  return {
+    ...environment,
+    modules,
+    connections: plannedConnections(facts, await readProjectConfig()),
+  };
 }
