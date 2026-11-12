@@ -37,18 +37,21 @@ const variablesStateSchema = z.object({
   variables: z.array(mockVariableSchema),
   published: z.array(publishedValueSchema),
   revealSecrets: z.boolean().default(false),
+  refusedKey: z.string().nullable().default(null),
 });
 
 /**
  * The variables of the mock's services, the values services publish for
- * others to follow, and whether the lists answer secret values too
- * (`revealSecrets`), as a cloud breaking its contract would.
+ * others to follow, whether the lists answer secret values too
+ * (`revealSecrets`), as a cloud breaking its contract would, and the name of
+ * a variable every write of is refused (`refusedKey`), `null` for none.
  */
 export type VariablesState = z.infer<typeof variablesStateSchema>;
 
 export function defaultVariables(): VariablesState {
   return {
     revealSecrets: false,
+    refusedKey: null,
     published: [
       {
         serviceId: "svc-production-worker",
@@ -178,6 +181,9 @@ function putReply(
   const write = writeSchema.parse(JSON.parse(request.body));
   if (write.value === "") {
     return { status: 400, body: { error: "invalid_value" } };
+  }
+  if (state.variables.refusedKey === key) {
+    return { status: 422, body: { error: "variable_refused" } };
   }
   const { variables } = state.variables;
   const index = indexOf(state.variables, serviceId, key);

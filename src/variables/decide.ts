@@ -1,0 +1,178 @@
+import { randomBytes } from "node:crypto";
+import { type CloudApi, CloudApiError } from "@antelopejs/cloud-sdk";
+import { HTTPResult } from "@antelopejs/interface-api";
+import { connections } from "../connection/store";
+import { type Outcome, type Refusal, send, write } from "./actions";
+import type { DecidedPlan, PlannedValue } from "./decided";
+import { readVariables, type VariablesRead } from "./read";
+
+const MESSAGE_KEY_PREFIX = "$dms_antelope_cloud.errors.";
+const SECRET_BYTES = 32;
+
+const NOT_CONNECTED: Refusal = { status: 409, error: "not_connected" };
+const NO_PROJECT: Refusal = { status: 400, error: "project_required" };
+const UNKNOWN_ENVIRONMENT: Refusal = {
+  status: 422,
+  error: "unknown_environment",
+};
+const NOTHING_TO_DECIDE: Refusal = { status: 409, error: "nothing_to_decide" };
+
+/** How the action refuses when the project cannot be read. */
+const UNREADABLE: Record<Exclude<VariablesRead["kind"], "ok">, Refusal> = {
+  disconnected: NOT_CONNECTED,
+  no_project: NO_PROJECT,
+  revoked: { status: 409, error: "sign_in_revoked" },
+  missing: { status: 422, error: "unknown_project" },
+  unreachable: { status: 502, error: "cloud_unreachable" },
+};
+
+function refuse({ status, error }: Refusal): HTTPResult {
+  return new HTTPResult(status, {
+    error,
+    message: `${MESSAGE_KEY_PREFIX}${error}`,
+  });
+}
+
+/**
+ * What setting the decided values answers: the variables it set, by
+ * service, and the setup token when this run generated one. The token is in
+ * this answer only: nothing else of the module holds or sends it again.
+ */
+export interface DecidedAnswer {
+  readonly set: readonly { readonly service: string; readonly key: string }[];
+  readonly setupToken?: string;
+}
+
+/** A secret nobody chose: 32 random bytes, in hex. */
+function generated(): string {
+  return randomBytes(SECRET_BYTES).toString("hex");
+}
+
+/** A variable as it is sent, and the group whose members share its value. */
+interface Sent {
+  readonly planned: PlannedValue;
+  readonly value: string;
+  readonly isSecret: boolean;
+}
+
+/**
+ * The values of a plan as they are sent, in the plan's order: each text as
+ * it is, one generated secret per group, and a generated setup token.
+ */
+function valuesOf({ sets }: DecidedPlan): Sent[] {
+  const groups = new Map<string, string>();
+  return sets.map((planned): Sent => {
+    const { content } = planned;
+    if (content.kind === "plain") {
+      return { planned, value: content.value, isSecret: false };
+    }
+    if (content.kind === "setup_token") {
+      return { planned, value: generated(), isSecret: true };
+    }
+    const value = groups.get(content.group) ?? generated();
+    groups.set(content.group, value);
+    return { planned, value, isSecret: true };
+  });
+}
+
+function groupOf({ planned }: Sent): string | null {
+  return planned.content.kind === "secret" ? planned.content.group : null;
+}
+
+/**
+ * The order the values are sent in: those one service holds alone, then a
+ * secret several services share, one after the other, then the setup token.
+ * A shared secret is so half-written for the time of one request at most.
+ */
+function inSendOrder(values: readonly Sent[]): Sent[] {
+  const members = new Map<string, number>();
+  for (const sent of values) {
+    const group = groupOf(sent);
+    if (group !== null) members.set(group, (members.get(group) ?? 0) + 1);
+  }
+  const rank = (sent: Sent): number => {
+    if (sent.planned.content.kind === "setup_token") return 2;
+    return (members.get(groupOf(sent) ?? "") ?? 0) > 1 ? 1 : 0;
+  };
+  return [...values].sort((left, right) => rank(left) - rank(right));
+}
+
+/**
+ * Takes back the members of a shared secret this run wrote, once another
+ * member of it was refused: a half-written group would leave two services
+ * with values nobody can match. A removal AntelopeJS Cloud refuses in turn
+ * is left for the person, who sees both rows.
+ */
+async function takeBack(
+  api: CloudApi,
+  at: { readonly projectId: string; readonly environmentId: string },
+  written: readonly Sent[],
+  refused: Sent,
+): Promise<void> {
+  const group = groupOf(refused);
+  if (group === null) return;
+  for (const one of written.filter((sent) => groupOf(sent) === group)) {
+    const { serviceId, key } = one.planned;
+    try {
+      await api.deleteVariable(at.projectId, at.environmentId, serviceId, key);
+    } catch (error) {
+      if (!(error instanceof CloudApiError)) throw error;
+    }
+  }
+}
+
+/**
+ * Sets the values AntelopeJS Cloud can decide on an environment of the
+ * project the tenant publishes: the addresses of its app and its dashboard,
+ * the header AntelopeJS Cloud's gateway sets, and the secrets the project
+ * owns, generated here and sent as secrets. The plan is computed from a new
+ * read, so a variable a service holds by then is left as it is. A generated
+ * secret is never logged nor stored, and none is answered but the setup
+ * token, once.
+ *
+ * @param environment The environment, by id or by name
+ * @throws The refusal of a tenant without a project, of an environment the
+ * project lacks, of one with nothing left to decide, or of a write
+ * AntelopeJS Cloud refuses
+ */
+export async function setDecided(
+  tenantId: string,
+  environment: string,
+): Promise<DecidedAnswer> {
+  const read = await readVariables(await connections().read(tenantId));
+  if (read.kind !== "ok") throw refuse(UNREADABLE[read.kind]);
+  const decided = read.decided.find(
+    ({ environmentId, environmentName }) =>
+      environmentId === environment || environmentName === environment,
+  );
+  if (!decided) throw refuse(UNKNOWN_ENVIRONMENT);
+  if (decided.plan.sets.length === 0) throw refuse(NOTHING_TO_DECIDE);
+  const values = inSendOrder(valuesOf(decided.plan));
+  const { environmentId } = decided;
+  const written: Sent[] = [];
+  await write(tenantId, async (api, projectId): Promise<Outcome> => {
+    for (const sent of values) {
+      const { serviceId, key } = sent.planned;
+      const outcome = await send(async () => {
+        await api.setVariable(projectId, environmentId, serviceId, key, {
+          value: sent.value,
+          secret: sent.isSecret,
+        });
+      });
+      if (outcome !== "written") {
+        await takeBack(api, { projectId, environmentId }, written, sent);
+        return outcome;
+      }
+      written.push(sent);
+    }
+    return "written";
+  });
+  const token = written.find(
+    ({ planned }) => planned.content.kind === "setup_token",
+  );
+  const set = written.map(({ planned }) => ({
+    service: planned.serviceName,
+    key: planned.key,
+  }));
+  return token ? { set, setupToken: token.value } : { set };
+}

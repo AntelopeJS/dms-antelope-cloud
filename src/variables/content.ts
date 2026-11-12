@@ -5,7 +5,7 @@ import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { modulePageSlug } from "../pages/slugs";
 import type { RowMap, RowState, VariableRow } from "./model";
 import type { HardcodedSecret } from "./project-config";
-import type { VariablesRead } from "./read";
+import type { EnvironmentDecided, VariablesRead } from "./read";
 
 export const VARIABLES_ROUTES = {
   status: "/status",
@@ -18,6 +18,8 @@ export const VARIABLES_ROUTES = {
   value: "/variables/:ref/value",
   removeDialog: "/variables/:ref/remove-dialog",
   remove: "/variables/:ref/remove",
+  decidedDialog: "/decided-dialog",
+  decided: "/decided",
 } as const;
 
 export type VariablesRoute =
@@ -40,7 +42,7 @@ export interface TableRow {
   readonly state: RowState;
   readonly environmentName: string;
   readonly key: string;
-  /** Where the variable is set: "production · web", or "production · not set". */
+  /** Where the variable is set: "production · web", "production · not set", or "production · dashboard · not set". */
   readonly location: string;
   readonly value: string;
   readonly valueTone?: Tone;
@@ -118,7 +120,10 @@ const STATES: StateTable = {
     source: manualSource,
   },
   missing: {
-    location: (row) => `${row.environmentName} · not set`,
+    location: (row) =>
+      row.serviceName === undefined
+        ? `${row.environmentName} · not set`
+        : `${row.environmentName} · ${row.serviceName} · not set`,
     value: () => "No value",
     valueTone: "error",
     source: () => ({ source: "Missing", sourceTone: "error" }),
@@ -232,8 +237,9 @@ function missingBanner(rows: readonly VariableRow[]): BannerContent | null {
   const environments = names([
     ...new Set(missing.map(({ environmentName }) => environmentName)),
   ]);
-  const description =
-    "envOverrides feeds a config path from it, and no service of the environment holds it. Set a value on its row.";
+  const description = missing.every(({ feeds }) => feeds.length > 0)
+    ? "envOverrides feeds a config path from it, and no service of the environment holds it. Set a value on its row."
+    : "A service of the environment needs it and does not hold it. Set a value on its row.";
   if (missing.length > 1) {
     return {
       tone: "error",
@@ -262,10 +268,76 @@ function missingBanner(rows: readonly VariableRow[]): BannerContent | null {
   };
 }
 
-/** Why the page shows nothing, or which `envOverrides` keys have no value; `null` when all is set. */
+function decidedUrl(route: VariablesRoute, environmentId: string): string {
+  return `${variablesRoute(route)}?environment=${encodeURIComponent(environmentId)}`;
+}
+
+type BannerAction = NonNullable<BannerContent["actions"]>[number];
+
+/**
+ * The action that sets what AntelopeJS Cloud can decide on an environment,
+ * after a dialog lists it. When the plan generates the setup token, the
+ * answer's `setupToken` is copied to the clipboard: the token is shown
+ * nowhere else, and no other plan touches the clipboard.
+ */
+function decidedAction({
+  environmentId,
+  environmentName,
+  plan,
+}: EnvironmentDecided): BannerAction {
+  const count = plan.sets.length;
+  const hasToken = plan.sets.some(
+    ({ content }) => content.kind === "setup_token",
+  );
+  const url = decidedUrl(VARIABLES_ROUTES.decided, environmentId);
+  return {
+    label: `Set ${count} ${count === 1 ? "value" : "values"} on ${environmentName}`,
+    icon: "i-ph-magic-wand",
+    color: "neutral",
+    target: hasToken
+      ? {
+          type: "api",
+          url,
+          method: "POST",
+          copy: "setupToken",
+          successMessage:
+            "Values set. The setup token is in your clipboard: it is not shown again.",
+        }
+      : { type: "api", url, method: "POST", successMessage: "Values set" },
+    confirm: {
+      from: decidedUrl(VARIABLES_ROUTES.decidedDialog, environmentId),
+    },
+  };
+}
+
+/** One action per environment AntelopeJS Cloud can decide values for. */
+function decidedActions(
+  decided: readonly EnvironmentDecided[],
+): BannerAction[] {
+  return decided.filter(({ plan }) => plan.sets.length > 0).map(decidedAction);
+}
+
+/**
+ * Why the page shows nothing, or which variables have no value, with an
+ * action for each environment AntelopeJS Cloud can decide some of; `null`
+ * when all is set.
+ */
 export function statusBanner(read: VariablesRead): BannerContent | null {
   if (read.kind !== "ok") return UNAVAILABLE[read.kind];
-  return missingBanner(read.rows);
+  const decided = decidedActions(read.decided);
+  const missing = missingBanner(read.rows);
+  if (missing) {
+    return { ...missing, actions: [...(missing.actions ?? []), ...decided] };
+  }
+  if (decided.length === 0) return null;
+  return {
+    tone: "info",
+    icon: "i-ph-magic-wand",
+    title: "AntelopeJS Cloud can set values this project still lacks",
+    description:
+      "A dialog lists them before anything is set. No value a service holds is replaced.",
+    actions: decided,
+  };
 }
 
 /**

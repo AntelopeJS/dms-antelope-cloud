@@ -19,6 +19,8 @@ import { CONNECTION_TOPIC } from "../connection/announce";
 import { connections } from "../connection/store";
 import * as actions from "../variables/actions";
 import * as content from "../variables/content";
+import { type DecidedAnswer, setDecided } from "../variables/decide";
+import { decidedDialog } from "../variables/decided-dialog";
 import {
   rowRoute,
   type TableAnswer,
@@ -85,9 +87,11 @@ const text = () => new DefaultDataTypes.StringType();
 
 /**
  * The variables and secrets of each environment of the connected project:
- * those AntelopeJS Cloud wires from a resource, those the owner set, and the
- * `envOverrides` keys no service holds. Secret values are write-only: no
- * answer of the page carries one.
+ * those AntelopeJS Cloud wires from a resource, those the owner set, and
+ * those a service lacks: the `envOverrides` keys of the app, and the
+ * variables a dashboard reads. Secret values are write-only: no answer of
+ * the page carries one, but the setup token, in the answer of the action
+ * that generates it.
  */
 @RegisterPage()
 export class VariablesPage extends PageController(
@@ -238,5 +242,23 @@ export class VariablesPage extends PageController(
   async remove(@Parameter("ref") ref: string): Promise<object> {
     await actions.removeVariable(this.tenantId, ref);
     return {};
+  }
+
+  @Get(VARIABLES_ROUTES.decidedDialog)
+  async readDecidedDialog(
+    @Parameter("environment", "query") environment?: string,
+  ): Promise<ConfirmDialogSerialized> {
+    return decidedDialog(await this.read(), environment ?? "");
+  }
+
+  /**
+   * Sets what AntelopeJS Cloud can decide on an environment. The answer
+   * carries the setup token when this run generated it, and no other value.
+   */
+  @Post(VARIABLES_ROUTES.decided)
+  async decide(
+    @Parameter("environment", "query") environment?: string,
+  ): Promise<DecidedAnswer> {
+    return setDecided(this.tenantId, environment ?? "");
   }
 }

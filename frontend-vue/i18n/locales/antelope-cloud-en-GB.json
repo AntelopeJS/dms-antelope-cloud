@@ -42,6 +42,7 @@
 			"not_a_repository": "The folder this DMS publishes is not the root of a git repository, so the promotion cannot move the next environment's branch.",
 			"not_an_environment_branch": "The next environment tracks a branch that is not an env/ branch, and publishing moves only env/ branches. Point it at its env/ branch to promote to it.",
 			"not_connected": "This workspace is not signed in to AntelopeJS Cloud.",
+			"nothing_to_decide": "AntelopeJS Cloud has nothing left to set on this environment: every value it can decide is set.",
 			"nothing_to_promote": "This environment serves no version built from a commit, so there is nothing to promote.",
 			"plan_changed": "The plan changed while it was applied. Apply it again.",
 			"preview_read_only": "A pull-request preview mirrors its environment: AntelopeJS Cloud does not change it on its own.",

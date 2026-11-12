@@ -1,69 +1,18 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { format } from "node:util";
-import { z } from "zod";
 import { callApi, memberToken } from "../helpers/api";
 import { withMockCloud } from "../helpers/connection";
+import { capturingOutput } from "../helpers/output";
 import {
   connectProject,
   heldBy,
   listRows,
   PAGE_ROUTES,
+  patchVariables,
   postVariables,
   readText,
   variablesPath,
 } from "../helpers/variables";
-import type { MockCloud } from "../mock-cloud";
-
-const CONSOLE_METHODS = [
-  "log",
-  "info",
-  "warn",
-  "error",
-  "debug",
-  "trace",
-] as const;
-
-async function capturingOutput<T>(
-  run: () => Promise<T>,
-): Promise<{ result: T; lines: string[] }> {
-  const lines: string[] = [];
-  const stdout = process.stdout.write.bind(process.stdout);
-  const stderr = process.stderr.write.bind(process.stderr);
-  const printers = CONSOLE_METHODS.map((method) => ({
-    method,
-    printer: console[method],
-  }));
-  const decoder = new TextDecoder();
-  const record = (chunk: Uint8Array | string): boolean => {
-    lines.push(chunk instanceof Uint8Array ? decoder.decode(chunk) : chunk);
-    return true;
-  };
-  process.stdout.write = record;
-  process.stderr.write = record;
-  for (const method of CONSOLE_METHODS) {
-    console[method] = (...data: unknown[]) => void lines.push(format(...data));
-  }
-  try {
-    return { result: await run(), lines };
-  } finally {
-    process.stdout.write = stdout;
-    process.stderr.write = stderr;
-    for (const { method, printer } of printers) console[method] = printer;
-  }
-}
-
-async function revealSecretsInLists(mock: MockCloud): Promise<void> {
-  const state = await fetch(`${mock.origin}/__mock/variables`);
-  const revealed = await fetch(`${mock.origin}/__mock/variables`, {
-    method: "POST",
-    body: JSON.stringify({
-      ...z.record(z.unknown()).parse(await state.json()),
-      revealSecrets: true,
-    }),
-  });
-  if (!revealed.ok) throw new Error("The mock did not reveal its secrets");
-}
 
 async function pageAnswers(): Promise<string[]> {
   const rows = await listRows();
@@ -107,7 +56,7 @@ describe("Variables page secrets", () => {
           value: secret,
         }),
       ];
-      await revealSecretsInLists(cloud());
+      await patchVariables(cloud(), { revealSecrets: true });
       return [
         ...(await Promise.all(writes.map((response) => response.text()))),
         ...(await pageAnswers()),
