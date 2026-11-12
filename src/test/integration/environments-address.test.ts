@@ -120,7 +120,7 @@ describe("Environments page gives an environment its address", () => {
     );
     assert.deepEqual(refused, [
       409,
-      "antelope.config.ts gives @antelopejs/api no http server with a port, so this DMS cannot tell which port the app answers on. Add one, then try again.",
+      "antelope.config.ts gives the API module no http server with a port, so this DMS cannot tell which port the app answers on. Add one, then try again.",
     ]);
     assert.deepEqual(serviceWrites(cloud()), []);
   });
