@@ -1,41 +1,29 @@
-import { RegisterSchema } from "@antelopejs/interface-database-decorators";
-import { AddFrontendModule } from "@antelopejs/interface-dms/page";
+import { Logging } from "@antelopejs/interface-core/logging";
 import { type AntelopeCloudConfig, configureCloudModule } from "./config";
-import { resumeDeviceFlows, stopDeviceFlows } from "./connection/device-flow";
-import { SCHEMA_NAME } from "./connection/store";
-import { stopFollowing } from "./deployments/follow";
-import { stopFollowingPromotions } from "./environments/follower";
-import { frontendModule } from "./frontend-module";
+import { NOT_CONFIGURED_NOTICE } from "./configured";
 
 export type { AntelopeCloudConfig } from "./config";
+
+const LOG_CHANNEL = "antelope-cloud";
+
+let lifecycle: typeof import("./lifecycle") | undefined;
 
 export async function construct(
   config: AntelopeCloudConfig = {},
 ): Promise<void> {
-  configureCloudModule(config);
-  await import("./pages/navigation");
-  await import("./pages/connection");
-  await import("./pages/changes");
-  await import("./pages/versions");
-  await import("./pages/version");
-  await import("./pages/resources");
-  await import("./pages/variables");
-  await import("./pages/deployments");
-  await import("./pages/deployment");
-  await import("./pages/logs");
-  await import("./pages/environments");
-  await import("./pages/overview");
-  await import("./pages/setup");
+  if (!configureCloudModule(config)) {
+    lifecycle = undefined;
+    new Logging.Channel(LOG_CHANNEL).Info(NOT_CONFIGURED_NOTICE);
+    return;
+  }
+  lifecycle = await import("./lifecycle");
+  await lifecycle.registerPages();
 }
 
 export async function start(): Promise<void> {
-  await RegisterSchema(SCHEMA_NAME);
-  await resumeDeviceFlows();
-  await AddFrontendModule(frontendModule());
+  await lifecycle?.startModule();
 }
 
 export function stop(): void {
-  stopDeviceFlows();
-  stopFollowing();
-  stopFollowingPromotions();
+  lifecycle?.stopModule();
 }

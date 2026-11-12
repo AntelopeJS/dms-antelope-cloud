@@ -41,7 +41,9 @@ AntelopeJS Cloud refuses an environment past the plan's allowance. The module sa
 
 ```text
 src/
-├── index.ts                 # lifecycle: parses the options, registers pages and the frontend
+├── index.ts                 # lifecycle: parses the options, and loads the rest only when a secretKey is set
+├── lifecycle.ts             # the configured module: registers pages, the table and the frontend
+├── configured.ts            # whether the project set a secretKey, and what the module prints when it did not
 ├── config.ts                # the apiUrl, secretKey and repositoryPath options
 ├── cloud-status.ts          # the health probe and the rows the Connection page shows
 ├── connection/              # the stored sign-in, its encryption, the device-flow poller, the refusals, the page's content
@@ -71,11 +73,11 @@ The module reads four options from the project's `antelope.config.ts`. [Publishi
 | Option | Default | What it does |
 | --- | --- | --- |
 | `apiUrl` | `https://api.antelopejs.cloud` | Base URL of the AntelopeJS Cloud API. The Connection page asks `GET <apiUrl>/api/cloud/health`, and the sign-in and project reads go there too. |
-| `secretKey` | none, required | The secret the stored AntelopeJS Cloud tokens are encrypted with, at least 32 characters. The module derives an AES-256-GCM key from it with HKDF-SHA256. Changing it makes the stored tokens unreadable: each workspace then signs in again. |
+| `secretKey` | none | The secret the stored AntelopeJS Cloud tokens are encrypted with, at least 32 characters. The module derives an AES-256-GCM key from it with HKDF-SHA256. Changing it makes the stored tokens unreadable: each workspace then signs in again. Without it the module does not run, as [Where the module runs](#where-the-module-runs) describes. |
 | `repositoryPath` | the folder the process runs in | Root of the project's git work tree. Publishing commits, tags and pushes it, a promotion pushes commits from it to origin's `env/<name>` branches, and the Overview, First-run setup and Connection pages show its origin and branch. A relative path resolves against the folder the process runs in. |
 | `promotionFollow` | `{ intervalMs: 5000, limitMs: 600000 }` | How often and for how long, in milliseconds, the module reads an environment after a promotion to it, so that open pages show its deployment. |
 
-`apiUrl` must be an absolute `http` or `https` URL, `secretKey` a string of at least 32 characters, and the `promotionFollow` values positive whole numbers. The module refuses to start otherwise, and the error names the option.
+`apiUrl` must be an absolute `http` or `https` URL, a `secretKey` that is set a string of at least 32 characters, and the `promotionFollow` values positive whole numbers. The module refuses to start otherwise, and the error names the option.
 
 ```typescript fragment
 modules: {
@@ -88,6 +90,19 @@ modules: {
   },
 }
 ```
+
+### Where the module runs
+
+The module runs where the project is published from: a developer's checkout, or the one server that holds the project's git work tree. It does not belong on an instance AntelopeJS Cloud deployed. That instance has no git work tree, so there is nothing for it to publish. And the module stores an AntelopeJS Cloud token that can deploy the project, change its variables and read its logs: on the public instance, that token would let whoever takes over the instance redeploy it.
+
+So the `secretKey` decides. Set it where you publish from, and leave it unset on the deployed services: do not add `ANTELOPE_CLOUD_SECRET_KEY` to the variables of a service on AntelopeJS Cloud. With no `secretKey`, or an empty one as an unset variable reads, the module stays out of the instance:
+
+- it registers no page and no route, so the sidebar has no AntelopeJS Cloud entry and `/dms/pages/modules/antelope-cloud/...` answers 404;
+- it declares no table and stores nothing;
+- it gives the dashboard no frontend: `ajs dms dev`, `build` and `start` read the same option, so a dashboard built without the key does not bundle the module's components;
+- it prints one line at startup, on the `antelope-cloud` log channel, saying that it is not running and that a deployed instance is meant to run without it.
+
+A project whose build can install the module then keeps it in its `antelope.config.ts` with no condition around it: the same configuration starts the module in the checkout that has the key and leaves it out of the deployment that does not.
 
 The playground sets `apiUrl` from the `ANTELOPE_CLOUD_API_URL` environment variable. When the variable is unset or empty, the playground talks to the production API. It sets `secretKey` from `ANTELOPE_CLOUD_SECRET_KEY`, and falls back to a development-only key when the variable is unset or empty.
 
