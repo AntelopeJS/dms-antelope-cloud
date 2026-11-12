@@ -24,7 +24,7 @@ describe("apiUrl option", () => {
 });
 
 describe("secretKey option", () => {
-  it("refuses to start without it, naming the option", () => {
+  it("yields no settings without it, naming the option", () => {
     assert.throws(() => parseConfig({}), /secretKey/);
   });
 

@@ -4,7 +4,8 @@
 
 ## Layout
 
-- `src/` is the backend module: `index.ts` holds the lifecycle, `pages/` the DMS pages, and `frontend-module.ts` the frontend registration that `dmsFrontend` in `package.json` names for `ajs dms`. Keep that file free of runtime imports beyond Node built-ins: `ajs dms` loads it without the backend. Register the frontend in `start()` after DMS connects.
+- `src/` is the backend module: `index.ts` holds the lifecycle, `pages/` the DMS pages, and `frontend-module.ts` the frontend registration that `dmsFrontend` in `package.json` names for `ajs dms`. Keep that file free of runtime imports beyond Node built-ins and `configured.ts`, which imports nothing: `ajs dms` loads it without the backend. Register the frontend in `startModule()` after DMS connects.
+- A project that sets no `secretKey` does not run the module (README, "Where the module runs"). `index.ts` imports only `config.ts`, `configured.ts` and the logging interface, and loads `lifecycle.ts` once the key is set: importing `lifecycle.ts` or a page declares the module's table and routes, so nothing `index.ts` imports statically may reach them.
 - `src/pages/navigation.ts` registers the module and holds the sidebar as one table of groups and pages. A page not built yet is an entry with a `stub` text. To build it, remove the `stub`, add a page file that takes its options from `navigationEntry(id)`, and import that file in `construct()`.
 - `src/config.ts` parses the `apiUrl` option once, in `construct()`. Code after it reads `cloudSettings()` and does not validate again.
 - `src/test/` holds the backend tests that `pnpm test:backend` runs with `ajs module test`, their harness `harness.ts`, and the mock AntelopeJS Cloud API `mock-cloud.ts`. `tsconfig.json` leaves `src/test/` out of the published build: `src/test/tsconfig.json` compiles it to `dist-test/`.

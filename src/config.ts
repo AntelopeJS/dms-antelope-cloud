@@ -1,6 +1,7 @@
 import type { KeyObject } from "node:crypto";
 import { resolve } from "node:path";
 import { z } from "zod";
+import { isCloudModuleConfigured } from "./configured";
 import { deriveSealingKey } from "./connection/seal";
 
 /** The module's options in a project's `antelope.config.ts`. */
@@ -9,8 +10,9 @@ export interface AntelopeCloudConfig {
   apiUrl?: string;
   /**
    * The secret the AntelopeJS Cloud tokens this server stores are encrypted
-   * with: at least 32 characters. Required. Changing it makes the stored
-   * tokens unreadable, so every workspace signs in again.
+   * with: at least 32 characters. Without it the module does not run on this
+   * instance, which is what a deployed instance wants. Changing it makes the
+   * stored tokens unreadable, so every workspace signs in again.
    */
   secretKey?: string;
   /**
@@ -112,9 +114,18 @@ export function parseConfig(
 
 let currentSettings: AntelopeCloudSettings | undefined;
 
-/** Parses the options the module was started with and keeps them for its routes. */
-export function configureCloudModule(config: AntelopeCloudConfig): void {
-  currentSettings = parseConfig(config);
+/**
+ * Parses the options the module was started with and keeps them for its routes.
+ *
+ * @returns Whether the project configured the module. Without a `secretKey`
+ * nothing is parsed or kept, and the module stays out of this instance.
+ * @throws As {@link parseConfig} does, when the project did configure it.
+ */
+export function configureCloudModule(config: AntelopeCloudConfig): boolean {
+  currentSettings = isCloudModuleConfigured(config)
+    ? parseConfig(config)
+    : undefined;
+  return currentSettings !== undefined;
 }
 
 /**
