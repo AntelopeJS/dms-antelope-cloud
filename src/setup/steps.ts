@@ -1,5 +1,6 @@
 import type { Repository } from "../connection/repository";
 import type { ConnectionView } from "../connection/view";
+import type { DashboardBuild } from "../dashboard/dockerfile";
 import type { AppAddress } from "../environments/address";
 import type { StoredSetup } from "./store";
 
@@ -23,6 +24,11 @@ export interface SetupFacts {
   readonly appliedTo: string | null;
   /** The address the project's config lets its app have on AntelopeJS Cloud. */
   readonly address: AppAddress;
+  /**
+   * How the dashboard of the project is built on AntelopeJS Cloud, `null`
+   * when its work tree has no `frontend.Dockerfile`.
+   */
+  readonly dashboard: DashboardBuild | null;
 }
 
 /** Where a step stands: behind, the one to do now, or waiting on an earlier one. */

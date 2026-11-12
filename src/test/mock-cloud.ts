@@ -48,6 +48,11 @@ import {
   type MockEnvironmentInput,
   setEnvironments,
 } from "./mock-cloud-environment-controls";
+import type {
+  DockerfileAnswers,
+  MockService,
+  MockServiceNetwork,
+} from "./mock-cloud-service-settings";
 import {
   cloudProjects,
   DEFAULT_GRANTED_REPOSITORIES,
@@ -63,6 +68,11 @@ export type {
   MockProject,
 } from "./mock-cloud-api";
 export type { MockEnvironmentInput } from "./mock-cloud-environment-controls";
+export type {
+  DockerfileAnswers,
+  MockService,
+  MockServiceNetwork,
+} from "./mock-cloud-service-settings";
 
 /**
  * A local stand-in for the AntelopeJS Cloud API: the health route, the device
@@ -182,29 +192,18 @@ export interface MockCloud {
    */
   refuseExposure(code: string | null): void;
   /**
+   * Sets how the settings of a service answer what builds it: its Dockerfile
+   * (`named`, the default), settings without that field (`omitted`), or a
+   * refusal of the read (`refused`).
+   */
+  answerDockerfiles(answers: DockerfileAnswers): void;
+  /**
    * Forgets the recorded requests, the codes and tokens it issued, and
    * answers as it did at start.
    */
   reset(): void;
   /** Stops listening and drops open connections. Calling it again does nothing. */
   close(): Promise<void>;
-}
-
-export interface MockService {
-  readonly environment: string;
-  readonly service: string;
-  /** The repository it builds from, as `owner/name`: `null` for none. */
-  readonly repository: string | null;
-}
-
-/** How a service of the mock is reached. */
-export interface MockServiceNetwork {
-  readonly environment: string;
-  readonly service: string;
-  /** The port it listens on, `null` for none. */
-  readonly port: number | null;
-  /** Whether the internet reaches it. */
-  readonly isPublic: boolean;
 }
 
 /** Where the mock listens. An unset port takes a free one. */
@@ -462,6 +461,7 @@ function environmentMethods(
   | "servicesOf"
   | "networkOf"
   | "refuseExposure"
+  | "answerDockerfiles"
 > {
   return {
     setEnvironments(projectId, environments) {
@@ -500,6 +500,7 @@ function environmentMethods(
             environment: name,
             service: service.name,
             repository: service.repository,
+            dockerfilePath: service.dockerfilePath ?? null,
           })),
       );
     },
@@ -516,6 +517,9 @@ function environmentMethods(
     },
     refuseExposure(code) {
       state.network.exposureRefusal = code;
+    },
+    answerDockerfiles(answers) {
+      state.network.dockerfileAnswers = answers;
     },
   };
 }

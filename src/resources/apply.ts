@@ -17,6 +17,7 @@ import {
   type ProjectConfig,
   readProjectConfig,
 } from "../variables/project-config";
+import { rolesAmong } from "../environments/roles";
 import { connect, plannedConnections } from "./connect";
 import { readProjectModules } from "./modules";
 import { PLAN_REFUSALS, refusalOfCloudKey } from "./refusals";
@@ -48,10 +49,10 @@ const APPLY_REFUSALS = {
 const CLIENT_ERRORS = { from: 400, to: 499 };
 const HTTP_UNAUTHORIZED = 401;
 
-/** An environment of the project and the ids of its services. */
+/** An environment of the project and its services. */
 interface EnvironmentServices {
   readonly id: string;
-  readonly services: readonly { readonly id: string }[];
+  readonly services: readonly { readonly id: string; readonly name: string }[];
 }
 
 /**
@@ -71,7 +72,11 @@ async function tryConnect(
       api.environmentResources(projectId, environment.id),
       api.listVariables(projectId, environment.id),
     ]);
-    const serviceIds = environment.services.map(({ id }) => id);
+    const { apps: serviceIds } = await rolesAmong(
+      api,
+      environment.services,
+      new Set(resources.map(({ serviceId }) => serviceId)),
+    );
     const { missing } = plannedConnections(
       { resources, serviceIds, variables },
       config,
