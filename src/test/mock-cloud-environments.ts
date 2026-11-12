@@ -20,6 +20,7 @@ import {
   type MockDeploymentState,
   TERMINAL,
 } from "./mock-cloud-deployments";
+import { copyNetwork, openAddress } from "./mock-cloud-services";
 
 /** A route of the mock Cloud API that always answers. */
 export interface AnsweringRoute extends CloudRoute {
@@ -227,18 +228,22 @@ function createEnvironment(
     return refusal(409, "cloud.errors.project.environment_name_taken");
   }
   const id = `env-${randomUUID().slice(0, 8)}`;
+  const copies = (source?.services ?? []).map(
+    (service) => [service, `svc-${id}-${service.name}`] as const,
+  );
+  const isOpen = copyNetwork(
+    state.network,
+    copies.map(([service, copy]) => [service.id, copy]),
+  );
   project.environments = [
     ...environments,
     {
       id,
       name,
       branch: branch || null,
-      url: null,
+      url: isOpen ? openAddress(project.slug, name) : null,
       isProtected: false,
-      services: (source?.services ?? []).map((service) => ({
-        ...service,
-        id: `svc-${id}-${service.name}`,
-      })),
+      services: copies.map(([service, copy]) => ({ ...service, id: copy })),
     },
   ];
   return answered({ environmentId: id, name });

@@ -19,6 +19,7 @@ import {
   ENVIRONMENT_ROUTES,
 } from "./mock-cloud-environments";
 import { PROJECT_ROUTES } from "./mock-cloud-projects";
+import { type NetworkState, SERVICE_ROUTES } from "./mock-cloud-services";
 
 const healthAnswerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ok"), revision: z.string().nullable() }),
@@ -125,6 +126,8 @@ export interface MockState {
   environmentsPerProject: number | null;
   /** The repositories the workspace's GitHub installation grants, as `owner/name`. */
   grantedRepositories: string[];
+  /** The port of each service, and the ones open to the internet. */
+  network: NetworkState;
 }
 
 /** A project creation sent with an `Idempotency-Key`. */
@@ -411,7 +414,10 @@ function signedInRoute(route: SignedInRoute): CloudRoute {
   };
 }
 
-const ROUTES = [...CLOUD_ROUTES, ...DEPLOYMENT_ROUTES.map(signedInRoute)];
+const ROUTES = [
+  ...CLOUD_ROUTES,
+  ...[...DEPLOYMENT_ROUTES, ...SERVICE_ROUTES].map(signedInRoute),
+];
 
 function routeReply(
   state: MockState,

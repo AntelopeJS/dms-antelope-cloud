@@ -12,7 +12,9 @@ import {
 import { readPublishedRepository } from "../connection/repository";
 import { connections, type StoredConnection } from "../connection/store";
 import { toView } from "../connection/view";
+import { appAddressOf } from "../environments/address";
 import { slugify } from "../slug";
+import { readProjectConfig } from "../variables/project-config";
 import {
   type SetupFacts,
   type SetupProject,
@@ -162,20 +164,22 @@ async function resolveProject(
 
 /**
  * The tenant's first-run setup: its facts, read from the connection, the
- * stored plan, the repository the module publishes and AntelopeJS Cloud, the
- * plan the owner chose, and the steps they give.
+ * stored plan, the repository the module publishes, the project's config and
+ * AntelopeJS Cloud, the plan the owner chose, and the steps they give.
  */
 export async function readSetupState(tenantId: string): Promise<SetupState> {
-  const [stored, setup, repository] = await Promise.all([
+  const [stored, setup, repository, config] = await Promise.all([
     connections().read(tenantId),
     setups().read(tenantId),
     readPublishedRepository(),
+    readProjectConfig(),
   ]);
   const facts: SetupFacts = {
     connection: toView(stored, new Date()),
     project: await resolveProject(stored, setup),
     repository,
     appliedTo: setup?.applied?.projectId ?? null,
+    address: appAddressOf(config),
   };
   return { facts, setup, steps: setupSteps(facts) };
 }

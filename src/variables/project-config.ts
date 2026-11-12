@@ -1,10 +1,13 @@
 import { spawn } from "node:child_process";
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
 import { GetRuntimeInfo } from "@antelopejs/interface-core/runtime";
 import { z } from "zod";
 import { variableKeySchema } from "./model";
 
 type ConfigNode =
   | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "number"; readonly value: number }
   | {
       readonly kind: "branch";
       readonly entries: readonly (readonly [string, ConfigNode])[];
@@ -15,6 +18,7 @@ const configNodeSchema: z.ZodType<ConfigNode, z.ZodTypeDef, unknown> = z.lazy(
   () =>
     z.union([
       z.string().transform((text): ConfigNode => ({ kind: "text", text })),
+      z.number().transform((value): ConfigNode => ({ kind: "number", value })),
       z
         .union([z.array(configNodeSchema), z.record(configNodeSchema)])
         .transform((branch): ConfigNode => ({
@@ -25,8 +29,18 @@ const configNodeSchema: z.ZodType<ConfigNode, z.ZodTypeDef, unknown> = z.lazy(
     ]),
 );
 
+const moduleSchema = z
+  .object({
+    config: configNodeSchema,
+    source: z.object({ package: z.string().optional() }).optional(),
+  })
+  .transform(({ config, source }) => ({
+    config,
+    package: source?.package ?? null,
+  }));
+
 const projectConfigSchema = z.object({
-  modules: z.record(z.object({ config: configNodeSchema })),
+  modules: z.record(moduleSchema),
   envOverrides: z
     .record(
       z.union([z.string().transform((path) => [path]), z.array(z.string())]),
@@ -66,6 +80,52 @@ export function feedsOf(
   envOverrides: ProjectConfig["envOverrides"],
 ): ReadonlyMap<string, readonly string[]> {
   return new Map(Object.entries(envOverrides));
+}
+
+const API_PACKAGE = "@antelopejs/api";
+const HTTP = "http";
+
+function childOf(
+  node: ConfigNode | undefined,
+  key: string,
+): ConfigNode | undefined {
+  if (node?.kind !== "branch") return undefined;
+  return node.entries.find(([name]) => name === key)?.[1];
+}
+
+function httpPortOf(server: ConfigNode): number | null {
+  const protocol = childOf(server, "protocol");
+  const port = childOf(server, "port");
+  const isHttp = protocol?.kind === "text" && protocol.text === HTTP;
+  return isHttp && port?.kind === "number" ? port.value : null;
+}
+
+/**
+ * The keys of the modules a config loads from the npm package `name`, in the
+ * order the file lists them.
+ */
+export function moduleKeysOf(config: ProjectConfig, name: string): string[] {
+  return Object.entries(config.modules).flatMap(([key, module]) =>
+    module.package === name ? [key] : [],
+  );
+}
+
+/**
+ * The port the project's API answers on: the first `http` server of its
+ * `@antelopejs/api` module, as `servers: [{ protocol: "http", port }]`
+ * declares it. `null` when the config loads no such module, the module opens
+ * no `http` server, or its port is not a number written in the file.
+ */
+export function apiHttpPort(config: ProjectConfig): number | null {
+  for (const key of moduleKeysOf(config, API_PACKAGE)) {
+    const servers = childOf(config.modules[key]?.config, "servers");
+    if (servers?.kind !== "branch") continue;
+    for (const [, server] of servers.entries) {
+      const port = httpPortOf(server);
+      if (port !== null) return port;
+    }
+  }
+  return null;
 }
 
 function upperSnake(name: string): string {
@@ -202,28 +262,48 @@ export function loadFileConfig(projectPath: string): Promise<ProjectConfig> {
   });
 }
 
-async function loadProjectConfig(): Promise<ProjectConfig> {
+const CONFIG_FILE = "antelope.config.ts";
+const NO_FILE = "none";
+
+/** What tells one state of the project's config file from another: when it was written, and its size. */
+async function fileStamp(projectPath: string): Promise<string> {
   try {
-    const { projectPath } = await GetRuntimeInfo();
-    return await loadFileConfig(projectPath);
+    const { mtimeMs, size } = await stat(join(projectPath, CONFIG_FILE));
+    return `${mtimeMs}:${size}`;
   } catch {
-    return NO_CONFIG;
+    return NO_FILE;
   }
 }
 
 let cached:
-  | { readonly at: number; readonly config: Promise<ProjectConfig> }
+  | {
+      readonly at: number;
+      readonly stamp: string;
+      readonly config: Promise<ProjectConfig>;
+    }
   | undefined;
+
+async function readRunningProjectConfig(): Promise<ProjectConfig> {
+  const { projectPath } = await GetRuntimeInfo();
+  const stamp = await fileStamp(projectPath);
+  const now = Date.now();
+  if (!cached || cached.stamp !== stamp || now - cached.at >= CACHE_MS) {
+    cached = { at: now, stamp, config: loadFileConfig(projectPath) };
+  }
+  return cached.config;
+}
 
 /**
  * The running project's config as {@link loadFileConfig} reads it, read
- * again after 30 s. A missing or unreadable file
- * reads as a config without modules nor `envOverrides`.
+ * again once its file was written since the last read, so a page shows and a
+ * write acts on the file as it is, and after 30 s in any case, for what the
+ * file loads from elsewhere. A missing or unreadable file reads as a config
+ * without modules nor `envOverrides`.
  */
-export function readProjectConfig(): Promise<ProjectConfig> {
-  const now = Date.now();
-  if (!cached || now - cached.at >= CACHE_MS) {
-    cached = { at: now, config: loadProjectConfig() };
+export async function readProjectConfig(): Promise<ProjectConfig> {
+  try {
+    return await readRunningProjectConfig();
+  } catch {
+    return NO_CONFIG;
   }
-  return cached.config;
 }

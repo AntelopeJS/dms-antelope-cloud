@@ -9,7 +9,7 @@ import { join } from "node:path";
  */
 const CONFIG_FILE = join(process.cwd(), "antelope.config.ts");
 
-type ProjectModule = { disabled?: boolean } & (
+type ProjectModule = { disabled?: boolean; config?: object } & (
   | { source: { type: "package"; package: string; version: string } }
   | { source: { type: "local"; path: string } }
 );
@@ -24,14 +24,26 @@ export function localModule(path: string): ProjectModule {
   return { source: { type: "local", path } };
 }
 
-/** Makes the project's `antelope.config.ts` run exactly `modules`, by module key. */
+/**
+ * Makes the project's `antelope.config.ts` run exactly `modules`, by module
+ * key, and feed the config paths `envOverrides` names from the environment.
+ */
 export function writeProjectConfig(
   modules: Record<string, ProjectModule>,
+  envOverrides: Record<string, string> = {},
 ): Promise<void> {
   return writeFile(
     CONFIG_FILE,
-    `import { defineConfig } from "@antelopejs/interface-core/config";\n\nexport default defineConfig({\n  name: "dms-antelope-cloud-test-project",\n  modules: ${JSON.stringify(modules, null, 2)},\n});\n`,
+    `import { defineConfig } from "@antelopejs/interface-core/config";\n\nexport default defineConfig({\n  name: "dms-antelope-cloud-test-project",\n  envOverrides: ${JSON.stringify(envOverrides, null, 2)},\n  modules: ${JSON.stringify(modules, null, 2)},\n});\n`,
   );
+}
+
+/** The project's API module, answering HTTP on `port`. */
+export function apiModule(port: number): ProjectModule {
+  return {
+    ...packageModule("@antelopejs/api"),
+    config: { servers: [{ protocol: "http", port }] },
+  };
 }
 
 /** Removes the project's `antelope.config.ts`, as the module has none. */
@@ -52,10 +64,21 @@ export const PROJECT_MODULES = {
   api: packageModule("@antelopejs/api"),
 } as const;
 
-/** Writes `modules` as the project's configuration before each test of the suite, and removes it after. */
+/**
+ * The variables the project reads the address of each database from, as its
+ * `envOverrides` name them in most suites.
+ */
+const PROJECT_OVERRIDES = {
+  MONGODB_URL: "modules.mongodb.config.url",
+  REDIS_URL: "modules.redis.config.url",
+  POSTGRES_URL: "modules.postgres.config.url",
+} as const;
+
+/** Writes `modules` and `envOverrides` as the project's configuration before each test of the suite, and removes it after. */
 export function withProjectModules(
   modules: Record<string, ProjectModule> = PROJECT_MODULES,
+  envOverrides: Record<string, string> = PROJECT_OVERRIDES,
 ): void {
-  beforeEach(() => writeProjectConfig(modules));
+  beforeEach(() => writeProjectConfig(modules, envOverrides));
   afterEach(removeProjectConfig);
 }

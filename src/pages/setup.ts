@@ -46,7 +46,7 @@ import { navigationEntry } from "./navigation";
 import { OverviewPage } from "./overview";
 
 const STEP_ROWS = 6;
-const PLAN_ROWS = 4;
+const PLAN_ROWS = 5;
 const REPOSITORY_ROWS = 2;
 
 interface Items {

@@ -6,12 +6,19 @@ import { readItems, signIn, withMockCloud } from "../helpers/connection";
 import { englishText } from "../helpers/locale";
 import { postTo, readRoute } from "../helpers/pages";
 import {
+  apiModule,
+  PROJECT_MODULES,
+  withProjectModules,
+} from "../helpers/project";
+import {
   GITHUB_REPOSITORY,
   newGitHubRepository,
   type TestRepository,
 } from "../helpers/repository";
 
 const CREATE_PROJECT = "POST /api/cloud/projects/";
+const API_PORT = 5010;
+const MODULES = { ...PROJECT_MODULES, api: apiModule(API_PORT) };
 
 const checklistSchema = z.object({
   checklist: z.array(
@@ -55,6 +62,7 @@ async function apply(): Promise<Response> {
 describe("First-run setup apply", () => {
   const cloud = withMockCloud();
 
+  withProjectModules(MODULES);
   beforeEach(newGitHubRepository);
 
   it("plans a new project and Staging without creating anything, then applies the plan once", async () => {
@@ -78,6 +86,7 @@ describe("First-run setup apply", () => {
         ["Project", "acme-blog"],
         ["Production", "Created with the project"],
         ["Staging", "env/staging"],
+        ["Address", `Public on port ${API_PORT}`],
         ["Repository", GITHUB_REPOSITORY],
       ],
     );
@@ -87,8 +96,10 @@ describe("First-run setup apply", () => {
       [
         ["project", "created"],
         ["repository", "linked"],
+        ["address", "opened"],
         ["environment", "existing"],
         ["environment", "created"],
+        ["address", "existing"],
       ],
     );
     assert.deepEqual(
@@ -170,6 +181,7 @@ describe("First-run setup on a plan, in dialogs and refusals", () => {
   const cloud = withMockCloud();
   let repository: TestRepository;
 
+  withProjectModules(MODULES);
   beforeEach(async () => {
     repository = await newGitHubRepository();
   });
@@ -230,7 +242,7 @@ describe("First-run setup on a plan, in dialogs and refusals", () => {
     );
     assert.deepEqual(
       (await readSetupItems("/plan")).map(({ label }) => label),
-      ["Project", "Production", "Staging", "Repository"],
+      ["Project", "Production", "Staging", "Address", "Repository"],
     );
   });
 

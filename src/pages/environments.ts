@@ -26,6 +26,11 @@ import { connections, type StoredConnection } from "../connection/store";
 import { toView } from "../connection/view";
 import * as actions from "../environments/actions";
 import {
+  addressDialog,
+  appAddressOf,
+  giveAddress,
+} from "../environments/address";
+import {
   type EnvironmentList,
   type EnvironmentsRoute,
   ENVIRONMENTS_ROUTES,
@@ -37,6 +42,7 @@ import {
   projectReadiness,
   type ReadyAnswer,
 } from "../environments/content";
+import { readProjectConfig } from "../variables/project-config";
 import { navigationEntry } from "./navigation";
 import { SETUP_PAGE_SLUG } from "./slugs";
 
@@ -102,6 +108,19 @@ const ENVIRONMENTS_TABLE = tableViewFromSource({
           successMessage: "Promotion started",
         },
         confirm: { from: rowRoute(ENVIRONMENTS_ROUTES.promoteDialog) },
+      },
+      {
+        id: "address",
+        label: "Give it an address",
+        icon: "i-ph-globe",
+        rule: { field: "address", equals: null },
+        target: {
+          type: "api",
+          url: rowRoute(ENVIRONMENTS_ROUTES.address),
+          method: "POST",
+          successMessage: "The environment has its address",
+        },
+        confirm: { from: rowRoute(ENVIRONMENTS_ROUTES.addressDialog) },
       },
       {
         id: "delete",
@@ -225,6 +244,29 @@ export class EnvironmentsPage extends PageController(
     return newEnvironmentDialog(
       await actions.readEnvironments(await this.stored()),
     );
+  }
+
+  @Get(ENVIRONMENTS_ROUTES.addressDialog)
+  async readAddressDialog(
+    @Parameter("environment", "query") environmentId: unknown,
+  ): Promise<ConfirmDialogSerialized> {
+    const id = actions.parseEnvironmentId(environmentId);
+    const [environments, config] = await Promise.all([
+      actions.listEnvironments(this.tenantId),
+      readProjectConfig(),
+    ]);
+    return addressDialog(
+      environments.find((environment) => environment.id === id)?.name,
+      appAddressOf(config),
+    );
+  }
+
+  @Post(ENVIRONMENTS_ROUTES.address)
+  async giveAddress(
+    @Parameter("environment", "query") environmentId: unknown,
+  ): Promise<object> {
+    await giveAddress(this.tenantId, actions.parseEnvironmentId(environmentId));
+    return {};
   }
 
   @Post(ENVIRONMENTS_ROUTES.promote)
