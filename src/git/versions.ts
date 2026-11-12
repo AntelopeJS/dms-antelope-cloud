@@ -117,8 +117,28 @@ export function listEnvironments(snapshot: RepositorySnapshot): Environment[] {
 }
 
 /**
- * The environments a publish may move: every environment branch but
- * production, or Preview, not created yet, when there is none.
+ * The environments named `names`, in that order: each as the repository
+ * holds its branch, or not created yet.
+ */
+export function environmentsNamed(
+  environments: readonly Environment[],
+  names: readonly string[],
+): Environment[] {
+  return names.map(
+    (name) =>
+      environments.find((environment) => environment.name === name) ?? {
+        name,
+        branch: environmentBranch(name),
+        commit: null,
+        version: null,
+      },
+  );
+}
+
+/**
+ * The environments a publish may move when only the repository says so:
+ * every environment branch but production, or Preview, not created yet, when
+ * there is none.
  */
 export function publishTargets(
   environments: readonly Environment[],
@@ -126,18 +146,12 @@ export function publishTargets(
   const targets = environments.filter(
     ({ name }) => name !== PROMOTED_ONLY_ENVIRONMENT,
   );
-  if (targets.length > 0) return targets;
-  return [
-    {
-      name: FIRST_ENVIRONMENT,
-      branch: environmentBranch(FIRST_ENVIRONMENT),
-      commit: null,
-      version: null,
-    },
-  ];
+  return targets.length > 0
+    ? targets
+    : environmentsNamed([], [FIRST_ENVIRONMENT]);
 }
 
-/** Whether an environment only receives promoted versions. */
+/** Whether an environment is production, which a project with an earlier stage only promotes to. */
 export function isPromotedOnly(name: string): boolean {
   return name === PROMOTED_ONLY_ENVIRONMENT;
 }

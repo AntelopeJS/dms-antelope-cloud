@@ -1,7 +1,6 @@
 import { type ZodError, z } from "zod";
 import { isValidEnvironmentName } from "./refs";
 import { invalidInput, type Refusal } from "./refusal";
-import { isPromotedOnly } from "./versions";
 
 const MAX_MESSAGE = 500;
 const MAX_VERSION_NAME = 120;
@@ -48,10 +47,6 @@ export const publishInputSchema = z.object(
       .refine(
         isValidEnvironmentName,
         "Name the environment in lowercase letters, digits and dashes, such as preview.",
-      )
-      .refine(
-        (name) => !isPromotedOnly(name),
-        "Production only receives promoted versions.",
       ),
   },
   { invalid_type_error: "Send the publish request as a JSON object." },
