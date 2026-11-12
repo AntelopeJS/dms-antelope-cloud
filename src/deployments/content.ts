@@ -283,11 +283,15 @@ function readyBanner(
 ): BannerContent {
   const services = plan.moves.map(({ serviceName }) => serviceName).join(", ");
   const name = nameOf(detail);
+  const [goBack, revisions] =
+    plan.moves.length === 1
+      ? ["goes back", "revision"]
+      : ["go back", "revisions"];
   return {
     tone: "info",
     icon: "i-ph-arrow-counter-clockwise",
     title: `Roll ${plan.environmentName} back to ${name}`,
-    description: `Puts ${services} back on the revisions ${name} shipped.`,
+    description: `Puts ${services} back on the ${revisions} ${name} shipped.`,
     actions: [
       {
         label: "Roll back",
@@ -300,7 +304,7 @@ function readyBanner(
         },
         confirm: {
           title: `Roll ${plan.environmentName} back to ${name}?`,
-          description: `${services} go back to the revisions of ${name}. Its traffic switches at once.`,
+          description: `${services} ${goBack} to the ${revisions} of ${name}. The traffic of ${plan.environmentName} switches at once.`,
           icon: "i-ph-arrow-counter-clockwise",
           color: "warning",
           confirmLabel: "Roll back",
