@@ -26,6 +26,7 @@ import {
   phaseOf,
   reachedStep,
 } from "./lifecycle";
+import { deploymentRefusal } from "./refusals";
 
 interface DeploymentRecord {
   readonly id: string;
@@ -329,6 +330,16 @@ function revisionOfDeployment(
   );
 }
 
+function isShippedByDeployments(
+  history: DeploymentHistory,
+  record: DeploymentRecord,
+): boolean {
+  return (
+    revisionOfDeployment(history, record) !== undefined ||
+    history.revisions.some(({ deploymentId }) => Boolean(deploymentId))
+  );
+}
+
 function planRollback(
   snapshot: EnvironmentSnapshot,
   record: DeploymentRecord,
@@ -342,7 +353,10 @@ function planRollback(
     return { kind: "refused", reason: "rollback_in_progress" };
   }
   const moves: RollbackMove[] = [];
-  for (const { id, name, history } of services) {
+  const shipped = services.filter(({ history }) =>
+    isShippedByDeployments(history, record),
+  );
+  for (const { id, name, history } of shipped) {
     const revision = revisionOfDeployment(history, record);
     const isBack = revision?.id === history.desiredRevisionId;
     if (!revision || (!isBack && !revision.canRollback)) {
@@ -389,7 +403,9 @@ function failureOf(
 ): DeploymentFailure | null {
   if (phase !== "failed" && phase !== "cancelled") return null;
   const builds = detail.builds ?? [];
-  const reason = builds.find((build) => build.failureReason)?.failureReason;
+  const reason =
+    builds.find((build) => build.failureReason)?.failureReason ??
+    deploymentRefusal(detail.failure?.key);
   return {
     step: reachedStep(builds),
     summary: reason?.summary ?? null,

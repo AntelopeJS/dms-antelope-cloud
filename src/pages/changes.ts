@@ -11,7 +11,14 @@ import {
   pageRoutePath,
   RegisterPage,
 } from "@antelopejs/interface-dms/page";
+import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import { cloudSettings } from "../config";
+import { connections } from "../connection/store";
+import { readEnvironments } from "../environments/actions";
+import {
+  publishTargetNames,
+  publishTargetRefusal,
+} from "../environments/publish-targets";
 import {
   type ChangesSummary,
   readChanges,
@@ -99,9 +106,31 @@ export class ChangesPage extends PageController(
       ),
   );
 
+  /** The DMS workspace of the request, bound by the page's registration. */
+  declare tenantId: string;
+
+  /**
+   * The environments of the project this workspace publishes, or `undefined`
+   * when it publishes none or AntelopeJS Cloud did not answer for it.
+   */
+  private async projectEnvironments(): Promise<
+    readonly EnvironmentDetail[] | undefined
+  > {
+    const read = await readEnvironments(
+      await connections().read(this.tenantId),
+    );
+    return read?.kind === "ok" ? read.value : undefined;
+  }
+
   @Get(SUMMARY_ROUTE)
   summary(): Promise<ChangesSummary> {
-    return readChanges(cloudSettings().repositoryPath, currentJob());
+    return readChanges(
+      cloudSettings().repositoryPath,
+      currentJob(),
+      this.projectEnvironments().then(
+        (environments) => environments && publishTargetNames(environments),
+      ),
+    );
   }
 
   @Get(REFUSAL_ROUTE)
@@ -117,6 +146,11 @@ export class ChangesPage extends PageController(
     if (!parsed.success) {
       return new HTTPResult(400, { refusal: inputRefusal(parsed.error) });
     }
+    const refusal = publishTargetRefusal(
+      await this.projectEnvironments(),
+      parsed.data.environment,
+    );
+    if (refusal) return new HTTPResult(400, { refusal });
     const answer = await startPublish(
       cloudSettings().repositoryPath,
       parsed.data,

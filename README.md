@@ -253,7 +253,9 @@ A publish checks the repository and reads origin's refs, then runs four steps:
 3. Move: `git branch -f env/<name>` to the commit.
 4. Push: the branch, the tag and `env/<name>` to origin in one `git push --atomic`.
 
-AntelopeJS Cloud builds what `env/<name>` points to. One publish runs at a time, and none while a promotion pushes. Production is never a target: it only receives promoted versions.
+AntelopeJS Cloud builds what `env/<name>` points to. One publish runs at a time, and none while a promotion pushes.
+
+The environments a publish may move come from the project this DMS publishes: each durable environment that alone builds its own `env/<name>` branch, the release pipeline's stages first and in their order, so the form proposes the first stage the project has. Production only receives promoted versions once the project has a stage before it; a project with no Preview and no Staging publishes to Production. A publish to an environment the project does not have is refused before anything is written, and when no environment builds an `env/` branch the page says a publish would deploy nothing. A DMS that publishes no project, or whose project AntelopeJS Cloud does not answer for, offers the repository's own `env/*` branches except `env/production`, and Preview when it has none.
 
 The publish names its commit, the SHA it pushes, once the commit step ended. The form shows, above **Deploy to**, what the version adds to the chosen environment, as the Resources page's `publish-note` route answers it: "This version adds a dependency: Redis", and a link to review the plan.
 

@@ -11,6 +11,7 @@ export type Refusal =
   | { readonly code: "nothing_to_publish"; readonly message: string }
   | { readonly code: "publish_running"; readonly message: string }
   | { readonly code: "promotion_running"; readonly message: string }
+  | { readonly code: "no_publish_target"; readonly message: string }
   | {
       readonly code: "invalid_input";
       readonly message: string;
@@ -70,6 +71,15 @@ export function promotionRunning(): Refusal {
     code: "promotion_running",
     message:
       "A promotion is moving an environment branch. Wait for it to finish, then publish again.",
+  };
+}
+
+/** No environment of the linked project is deployed by a pushed branch. */
+export function noPublishTarget(): Refusal {
+  return {
+    code: "no_publish_target",
+    message:
+      "No environment of this project builds an env/ branch, so a publish would deploy nothing. Create one on the Environments page.",
   };
 }
 

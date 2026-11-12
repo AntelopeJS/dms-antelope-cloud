@@ -5,6 +5,7 @@ import {
   connectProject,
   deploymentPath,
   post,
+  PROJECT_ID,
   productionHistory,
   readBanner,
   readRows,
@@ -95,6 +96,27 @@ function replacedRollbackStory(): MockDeployment[] {
   ];
 }
 
+function shopWithDatabaseStory(): MockDeployment[] {
+  return [2, 3].map((number) => ({
+    id: `dep-shop-${number}`,
+    number,
+    environmentId: "shop",
+    status: "succeeded",
+    trigger: "push",
+    commit: String(number).repeat(40),
+    branch: "env/production",
+    createdAt: `2026-11-0${number}T10:00:00.000Z`,
+    finishedAt: `2026-11-0${number}T10:03:00.000Z`,
+    revisions: [
+      {
+        serviceId: "svc-shop-web",
+        revisionId: `rev-shop-web-${number}`,
+        number,
+      },
+    ],
+  }));
+}
+
 interface Refusal {
   case: string;
   story?: () => MockDeployment[];
@@ -141,6 +163,10 @@ describe("Rollback", () => {
     assert.deepEqual(
       banner?.actions?.map(({ label, target }) => [label, target.url]),
       [["Roll back", deploymentPath("dep-production-2", "/rollback")]],
+    );
+    assert.equal(
+      banner?.actions?.[0]?.confirm?.description,
+      "web, worker go back to the revisions of #2. The traffic of production switches at once.",
     );
     assert.equal(answer.status, 200);
     assert.deepEqual(cloud().deployments.rollbacks, [
@@ -201,6 +227,39 @@ describe("Rollback", () => {
     assert.deepEqual(cloud().deployments.rollbacks, [
       { serviceId: WEB, revisionId: "rev-production-web-2" },
       { serviceId: WORKER, revisionId: "rev-production-worker-2" },
+    ]);
+  });
+
+  it("rolls back the services deployments ship in an environment that also runs one they never ship, as a managed database is", async () => {
+    await connectProject(cloud());
+    cloud().setEnvironments(PROJECT_ID, [
+      {
+        id: "shop",
+        name: "production",
+        branch: "env/production",
+        services: ["web", "database"],
+      },
+    ]);
+    cloud().deployments.set(shopWithDatabaseStory());
+
+    const banner = await readBanner("dep-shop-2", "/rollback-banner");
+    const answer = await refusalOf(await rollBack("dep-shop-2"));
+
+    assert.deepEqual(
+      banner?.actions?.map(({ label, confirm }) => [
+        label,
+        confirm?.description,
+      ]),
+      [
+        [
+          "Roll back",
+          "web goes back to the revision of #2. The traffic of production switches at once.",
+        ],
+      ],
+    );
+    assert.deepEqual(answer, { status: 200, error: null });
+    assert.deepEqual(cloud().deployments.rollbacks, [
+      { serviceId: "svc-shop-web", revisionId: "rev-shop-web-2" },
     ]);
   });
 
