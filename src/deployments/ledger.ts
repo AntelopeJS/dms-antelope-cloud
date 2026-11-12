@@ -329,6 +329,16 @@ function revisionOfDeployment(
   );
 }
 
+function isShippedByDeployments(
+  history: DeploymentHistory,
+  record: DeploymentRecord,
+): boolean {
+  return (
+    revisionOfDeployment(history, record) !== undefined ||
+    history.revisions.some(({ deploymentId }) => Boolean(deploymentId))
+  );
+}
+
 function planRollback(
   snapshot: EnvironmentSnapshot,
   record: DeploymentRecord,
@@ -342,7 +352,10 @@ function planRollback(
     return { kind: "refused", reason: "rollback_in_progress" };
   }
   const moves: RollbackMove[] = [];
-  for (const { id, name, history } of services) {
+  const shipped = services.filter(({ history }) =>
+    isShippedByDeployments(history, record),
+  );
+  for (const { id, name, history } of shipped) {
     const revision = revisionOfDeployment(history, record);
     const isBack = revision?.id === history.desiredRevisionId;
     if (!revision || (!isBack && !revision.canRollback)) {
