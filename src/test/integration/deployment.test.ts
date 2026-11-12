@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { eventually, withMockCloud } from "../helpers/connection";
 import {
   connectProject,
   deploymentPath,
   productionHistory,
   read,
+  readAs,
   readBanner,
   readItems,
 } from "../helpers/deployments";
@@ -12,6 +14,29 @@ import type { MockDeployment } from "../mock-cloud-deployments";
 import { DEFAULT_DEPLOYMENTS } from "../mock-cloud-story";
 
 const BUILD_FAILURE = "pnpm install failed: the lockfile is out of date";
+/** The link a failed build's banner offers: its log, opened on the deployment's page. */
+const BUILD_LOG_LINK = [
+  {
+    label: "Build log",
+    to: "/modules/antelope-cloud/deployment/dep-preview-3?log=build",
+  },
+];
+
+const failureSchema = z
+  .object({
+    tone: z.string(),
+    title: z.string(),
+    description: z.string(),
+    actions: z
+      .array(z.object({ label: z.string(), to: z.string() }))
+      .optional(),
+  })
+  .nullable();
+
+/** The failure banner of a deployment's page, with the links it offers. */
+function readFailure(id: string): Promise<z.infer<typeof failureSchema>> {
+  return readAs(deploymentPath(id, "/failure"), failureSchema);
+}
 
 function steps(id: string): Promise<string[]> {
   return readItems(id, "/steps");
@@ -47,7 +72,7 @@ describe("Deployment page", () => {
     await connectProject(cloud());
 
     const route = await steps("dep-preview-3");
-    const failure = await readBanner("dep-preview-3", "/failure");
+    const failure = await readFailure("dep-preview-3");
 
     assert.deepEqual(route, [
       "Queued: Done",
@@ -60,6 +85,7 @@ describe("Deployment page", () => {
       tone: "error",
       title: "Failed at the build",
       description: `${BUILD_FAILURE}. preview still serves #4.`,
+      actions: BUILD_LOG_LINK,
     });
   });
 
@@ -67,7 +93,7 @@ describe("Deployment page", () => {
     await connectProject(cloud());
 
     const route = await steps("dep-production-4");
-    const failure = await readBanner("dep-production-4", "/failure");
+    const failure = await readFailure("dep-production-4");
 
     assert.deepEqual(route, [
       "Queued: Done",
@@ -77,6 +103,7 @@ describe("Deployment page", () => {
       "Live: Not attempted",
     ]);
     assert.equal(failure?.description, "production still serves #3.");
+    assert.equal(failure?.actions, undefined);
   });
 
   it("follows a running deployment live to Live through its progress stream", async () => {

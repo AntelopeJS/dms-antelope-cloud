@@ -16,6 +16,8 @@ import {
 	reduceLog,
 	visibleLines,
 } from '../utils/log-stream'
+import { LOG_TIME as TIME } from '../utils/log-line'
+import LogLine from './LogLine.vue'
 
 /**
  * The app logs of one service of an environment, streamed live from the
@@ -57,13 +59,6 @@ const LEVELS: readonly { readonly id: LevelFilter; readonly label: string }[] =
 		{ id: 'warn', label: 'Warn+' },
 		{ id: 'error', label: 'Error' },
 	]
-
-const TIME = new Intl.DateTimeFormat(undefined, {
-	hour: '2-digit',
-	minute: '2-digit',
-	second: '2-digit',
-	hourCycle: 'h23',
-})
 
 const { data: sources } = useApiData<LogSources>(() => props.sourcesUrl)
 const route = useDmsRoute()
@@ -279,32 +274,7 @@ watch(
 			class="border-default bg-elevated m-0 max-h-[60vh] min-h-40 list-none overflow-auto rounded-md border p-2 font-mono text-xs"
 			aria-label="Log lines"
 		>
-			<li
-				v-for="line in shown.lines"
-				:key="line.cursor"
-				class="flex gap-3 py-0.5"
-				data-testid="log-line"
-				:data-level="line.level"
-			>
-				<time class="text-dimmed shrink-0" :datetime="line.at">
-					{{ TIME.format(new Date(line.at)) }}
-				</time>
-				<span
-					class="w-12 shrink-0 uppercase"
-					:class="{
-						'text-error': line.level === 'error' || line.level === 'fatal',
-						'text-warning': line.level === 'warn' || line.level === 'warning',
-					}"
-				>
-					{{ line.level }}
-				</span>
-				<span v-if="line.instance" class="text-muted shrink-0">
-					{{ line.instance }}
-				</span>
-				<span class="text-highlighted min-w-0 break-words">
-					{{ line.message }}
-				</span>
-			</li>
+			<LogLine v-for="line in shown.lines" :key="line.cursor" :line="line" />
 			<li
 				v-if="shown.empty === 'no-lines'"
 				class="text-muted p-4 text-center font-sans"

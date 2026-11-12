@@ -181,11 +181,15 @@ describe('PublishRoute', () => {
 						title: 'Failed at the health check',
 						visitors:
 							'Visitors still see v15 on Preview: AntelopeJS Cloud kept it serving.',
+						buildLogUrl: null,
 					},
 				},
 			},
 		})
 		const failure = wrapper.find('[data-testid="route-cloud-failure"]')
+		expect(failure.find('[data-testid="route-cloud-build-log"]').exists()).toBe(
+			false,
+		)
 		expect(failure.find('b').text()).toBe('Failed at the health check')
 		expect(failure.text()).toContain(
 			'Visitors still see v15 on Preview: AntelopeJS Cloud kept it serving.',
@@ -198,6 +202,31 @@ describe('PublishRoute', () => {
 				.find('[data-testid="route-cloud-health"] i')
 				.attributes('data-icon'),
 		).toBe('i-ph-x-light')
+	})
+
+	it('links the log of the failed build next to the deployment when a build failed', () => {
+		installDms()
+		const wrapper = mount(PublishRoute, {
+			props: {
+				job: PUSHED,
+				cloud: {
+					...following('failed', ['skipped', 'failed', 'skipped', 'skipped']),
+					failure: {
+						title: 'Failed at the build: tsc found 3 errors',
+						visitors: 'Visitors get no site on Preview yet.',
+						buildLogUrl:
+							'/modules/antelope-cloud/deployment/dep-preview-6?log=build',
+					},
+				},
+			},
+		})
+		const failure = wrapper.find('[data-testid="route-cloud-failure"]')
+		expect(
+			failure.find('[data-testid="route-cloud-build-log"]').attributes('href'),
+		).toBe('/modules/antelope-cloud/deployment/dep-preview-6?log=build')
+		expect(
+			failure.find('[data-testid="route-cloud-deployment"]').attributes('href'),
+		).toBe('/modules/antelope-cloud/deployment/dep-preview-6')
 	})
 
 	it('says why the Cloud steps are not followed, under the group, and leaves them to do', () => {

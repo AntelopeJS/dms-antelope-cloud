@@ -171,6 +171,15 @@ const MARK_TONES: Record<StepState, string> = {
 					View deployment
 					<UIcon name="i-ph-arrow-right-light" class="size-3.5" />
 				</DmsLink>
+				<DmsLink
+					v-if="cloudFailure.buildLogUrl"
+					:to="cloudFailure.buildLogUrl"
+					class="text-primary ml-4 mt-1 inline-flex items-center gap-1 text-[12.5px] font-medium"
+					data-testid="route-cloud-build-log"
+				>
+					Build log
+					<UIcon name="i-ph-terminal-window" class="size-3.5" />
+				</DmsLink>
 			</template>
 		</UAlert>
 

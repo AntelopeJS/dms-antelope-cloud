@@ -80,6 +80,10 @@
 			"name": "Log viewer",
 			"description": "The lines an environment's app prints, streamed live from AntelopeJS Cloud, with a search and a level filter."
 		},
+		"build_log": {
+			"name": "Build log",
+			"description": "The end of the log of a deployment's failed build, read from AntelopeJS Cloud when the page's address asks for it."
+		},
 		"environments": {
 			"deployed": "Deployed {when}"
 		},

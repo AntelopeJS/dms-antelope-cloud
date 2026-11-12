@@ -18,6 +18,7 @@ import {
   type CloudProject,
   ENVIRONMENT_ROUTES,
 } from "./mock-cloud-environments";
+import { BUILD_LOG_ROUTES } from "./mock-cloud-build-logs";
 import { PROJECT_ROUTES } from "./mock-cloud-projects";
 import { type NetworkState, SERVICE_ROUTES } from "./mock-cloud-services";
 
@@ -416,7 +417,9 @@ function signedInRoute(route: SignedInRoute): CloudRoute {
 
 const ROUTES = [
   ...CLOUD_ROUTES,
-  ...[...DEPLOYMENT_ROUTES, ...SERVICE_ROUTES].map(signedInRoute),
+  ...[...DEPLOYMENT_ROUTES, ...BUILD_LOG_ROUTES, ...SERVICE_ROUTES].map(
+    signedInRoute,
+  ),
 ];
 
 function routeReply(

@@ -33,7 +33,13 @@ const answerSchema = z.discriminatedUnion("state", [
     deploymentUrl: z.string(),
     steps: stepsSchema,
     outcome: z.string(),
-    failure: z.object({ title: z.string(), visitors: z.string() }).nullable(),
+    failure: z
+      .object({
+        title: z.string(),
+        visitors: z.string(),
+        buildLogUrl: z.string().nullable(),
+      })
+      .nullable(),
   }),
 ]);
 
@@ -195,6 +201,7 @@ describe("A publish's Cloud steps, by environment name", function () {
       title: `Failed at the build: ${BUILD_FAILURE}`,
       visitors:
         "Visitors still see v1 on Preview: AntelopeJS Cloud kept it serving.",
+      buildLogUrl: `${failed.deploymentUrl}?log=build`,
     });
     assert.deepEqual(stepStates(failed), [
       "provision skipped",
@@ -232,6 +239,7 @@ describe("A publish's Cloud steps, by environment name", function () {
     assert.deepEqual(failed.state === "following" ? failed.failure : null, {
       title: "Failed at the health check",
       visitors: "Visitors get no site on Preview yet.",
+      buildLogUrl: null,
     });
   });
 });

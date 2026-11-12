@@ -1,6 +1,12 @@
 import { z } from "zod";
 import type { MockState, Reply } from "./mock-cloud-api";
 import {
+  type BuildLogState,
+  buildLogControls,
+  createBuildLogState,
+  type MockBuildLogs,
+} from "./mock-cloud-build-logs";
+import {
   type CommitPush,
   commitPushSchema,
   deployCommit,
@@ -85,6 +91,8 @@ export interface MockDeploymentState {
   openStreams: string[];
   /** Whether the build of the next promotion or push fails. */
   failNextBuild: boolean;
+  /** The log each build wrote, and the reads asked of them. */
+  buildLogs: BuildLogState;
 }
 
 /**
@@ -131,6 +139,8 @@ export interface MockDeployments {
   }[];
   readonly rollbacks: readonly { serviceId: string; revisionId: string }[];
   readonly openStreams: readonly string[];
+  /** The log of each build, and what was read of them. */
+  readonly buildLogs: MockBuildLogs;
 }
 
 /** Statuses after which a deployment changes no more. */
@@ -195,6 +205,7 @@ export function createDeploymentState(
     rollbacks: [],
     openStreams: [],
     failNextBuild: false,
+    buildLogs: createBuildLogState(),
   };
   settle(state);
   for (const [serviceId, lines] of DEFAULT_LOGS) {
@@ -412,6 +423,7 @@ export function deploymentControls(state: MockState): MockDeployments {
     get openStreams() {
       return [...deployments().openStreams];
     },
+    buildLogs: buildLogControls(state),
   };
 }
 
