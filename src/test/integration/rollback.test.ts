@@ -164,6 +164,10 @@ describe("Rollback", () => {
       banner?.actions?.map(({ label, target }) => [label, target.url]),
       [["Roll back", deploymentPath("dep-production-2", "/rollback")]],
     );
+    assert.equal(
+      banner?.actions?.[0]?.confirm?.description,
+      "web, worker go back to the revisions of #2. The traffic of production switches at once.",
+    );
     assert.equal(answer.status, 200);
     assert.deepEqual(cloud().deployments.rollbacks, [
       { serviceId: WEB, revisionId: "rev-production-web-2" },
@@ -242,8 +246,16 @@ describe("Rollback", () => {
     const answer = await refusalOf(await rollBack("dep-shop-2"));
 
     assert.deepEqual(
-      banner?.actions?.map(({ label }) => label),
-      ["Roll back"],
+      banner?.actions?.map(({ label, confirm }) => [
+        label,
+        confirm?.description,
+      ]),
+      [
+        [
+          "Roll back",
+          "web goes back to the revision of #2. The traffic of production switches at once.",
+        ],
+      ],
     );
     assert.deepEqual(answer, { status: 200, error: null });
     assert.deepEqual(cloud().deployments.rollbacks, [

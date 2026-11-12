@@ -117,7 +117,11 @@ const bannerSchema = z
     description: z.string().optional(),
     actions: z
       .array(
-        z.object({ label: z.string(), target: z.object({ url: z.string() }) }),
+        z.object({
+          label: z.string(),
+          target: z.object({ url: z.string() }),
+          confirm: z.object({ description: z.string() }).optional(),
+        }),
       )
       .optional(),
   })
