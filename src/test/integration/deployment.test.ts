@@ -25,6 +25,14 @@ function failingBuildStory(): MockDeployment[] {
   );
 }
 
+function refusedStory(failureKey: string): MockDeployment[] {
+  return DEFAULT_DEPLOYMENTS.map((deployment) =>
+    deployment.id === "dep-production-4"
+      ? { ...deployment, failureKey }
+      : deployment,
+  );
+}
+
 async function stepsOnceThey(
   id: string,
   holds: (shown: string[]) => boolean,
@@ -169,6 +177,30 @@ describe("Deployment page", () => {
       !cloud().requests.includes(
         "GET /api/cloud/deployments/dep-other-project",
       ),
+    );
+  });
+});
+
+describe("Deployment page of a built image AntelopeJS Cloud did not deploy", () => {
+  const cloud = withMockCloud();
+
+  it("says why AntelopeJS Cloud did not deploy a built image, and to deploy again only when the Cloud failed", async () => {
+    await connectProject(cloud());
+
+    cloud().deployments.set(refusedStory("cloud.errors.builds.missing_port"));
+    const noPort = await readBanner("dep-production-4", "/failure");
+    cloud().deployments.set(
+      refusedStory("cloud.errors.builds.settlement_failed"),
+    );
+    const cloudFailed = await readBanner("dep-production-4", "/failure");
+
+    assert.equal(
+      noPort?.description,
+      "The service has no port, so AntelopeJS Cloud can neither route to it nor check it. Set its port in the AntelopeJS Cloud console, then deploy again. production still serves #3.",
+    );
+    assert.equal(
+      cloudFailed?.description,
+      "The image was built, and AntelopeJS Cloud could not deploy it. production still serves #3. AntelopeJS Cloud failed, not your code: deploy the same commit again.",
     );
   });
 });

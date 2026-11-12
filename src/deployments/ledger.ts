@@ -26,6 +26,7 @@ import {
   phaseOf,
   reachedStep,
 } from "./lifecycle";
+import { deploymentRefusal } from "./refusals";
 
 interface DeploymentRecord {
   readonly id: string;
@@ -402,7 +403,9 @@ function failureOf(
 ): DeploymentFailure | null {
   if (phase !== "failed" && phase !== "cancelled") return null;
   const builds = detail.builds ?? [];
-  const reason = builds.find((build) => build.failureReason)?.failureReason;
+  const reason =
+    builds.find((build) => build.failureReason)?.failureReason ??
+    deploymentRefusal(detail.failure?.key);
   return {
     step: reachedStep(builds),
     summary: reason?.summary ?? null,
