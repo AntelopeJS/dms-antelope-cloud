@@ -1,5 +1,6 @@
 import type { Repository } from "../connection/repository";
 import type { ConnectionView } from "../connection/view";
+import type { AppAddress } from "../environments/address";
 import type { StoredSetup } from "./store";
 
 /** The project the first-run setup puts online, as its steps name it. */
@@ -20,6 +21,8 @@ export interface SetupFacts {
   readonly repository: Repository;
   /** The project the plan was last applied to, `null` before. */
   readonly appliedTo: string | null;
+  /** The address the project's config lets its app have on AntelopeJS Cloud. */
+  readonly address: AppAddress;
 }
 
 /** Where a step stands: behind, the one to do now, or waiting on an earlier one. */

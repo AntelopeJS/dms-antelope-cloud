@@ -26,6 +26,7 @@ import {
   type Reply,
 } from "./mock-cloud-api";
 import { holdCreation } from "./mock-cloud-projects";
+import { defaultNetwork } from "./mock-cloud-services";
 import {
   createResourcesState,
   type ResourcesState,
@@ -172,6 +173,14 @@ export interface MockCloud {
    * it builds from: `null` for none.
    */
   servicesOf(projectId: string): MockService[];
+  /** How each service of a project's environments is reached, in order. */
+  networkOf(projectId: string): MockServiceNetwork[];
+  /**
+   * Refuses every opening of a service to the internet with this error code,
+   * as AntelopeJS Cloud does for an address another service holds; `null`
+   * accepts them again.
+   */
+  refuseExposure(code: string | null): void;
   /**
    * Forgets the recorded requests, the codes and tokens it issued, and
    * answers as it did at start.
@@ -186,6 +195,16 @@ export interface MockService {
   readonly service: string;
   /** The repository it builds from, as `owner/name`: `null` for none. */
   readonly repository: string | null;
+}
+
+/** How a service of the mock is reached. */
+export interface MockServiceNetwork {
+  readonly environment: string;
+  readonly service: string;
+  /** The port it listens on, `null` for none. */
+  readonly port: number | null;
+  /** Whether the internet reaches it. */
+  readonly isPublic: boolean;
 }
 
 /** Where the mock listens. An unset port takes a free one. */
@@ -231,6 +250,7 @@ function initialState(origin: string): MockState {
     keyedCreations: new Map(),
     environmentsPerProject: null,
     grantedRepositories: [...DEFAULT_GRANTED_REPOSITORIES],
+    network: defaultNetwork(),
   };
 }
 
@@ -440,6 +460,8 @@ function environmentMethods(
   | "environmentsOf"
   | "linkedRepository"
   | "servicesOf"
+  | "networkOf"
+  | "refuseExposure"
 > {
   return {
     setEnvironments(projectId, environments) {
@@ -480,6 +502,20 @@ function environmentMethods(
             repository: service.repository,
           })),
       );
+    },
+    networkOf(projectId) {
+      return (projectOf(state, projectId)?.environments ?? []).flatMap(
+        ({ name, services }) =>
+          services.map((service) => ({
+            environment: name,
+            service: service.name,
+            port: state.network.ports.get(service.id) ?? null,
+            isPublic: state.network.open.has(service.id),
+          })),
+      );
+    },
+    refuseExposure(code) {
+      state.network.exposureRefusal = code;
     },
   };
 }

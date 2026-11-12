@@ -3,9 +3,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  apiHttpPort,
   feedsOf,
   hardcodedSecrets,
   loadFileConfig,
+  moduleKeysOf,
   parseProjectConfig,
 } from "../../variables/project-config";
 
@@ -124,6 +126,72 @@ describe("project config", () => {
       modules: {},
       envOverrides: {},
     });
+  });
+});
+
+const API_SOURCE = { type: "package", package: "@antelopejs/api" };
+
+describe("the port the project's API answers on", () => {
+  it("is the first http server of the module loaded from @antelopejs/api, whatever key the file gives it", () => {
+    const config = parseProjectConfig({
+      modules: {
+        api: { source: { type: "package", package: "@acme/api" } },
+        gateway: {
+          source: API_SOURCE,
+          config: {
+            servers: [
+              { protocol: "https", port: 5443 },
+              { protocol: "http", port: 5010 },
+              { protocol: "http", port: 5011 },
+            ],
+          },
+        },
+      },
+    });
+
+    assert.equal(apiHttpPort(config), 5010);
+  });
+
+  for (const [title, modules] of [
+    ["the config loads no @antelopejs/api", { api: { config: {} } }],
+    ["the API opens no server", { api: { source: API_SOURCE, config: {} } }],
+    [
+      "the API serves https only",
+      {
+        api: {
+          source: API_SOURCE,
+          config: { servers: [{ protocol: "https", port: 5443 }] },
+        },
+      },
+    ],
+    [
+      "the port is not a number written in the file",
+      {
+        api: {
+          source: API_SOURCE,
+          config: { servers: [{ protocol: "http", port: "5010" }] },
+        },
+      },
+    ],
+  ] as const) {
+    it(`is unknown when ${title}`, () => {
+      assert.equal(apiHttpPort(parseProjectConfig({ modules })), null);
+    });
+  }
+
+  it("names the keys of the modules loaded from a package, in file order", () => {
+    const config = parseProjectConfig({
+      modules: {
+        cache: { source: { type: "package", package: "@antelopejs/redis" } },
+        local: { source: { type: "local", path: "." } },
+        sessions: { source: { type: "package", package: "@antelopejs/redis" } },
+      },
+    });
+
+    assert.deepEqual(moduleKeysOf(config, "@antelopejs/redis"), [
+      "cache",
+      "sessions",
+    ]);
   });
 });
 

@@ -13,6 +13,7 @@ import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/typ
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import type { CloudRead } from "../connection/cloud";
 import { connectionBanner } from "../connection/content";
+import type { AppAddress } from "../environments/address";
 import { defaultBranch, environmentLabel } from "../environments/pipeline";
 import { modulePageSlug, SETUP_PAGE_SLUG } from "../pages/slugs";
 import type { ApplyItem } from "./apply";
@@ -158,38 +159,95 @@ function notOnPlanText(stages: readonly string[]): string {
   return `${stages.map(environmentLabel).join(" and ")} ${stages.length === 1 ? "is" : "are"} not on your plan: it includes no more environments. Production receives publishes directly.`;
 }
 
+/** Why the app of a planned project gets no address. */
+type Unopened = Exclude<AppAddress["kind"], "public">;
+
+const UNOPENED = {
+  no_port: {
+    value: "No port found",
+    detail:
+      "antelope.config.ts gives @antelopejs/api no http server with a port, so the app gets no address. Add one, then apply the plan.",
+    note: "The app has no address yet: antelope.config.ts gives @antelopejs/api no http server with a port. Add one and apply the plan again.",
+  },
+  port_out_of_range: {
+    value: "Port out of range",
+    detail:
+      "AntelopeJS Cloud runs apps on ports 1024 to 65535, so the app gets no address. Change the API's port in antelope.config.ts, then apply the plan.",
+    note: "The app has no address yet: AntelopeJS Cloud runs apps on ports 1024 to 65535. Change the API's port in antelope.config.ts and apply the plan again.",
+  },
+} as const satisfies Record<
+  Unopened,
+  { value: string; detail: string; note: string }
+>;
+
+/**
+ * What an applied plan left out, in sentences: the stages the plan has no
+ * room for, and why the app has no address. `undefined` when it left nothing
+ * out.
+ */
+function leftOut(
+  notOnPlan: readonly string[],
+  unopened: Unopened | undefined,
+): string | undefined {
+  const notes = [
+    ...(notOnPlan.length === 0 ? [] : [notOnPlanText(notOnPlan)]),
+    ...(unopened === undefined ? [] : [UNOPENED[unopened].note]),
+  ];
+  return notes.length === 0 ? undefined : notes.join(" ");
+}
+
 function doneStep(
   slug: string,
   notOnPlan: readonly ExtraStage[],
+  address: AppAddress | null,
 ): BannerContent {
+  const unopened =
+    address === null || address.kind === "public" ? undefined : address.kind;
+  const ready =
+    address === null
+      ? "Its environments exist and build from the repository. Promote a version from the Environments page."
+      : "Its environments exist and build from the repository, each on its own address. Promote a version from the Environments page.";
   return {
     tone: "success",
     icon: "i-ph-check-circle",
     title: `${slug} is ready on AntelopeJS Cloud`,
-    description:
-      notOnPlan.length === 0
-        ? "Its environments exist and build from the repository. Promote a version from the Environments page."
-        : notOnPlanText(notOnPlan),
+    description: leftOut(notOnPlan, unopened) ?? ready,
     actions: [{ label: "Open Overview", to: modulePageSlug("overview") }],
   };
 }
 
-/** What the apply answers: what each step did and, as a `warning` the DMS form shows instead of its success toast, the stages the plan has no room for. */
+/** What the apply answers: what each step did and, as a `warning` the DMS form shows instead of its success toast, what the plan left out. */
 export interface ApplyAnswer {
   checklist: ApplyItem[];
   warning?: string;
 }
 
-/** The apply's answer, with a `warning` when the plan leaves out stages. */
+/**
+ * The apply's answer, with a `warning` when the plan leaves out stages or
+ * gives the app no address.
+ */
 export function applyAnswer(checklist: ApplyItem[]): ApplyAnswer {
   const notOnPlan = checklist.flatMap((item) =>
     item.step === "environment" && item.outcome === "not_on_plan"
       ? [item.name]
       : [],
   );
-  return notOnPlan.length === 0
-    ? { checklist }
-    : { checklist, warning: notOnPlanText(notOnPlan) };
+  const [unopened] = checklist.flatMap((item) =>
+    item.step === "address" &&
+    (item.outcome === "no_port" || item.outcome === "port_out_of_range")
+      ? [item.outcome]
+      : [],
+  );
+  const warning = leftOut(notOnPlan, unopened);
+  return warning === undefined ? { checklist } : { checklist, warning };
+}
+
+/** The address a plan gives the app of the project it creates, `null` for a project it links. */
+function plannedAddress({
+  facts,
+  setup,
+}: Pick<SetupState, "facts" | "setup">): AppAddress | null {
+  return setup?.project.kind === "new" ? facts.address : null;
 }
 
 /** The call to action of the step to do now, `null` when the page shows it otherwise. */
@@ -209,9 +267,34 @@ export function stepBanner({
       : PLAN_STEP;
   }
   if (step === "done" && facts.project) {
-    return doneStep(facts.project.slug, setup?.notOnPlan ?? []);
+    return doneStep(
+      facts.project.slug,
+      setup?.notOnPlan ?? [],
+      plannedAddress({ facts, setup }),
+    );
   }
   return null;
+}
+
+function addressItem(address: AppAddress): KeyValueListItem {
+  if (address.kind === "public") {
+    return {
+      id: "address",
+      label: "Address",
+      value: `Public on port ${address.port}`,
+      detail:
+        "The port of the API in antelope.config.ts. The app of each environment answers on its own address, open to the internet.",
+    };
+  }
+  const { value, detail } = UNOPENED[address.kind];
+  return {
+    id: "address",
+    label: "Address",
+    value,
+    type: "status",
+    tone: "warning",
+    detail,
+  };
 }
 
 function stageItem(
@@ -243,6 +326,7 @@ export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
   const { project, repository } = facts;
   if (!project) return [];
   const remote = repository.remote?.webUrl ? repository.remote : null;
+  const address = plannedAddress({ facts, setup });
   return [
     {
       id: "project",
@@ -262,6 +346,7 @@ export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
     ...(setup?.environments ?? []).map((stage) =>
       stageItem(stage, setup?.notOnPlan ?? []),
     ),
+    ...(address === null ? [] : [addressItem(address)]),
     remote
       ? {
           id: "repository",

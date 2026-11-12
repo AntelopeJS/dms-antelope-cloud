@@ -32,6 +32,8 @@ export const ENVIRONMENTS_ROUTES = {
   promote: "/promote",
   create: "/create",
   delete: "/delete",
+  addressDialog: "/address-dialog",
+  address: "/address",
 } as const;
 
 /** A route of the Environments page. */

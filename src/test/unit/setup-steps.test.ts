@@ -49,6 +49,7 @@ const READY: SetupFacts = {
   project: NEW_PROJECT,
   repository: GITHUB,
   appliedTo: null,
+  address: { kind: "public", port: 5010 },
 };
 
 const APPLIED: SetupFacts = {
