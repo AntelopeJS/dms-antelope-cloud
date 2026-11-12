@@ -50,6 +50,7 @@ const READY: SetupFacts = {
   repository: GITHUB,
   appliedTo: null,
   address: { kind: "public", port: 5010 },
+  dashboard: null,
 };
 
 const APPLIED: SetupFacts = {

@@ -13,6 +13,7 @@ import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import type { CloudRead } from "../connection/cloud";
 import type { ConnectionView } from "../connection/view";
+import type { Dashboards } from "../dashboard/actions";
 import { modulePageSlug } from "../pages/slugs";
 import {
   environmentLabel,
@@ -34,6 +35,8 @@ export const ENVIRONMENTS_ROUTES = {
   delete: "/delete",
   addressDialog: "/address-dialog",
   address: "/address",
+  dashboardDialog: "/dashboard-dialog",
+  dashboard: "/dashboard",
 } as const;
 
 /** A route of the Environments page. */
@@ -125,7 +128,12 @@ export interface EnvironmentRow {
   name: string;
   label: string;
   branch: string;
+  /** Where its app answers; `null` when the internet does not reach it. */
   address: string | null;
+  /** Where its dashboard answers; `null` when it runs none, or one without an address. */
+  dashboard: string | null;
+  /** Whether the project has a dashboard to build and the environment runs none. */
+  canAddDashboard: boolean;
   /** The deployment it serves, as "#12 · 3f9c2e1"; `null` before the first one. */
   serving: string | null;
   servingSince: ComposedText | null;
@@ -178,12 +186,46 @@ export function failureLine(
   return { text: `#${failed.number} failed${kept}`, tone: "error" };
 }
 
+/** The dashboards of a project nobody read: no address beyond what AntelopeJS Cloud lists, none to add. */
+const NO_DASHBOARDS: Dashboards = {
+  addresses: new Map(),
+  hasDockerfile: false,
+};
+
+/**
+ * Where an environment answers, as its row shows it. AntelopeJS Cloud lists
+ * one address for an environment, its first open service's. Without a
+ * dashboard that is an app's, and the row shows it. With one, the row shows
+ * the app's own address, none when only the dashboard is open, and the
+ * dashboard's in its column. An environment whose services were not read
+ * shows the address AntelopeJS Cloud lists.
+ */
+function rowAddresses(
+  environment: EnvironmentDetail,
+  { addresses, hasDockerfile }: Dashboards,
+): Pick<EnvironmentRow, "address" | "dashboard" | "canAddDashboard"> {
+  const known = addresses.get(environment.id);
+  if (!known) {
+    return {
+      address: environment.url,
+      dashboard: null,
+      canAddDashboard: false,
+    };
+  }
+  return {
+    address:
+      known.hasDashboard && known.hasOneApp ? known.app : environment.url,
+    dashboard: known.dashboard,
+    canAddDashboard: hasDockerfile && !known.hasDashboard,
+  };
+}
+
 function row(
   environment: EnvironmentDetail,
   order: string,
-  environments: readonly EnvironmentDetail[],
+  { environments, dashboards }: Listed,
 ): EnvironmentRow {
-  const { id, name, branch, url, serving, isProtected } = environment;
+  const { id, name, branch, serving, isProtected } = environment;
   const next = promotionTarget(environments, id);
   const state = environmentState(environment);
   return {
@@ -192,7 +234,7 @@ function row(
     name,
     label: environmentLabel(name),
     branch: branch ?? "No branch",
-    address: url,
+    ...rowAddresses(environment, dashboards),
     serving: serving ? deploymentName(serving) : null,
     servingSince: serving ? deployedSince(serving) : null,
     state: state.label,
@@ -203,19 +245,30 @@ function row(
   };
 }
 
+/** What the rows are drawn from: the environments, and their dashboards. */
+interface Listed {
+  readonly environments: readonly EnvironmentDetail[];
+  readonly dashboards: Dashboards;
+}
+
 /**
  * The rows of the Environments page: the pipeline's stages in order, then
  * the other durable environments.
+ *
+ * @param dashboards Where the app and the dashboard of each environment
+ * answer; left out, each row shows the address AntelopeJS Cloud lists
  */
 export function environmentRows(
   environments: readonly EnvironmentDetail[],
+  dashboards: Dashboards = NO_DASHBOARDS,
 ): EnvironmentRow[] {
   const { stages, others } = pipelineOf(environments);
+  const listed: Listed = { environments, dashboards };
   return [
     ...stages.map((environment, index) =>
-      row(environment, stageOrder(index), environments),
+      row(environment, stageOrder(index), listed),
     ),
-    ...others.map((environment) => row(environment, "", environments)),
+    ...others.map((environment) => row(environment, "", listed)),
   ];
 }
 

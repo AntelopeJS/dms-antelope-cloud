@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { CloudApi, EnvironmentDetail } from "@antelopejs/cloud-sdk";
-import { chooseProject, PROJECT_REFUSALS } from "../connection/actions";
+import type { CloudApi } from "@antelopejs/cloud-sdk";
+import { chooseProject } from "../connection/actions";
 import { announce, announceProject } from "../connection/announce";
 import {
   type CloudCall,
@@ -20,53 +20,19 @@ import {
 } from "../connection/refusals";
 import { readPublishedRepository } from "../connection/repository";
 import { type ConnectedConnection, connections } from "../connection/store";
-import {
-  ADDRESS_REFUSALS,
-  type AppAddress,
-  appAddressOf,
-  type OpenOutcome,
-  openEnvironment,
-} from "../environments/address";
 import { defaultBranch } from "../environments/pipeline";
-import { readProjectConfig } from "../variables/project-config";
-import {
-  type ExtraStage,
-  type NewProjectDraft,
-  type ProjectDraft,
-  setups,
-} from "./store";
+import { applyRollout, type RolloutItem, rolloutPlan } from "./rollout";
+import { type NewProjectDraft, type ProjectDraft, setups } from "./store";
 
 /** What applying the plan did to one thing it names. */
 export type ApplyItem =
   | { step: "project"; projectId: string; outcome: "created" | "existing" }
   | { step: "repository"; repository: string; outcome: "linked" }
-  | {
-      step: "environment";
-      name: string;
-      outcome: "created" | "existing" | "not_on_plan";
-    }
-  | AddressItem;
-
-/**
- * What applying the plan did about the address of the app: for each
- * environment, that its app was opened to the internet on `port`, or why it
- * was left as it is; or, once for the project, why no environment was
- * opened, the config naming no usable port.
- */
-type AddressItem =
-  | { step: "address"; name: string; outcome: "opened"; port: number }
-  | {
-      step: "address";
-      name: string;
-      outcome: Exclude<OpenOutcome, "opened">;
-    }
-  | { step: "address"; outcome: Exclude<AppAddress["kind"], "public"> };
+  | RolloutItem;
 
 const PROJECT_REQUIRED = conflict("project_required");
 const PLAN_CHANGED = conflict("plan_changed");
 const NO_GITHUB_REMOTE = conflict("no_github_remote");
-const ENVIRONMENT_LIMIT = "cloud.errors.limits.environments_per_project";
-const ENVIRONMENT_NAME_TAKEN = "cloud.errors.project.environment_name_taken";
 const PROJECT_SLUG_TAKEN = conflict("project_slug_taken");
 const CREATION_IN_PROGRESS = "cloud.errors.projects.creation_in_progress";
 const IN_PROGRESS_WAITS = 5;
@@ -210,179 +176,6 @@ async function applyRepository(
   return { step: "repository", repository, outcome: "linked" };
 }
 
-type StageOutcome = Extract<ApplyItem, { step: "environment" }>["outcome"];
-
-async function applyStage(
-  connection: ConnectedConnection,
-  projectId: string,
-  name: ExtraStage,
-  existing: readonly EnvironmentDetail[],
-): Promise<StageOutcome> {
-  if (existing.some((environment) => environment.name === name)) {
-    return "existing";
-  }
-  const production = existing.find(
-    (environment) => environment.name === PRODUCTION,
-  );
-  const created = await callCloud(connection, (api) =>
-    api.environments.create(projectId, {
-      name,
-      branch: defaultBranch(name),
-      cloneFrom: production?.id ?? null,
-    }),
-  );
-  if (created.kind === "ok") return "created";
-  if (created.kind === "refused" && created.code === ENVIRONMENT_LIMIT) {
-    return "not_on_plan";
-  }
-  if (created.kind === "refused" && created.code === ENVIRONMENT_NAME_TAKEN) {
-    return "existing";
-  }
-  throw await refuseCloud(connection._id, created, PROJECT_REFUSALS);
-}
-
-interface EnvironmentsApplied {
-  readonly items: ApplyItem[];
-  readonly notOnPlan: ExtraStage[];
-}
-
-function listEnvironments(
-  connection: ConnectedConnection,
-  projectId: string,
-): Promise<EnvironmentDetail[]> {
-  return callOrRefuse(
-    connection,
-    (api) => api.environments.list(projectId),
-    PROJECT_REFUSALS,
-  );
-}
-
-/**
- * Opens each of `names` that `environments` lists without an address: its
- * app gets the port, then its address. One that has an address is reported
- * as it is.
- */
-async function openEnvironments(
-  connection: ConnectedConnection,
-  projectId: string,
-  port: number,
-  environments: readonly EnvironmentDetail[],
-  names: readonly string[],
-): Promise<AddressItem[]> {
-  const items: AddressItem[] = [];
-  for (const environment of environments) {
-    if (!names.includes(environment.name)) continue;
-    const outcome = await callOrRefuse(
-      connection,
-      (api) => openEnvironment(api, projectId, environment, port),
-      ADDRESS_REFUSALS,
-    );
-    const { name } = environment;
-    items.push(
-      outcome === "opened"
-        ? { step: "address", name, outcome, port }
-        : { step: "address", name, outcome },
-    );
-  }
-  return items;
-}
-
-async function applyEnvironments(
-  connection: ConnectedConnection,
-  projectId: string,
-  stages: readonly ExtraStage[],
-  existing: readonly EnvironmentDetail[],
-): Promise<EnvironmentsApplied> {
-  const applied: EnvironmentsApplied = {
-    items: existing.some(({ name }) => name === PRODUCTION)
-      ? [{ step: "environment", name: PRODUCTION, outcome: "existing" }]
-      : [],
-    notOnPlan: [],
-  };
-  for (const name of stages) {
-    const outcome = await applyStage(connection, projectId, name, existing);
-    applied.items.push({ step: "environment", name, outcome });
-    if (outcome === "not_on_plan") applied.notOnPlan.push(name);
-  }
-  return applied;
-}
-
-/**
- * The stages of the plan that exist once it ran, without an address of their
- * own still to be given: AntelopeJS Cloud opens a stage it copies from an
- * open Production, so this reads the environments again only for a plan
- * that has stages.
- */
-async function openStages(
-  connection: ConnectedConnection,
-  projectId: string,
-  port: number,
-  { items }: EnvironmentsApplied,
-): Promise<AddressItem[]> {
-  const stages = items.flatMap((item) =>
-    item.step === "environment" &&
-    item.name !== PRODUCTION &&
-    item.outcome !== "not_on_plan"
-      ? [item.name]
-      : [],
-  );
-  if (stages.length === 0) return [];
-  return openEnvironments(
-    connection,
-    projectId,
-    port,
-    await listEnvironments(connection, projectId),
-    stages,
-  );
-}
-
-/**
- * The environments of the plan and their addresses: Production is opened on
- * `address` first, each chosen stage is then created with the services of
- * Production, and a stage still without an address gets one. With no port to
- * open them on, the stages are created and the reason is reported once; a
- * `null` address, of a project the plan links, opens nothing.
- */
-async function applyRollout(
-  connection: ConnectedConnection,
-  projectId: string,
-  stages: readonly ExtraStage[],
-  address: AppAddress | null,
-): Promise<EnvironmentsApplied> {
-  const listed = await listEnvironments(connection, projectId);
-  if (address?.kind !== "public") {
-    const applied = await applyEnvironments(
-      connection,
-      projectId,
-      stages,
-      listed,
-    );
-    if (address !== null) {
-      applied.items.push({ step: "address", outcome: address.kind });
-    }
-    return applied;
-  }
-  const { port } = address;
-  const production = await openEnvironments(
-    connection,
-    projectId,
-    port,
-    listed,
-    [PRODUCTION],
-  );
-  const applied = await applyEnvironments(
-    connection,
-    projectId,
-    stages,
-    listed,
-  );
-  const opened = await openStages(connection, projectId, port, applied);
-  return {
-    items: [...production, ...applied.items, ...opened],
-    notOnPlan: applied.notOnPlan,
-  };
-}
-
 /**
  * Puts the tenant's project online as the first-run setup planned it: the
  * project, created when new with a Production that builds `env/production` of
@@ -390,8 +183,11 @@ async function applyRollout(
  * then each chosen stage with the services of Production. A project the plan
  * creates also gets an address: the app of each of its environments listens
  * on the port `antelope.config.ts` gives its API and is opened to the
- * internet, Production first, so the stages copy it open. A project the plan
- * links keeps the network settings it has. Each step reads
+ * internet, Production first, so the stages copy it open. When its work tree
+ * has a `frontend.Dockerfile`, it gets its dashboard too: a second service of
+ * Production that this Dockerfile builds, on its own address, created before
+ * the stages so that they copy it. A project the plan links keeps the
+ * services and the network settings it has. Each step reads
  * what exists first, so a run after a failed one creates only what is
  * missing. Every run of the plan creates its new project under one stored
  * `Idempotency-Key`, and publishes only the project AntelopeJS Cloud answers
@@ -431,7 +227,7 @@ export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
     connection,
     projectId,
     stored?.environments ?? [],
-    draft.kind === "new" ? appAddressOf(await readProjectConfig()) : null,
+    await rolloutPlan(draft, remote.label),
   );
   await model.markApplied(
     tenantId,

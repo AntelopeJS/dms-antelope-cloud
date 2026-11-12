@@ -48,7 +48,11 @@ export interface Connections {
 export interface ConnectionFacts {
   /** The databases the environment runs. */
   readonly resources: readonly EnvironmentResource[];
-  /** The ids of its services, databases included or not. */
+  /**
+   * The ids of the services that may read a database: its apps, databases
+   * included or not. The dashboard of the project reads none and is left
+   * out.
+   */
   readonly serviceIds: readonly string[];
   /** The variables its services hold. */
   readonly variables: readonly Pick<EnvironmentVariable, "serviceId" | "key">[];

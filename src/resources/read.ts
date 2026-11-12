@@ -5,6 +5,7 @@ import type {
 } from "@antelopejs/cloud-sdk";
 import { readCloud } from "../connection/cloud";
 import type { StoredConnection } from "../connection/store";
+import { rolesAmong } from "../environments/roles";
 import { readProjectConfig } from "../variables/project-config";
 import {
   type ConnectionFacts,
@@ -91,11 +92,12 @@ async function readEnvironment(
   const services =
     project.environments.find(({ id }) => id === environment.id)?.services ??
     [];
-  const facts = {
-    resources,
-    serviceIds: services.map(({ id }) => id),
-    variables,
-  };
+  const { apps } = await rolesAmong(
+    api,
+    services,
+    new Set(resources.map(({ serviceId }) => serviceId)),
+  );
+  const facts = { resources, serviceIds: apps, variables };
   return { kind: "ok", environments, environment, resources, plan, facts };
 }
 

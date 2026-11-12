@@ -24,6 +24,12 @@ import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { PROJECT_TOPICS } from "../connection/announce";
 import { connections, type StoredConnection } from "../connection/store";
 import { toView } from "../connection/view";
+import {
+  addDashboard,
+  dashboardDialog,
+  readDashboards,
+} from "../dashboard/actions";
+import { readDashboardBuild } from "../dashboard/dockerfile";
 import * as actions from "../environments/actions";
 import {
   addressDialog,
@@ -71,10 +77,15 @@ const ENVIRONMENTS_TABLE = tableViewFromSource({
       type: new DefaultDataTypes.UrlType(),
       order: 2,
     },
+    dashboard: {
+      name: "Dashboard",
+      type: new DefaultDataTypes.UrlType(),
+      order: 3,
+    },
     serving: {
       name: "Serving",
       type: text,
-      order: 3,
+      order: 4,
       display: new DefaultDisplays.TwoLineDisplay({
         subField: "servingSince",
         emptyLabel: "Nothing yet",
@@ -83,13 +94,13 @@ const ENVIRONMENTS_TABLE = tableViewFromSource({
     state: {
       name: "State",
       type: text,
-      order: 4,
+      order: 5,
       display: new DefaultDisplays.StatusPillDisplay({
         toneField: "stateTone",
         subField: "stateDetail",
       }),
     },
-    promotesTo: { name: "Promotes to", type: text, order: 5 },
+    promotesTo: { name: "Promotes to", type: text, order: 6 },
   },
   rowActions: {
     menuLabel: "Actions for {label}",
@@ -121,6 +132,19 @@ const ENVIRONMENTS_TABLE = tableViewFromSource({
           successMessage: "The environment has its address",
         },
         confirm: { from: rowRoute(ENVIRONMENTS_ROUTES.addressDialog) },
+      },
+      {
+        id: "dashboard",
+        label: "Add the dashboard",
+        icon: "i-ph-layout",
+        rule: { field: "canAddDashboard", equals: true },
+        target: {
+          type: "api",
+          url: rowRoute(ENVIRONMENTS_ROUTES.dashboard),
+          method: "POST",
+          successMessage: "The environment has its dashboard",
+        },
+        confirm: { from: rowRoute(ENVIRONMENTS_ROUTES.dashboardDialog) },
       },
       {
         id: "delete",
@@ -223,8 +247,10 @@ export class EnvironmentsPage extends PageController(
 
   @Get(ENVIRONMENTS_ROUTES.rows)
   async readRows(): Promise<EnvironmentList> {
+    const environments = await actions.listEnvironments(this.tenantId);
     const results = environmentRows(
-      await actions.listEnvironments(this.tenantId),
+      environments,
+      await readDashboards(this.tenantId, environments),
     );
     return { results, total: results.length };
   }
@@ -266,6 +292,32 @@ export class EnvironmentsPage extends PageController(
     @Parameter("environment", "query") environmentId: unknown,
   ): Promise<object> {
     await giveAddress(this.tenantId, actions.parseEnvironmentId(environmentId));
+    return {};
+  }
+
+  @Get(ENVIRONMENTS_ROUTES.dashboardDialog)
+  async readDashboardDialog(
+    @Parameter("environment", "query") environmentId: unknown,
+  ): Promise<ConfirmDialogSerialized> {
+    const id = actions.parseEnvironmentId(environmentId);
+    const [environments, build] = await Promise.all([
+      actions.listEnvironments(this.tenantId),
+      readDashboardBuild(),
+    ]);
+    return dashboardDialog(
+      environments.find((environment) => environment.id === id)?.name,
+      build,
+    );
+  }
+
+  @Post(ENVIRONMENTS_ROUTES.dashboard)
+  async addDashboard(
+    @Parameter("environment", "query") environmentId: unknown,
+  ): Promise<object> {
+    await addDashboard(
+      this.tenantId,
+      actions.parseEnvironmentId(environmentId),
+    );
     return {};
   }
 

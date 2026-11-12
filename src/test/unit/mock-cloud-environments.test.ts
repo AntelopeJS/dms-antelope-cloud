@@ -302,6 +302,7 @@ describe("mock cloud projects and controls", () => {
         environment: "production",
         service: "app",
         repository: "acme/acme-blog",
+        dockerfilePath: null,
       },
     ]);
   });

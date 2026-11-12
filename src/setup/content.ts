@@ -13,6 +13,10 @@ import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/typ
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import type { CloudRead } from "../connection/cloud";
 import { connectionBanner } from "../connection/content";
+import {
+  DASHBOARD_DOCKERFILE,
+  type DashboardBuild,
+} from "../dashboard/dockerfile";
 import type { AppAddress } from "../environments/address";
 import { defaultBranch, environmentLabel } from "../environments/pipeline";
 import { modulePageSlug, SETUP_PAGE_SLUG } from "../pages/slugs";
@@ -180,38 +184,71 @@ const UNOPENED = {
   { value: string; detail: string; note: string }
 >;
 
+function dashboardNote(port: number): string {
+  return `The dashboard was not created: ${DASHBOARD_DOCKERFILE} exposes port ${port}, and AntelopeJS Cloud runs services on ports 1024 to 65535. Change its EXPOSE and apply the plan again.`;
+}
+
+/** What an applied plan could not give the project it created. */
+interface Unreached {
+  /** Why the app has no address, `undefined` when it has one or the plan gives none. */
+  readonly unopened?: Unopened;
+  /** The port the dashboard's Dockerfile exposes, which AntelopeJS Cloud runs no service on. */
+  readonly dashboardPort?: number;
+}
+
 /**
  * What an applied plan left out, in sentences: the stages the plan has no
- * room for, and why the app has no address. `undefined` when it left nothing
- * out.
+ * room for, why the app has no address, and why the dashboard was not
+ * created. `undefined` when it left nothing out.
  */
 function leftOut(
   notOnPlan: readonly string[],
-  unopened: Unopened | undefined,
+  { unopened, dashboardPort }: Unreached,
 ): string | undefined {
   const notes = [
     ...(notOnPlan.length === 0 ? [] : [notOnPlanText(notOnPlan)]),
     ...(unopened === undefined ? [] : [UNOPENED[unopened].note]),
+    ...(dashboardPort === undefined ? [] : [dashboardNote(dashboardPort)]),
   ];
   return notes.length === 0 ? undefined : notes.join(" ");
+}
+
+/** What a plan gives the project it creates beside its environments. */
+interface Planned {
+  /** `null` for a project the plan links. */
+  readonly address: AppAddress | null;
+  /** `null` without a dashboard to build, or for a project the plan links. */
+  readonly dashboard: DashboardBuild | null;
+}
+
+function unreachedOf({ address, dashboard }: Planned): Unreached {
+  return {
+    unopened:
+      address === null || address.kind === "public" ? undefined : address.kind,
+    dashboardPort:
+      dashboard?.kind === "port_out_of_range" ? dashboard.port : undefined,
+  };
+}
+
+function readyText({ address, dashboard }: Planned): string {
+  if (dashboard?.kind === "public") {
+    return "Its environments exist and build from the repository, the app and the dashboard each on their own address. Promote a version from the Environments page.";
+  }
+  return address === null
+    ? "Its environments exist and build from the repository. Promote a version from the Environments page."
+    : "Its environments exist and build from the repository, each on its own address. Promote a version from the Environments page.";
 }
 
 function doneStep(
   slug: string,
   notOnPlan: readonly ExtraStage[],
-  address: AppAddress | null,
+  planned: Planned,
 ): BannerContent {
-  const unopened =
-    address === null || address.kind === "public" ? undefined : address.kind;
-  const ready =
-    address === null
-      ? "Its environments exist and build from the repository. Promote a version from the Environments page."
-      : "Its environments exist and build from the repository, each on its own address. Promote a version from the Environments page.";
   return {
     tone: "success",
     icon: "i-ph-check-circle",
     title: `${slug} is ready on AntelopeJS Cloud`,
-    description: leftOut(notOnPlan, unopened) ?? ready,
+    description: leftOut(notOnPlan, unreachedOf(planned)) ?? readyText(planned),
     actions: [{ label: "Open Overview", to: modulePageSlug("overview") }],
   };
 }
@@ -223,8 +260,8 @@ export interface ApplyAnswer {
 }
 
 /**
- * The apply's answer, with a `warning` when the plan leaves out stages or
- * gives the app no address.
+ * The apply's answer, with a `warning` when the plan leaves out stages,
+ * gives the app no address or creates no dashboard.
  */
 export function applyAnswer(checklist: ApplyItem[]): ApplyAnswer {
   const notOnPlan = checklist.flatMap((item) =>
@@ -238,16 +275,26 @@ export function applyAnswer(checklist: ApplyItem[]): ApplyAnswer {
       ? [item.outcome]
       : [],
   );
-  const warning = leftOut(notOnPlan, unopened);
+  const [dashboardPort] = checklist.flatMap((item) =>
+    item.step === "dashboard" && item.outcome === "port_out_of_range"
+      ? [item.port]
+      : [],
+  );
+  const warning = leftOut(notOnPlan, { unopened, dashboardPort });
   return warning === undefined ? { checklist } : { checklist, warning };
 }
 
-/** The address a plan gives the app of the project it creates, `null` for a project it links. */
-function plannedAddress({
+/**
+ * The address and the dashboard a plan gives the project it creates: both
+ * `null` for a project it links, which keeps the services it has.
+ */
+function plannedOf({
   facts,
   setup,
-}: Pick<SetupState, "facts" | "setup">): AppAddress | null {
-  return setup?.project.kind === "new" ? facts.address : null;
+}: Pick<SetupState, "facts" | "setup">): Planned {
+  return setup?.project.kind === "new"
+    ? { address: facts.address, dashboard: facts.dashboard }
+    : { address: null, dashboard: null };
 }
 
 /** The call to action of the step to do now, `null` when the page shows it otherwise. */
@@ -270,7 +317,7 @@ export function stepBanner({
     return doneStep(
       facts.project.slug,
       setup?.notOnPlan ?? [],
-      plannedAddress({ facts, setup }),
+      plannedOf({ facts, setup }),
     );
   }
   return null;
@@ -294,6 +341,25 @@ function addressItem(address: AppAddress): KeyValueListItem {
     type: "status",
     tone: "warning",
     detail,
+  };
+}
+
+function dashboardItem(dashboard: DashboardBuild): KeyValueListItem {
+  if (dashboard.kind === "public") {
+    return {
+      id: "dashboard",
+      label: "Dashboard",
+      value: `Public on port ${dashboard.port}`,
+      detail: `Built by ${DASHBOARD_DOCKERFILE} as a second service of each environment, on its own address, open to the internet.`,
+    };
+  }
+  return {
+    id: "dashboard",
+    label: "Dashboard",
+    value: "Port out of range",
+    type: "status",
+    tone: "warning",
+    detail: `${DASHBOARD_DOCKERFILE} exposes port ${dashboard.port}. AntelopeJS Cloud runs services on ports 1024 to 65535, so no dashboard is created. Change its EXPOSE, then apply the plan.`,
   };
 }
 
@@ -326,7 +392,7 @@ export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
   const { project, repository } = facts;
   if (!project) return [];
   const remote = repository.remote?.webUrl ? repository.remote : null;
-  const address = plannedAddress({ facts, setup });
+  const { address, dashboard } = plannedOf({ facts, setup });
   return [
     {
       id: "project",
@@ -347,6 +413,7 @@ export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
       stageItem(stage, setup?.notOnPlan ?? []),
     ),
     ...(address === null ? [] : [addressItem(address)]),
+    ...(dashboard === null ? [] : [dashboardItem(dashboard)]),
     remote
       ? {
           id: "repository",

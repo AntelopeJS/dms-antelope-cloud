@@ -33,6 +33,10 @@ export interface CloudService {
   readonly name: string;
   /** The repository it builds from, as `owner/name`: `null` for none, as a CLI upload does. */
   readonly repository: string | null;
+  /** The Dockerfile that builds it, inside its repository: absent or `null` for none. */
+  readonly dockerfilePath?: string | null;
+  /** The application name it was created under, which no other service may take. */
+  readonly appName?: string;
 }
 
 /**
@@ -243,7 +247,11 @@ function createEnvironment(
       branch: branch || null,
       url: isOpen ? openAddress(project.slug, name) : null,
       isProtected: false,
-      services: copies.map(([service, copy]) => ({ ...service, id: copy })),
+      services: copies.map(([service, copy]) => ({
+        ...service,
+        id: copy,
+        appName: undefined,
+      })),
     },
   ];
   return answered({ environmentId: id, name });

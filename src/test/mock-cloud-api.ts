@@ -20,6 +20,11 @@ import {
 } from "./mock-cloud-environments";
 import { BUILD_LOG_ROUTES } from "./mock-cloud-build-logs";
 import { PROJECT_ROUTES } from "./mock-cloud-projects";
+import {
+  SERVICE_CREATION_ROUTES,
+  serviceHost,
+  SETTINGS_ROUTES,
+} from "./mock-cloud-service-settings";
 import { type NetworkState, SERVICE_ROUTES } from "./mock-cloud-services";
 
 const healthAnswerSchema = z.discriminatedUnion("kind", [
@@ -323,7 +328,7 @@ function projectReply(state: MockState, projectId: string): Reply {
         id: service.id,
         name: service.name,
         status: desired.has(service.id) ? "running" : "pending",
-        primaryHost: null,
+        primaryHost: serviceHost(state, project, environment, service),
         deployment: null,
       })),
     }),
@@ -397,7 +402,7 @@ const CLOUD_ROUTES: CloudRoute[] = [
   },
   ...RESOURCE_ROUTES.map(resourceRoute),
   ...variableRoutes(signedIn),
-  ...[...PROJECT_ROUTES, ...ENVIRONMENT_ROUTES].map(
+  ...[...PROJECT_ROUTES, ...ENVIRONMENT_ROUTES, ...SERVICE_CREATION_ROUTES].map(
     ({ method, path, answer }: AnsweringRoute): CloudRoute => ({
       method,
       path,
@@ -417,9 +422,12 @@ function signedInRoute(route: SignedInRoute): CloudRoute {
 
 const ROUTES = [
   ...CLOUD_ROUTES,
-  ...[...DEPLOYMENT_ROUTES, ...BUILD_LOG_ROUTES, ...SERVICE_ROUTES].map(
-    signedInRoute,
-  ),
+  ...[
+    ...DEPLOYMENT_ROUTES,
+    ...BUILD_LOG_ROUTES,
+    ...SERVICE_ROUTES,
+    ...SETTINGS_ROUTES,
+  ].map(signedInRoute),
 ];
 
 function routeReply(

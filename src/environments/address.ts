@@ -19,6 +19,12 @@ import {
   readProjectConfig,
 } from "../variables/project-config";
 import { environmentLabel } from "./pipeline";
+import {
+  appOf,
+  serviceAddress,
+  type ServiceRoles,
+  serviceRolesOf,
+} from "./roles";
 
 const MIN_PORT = 1024;
 const MAX_PORT = 65_535;
@@ -50,7 +56,8 @@ export function appAddressOf(config: ProjectConfig): AppAddress {
  * What opening an environment did: its app got its port and its address
  * (`opened`), it had an address already (`existing`), or it runs no app
  * service or several, so none can be told to be the public one
- * (`not_one_app`).
+ * (`not_one_app`). The dashboard of the project is not an app service: an
+ * environment that runs the API and its dashboard has one app.
  */
 export type OpenOutcome = "opened" | "existing" | "not_one_app";
 
@@ -66,21 +73,22 @@ export const ADDRESS_REFUSALS: CloudRefusals = {
 };
 
 /**
- * The one service of an environment that is not a database: `null` when it
- * runs none, or several.
+ * Whether the address an environment answers on is its app's. With no
+ * dashboard it is: only an app service is open to the internet. With one, the
+ * address may be the dashboard's alone, so the app's own is read; when the
+ * app cannot be told, the environment is left as it is.
  */
-async function appServiceOf(
+async function isAppOpen(
   api: CloudApi,
   projectId: string,
   environment: EnvironmentDetail,
-): Promise<string | null> {
-  const { resources } = await api.environmentResources(
-    projectId,
-    environment.id,
-  );
-  const databases = new Set(resources.map(({ serviceId }) => serviceId));
-  const apps = environment.services.filter(({ id }) => !databases.has(id));
-  return apps.length === 1 ? apps[0].id : null;
+  roles: ServiceRoles,
+): Promise<boolean> {
+  if (environment.url === null) return false;
+  const app = appOf(roles);
+  if (roles.dashboard === null || app === null) return true;
+  const project = await api.readProject(projectId);
+  return serviceAddress(project, environment.id, app) !== null;
 }
 
 /**
@@ -99,8 +107,11 @@ export async function openEnvironment(
   environment: EnvironmentDetail,
   port: number,
 ): Promise<OpenOutcome> {
-  if (environment.url !== null) return "existing";
-  const serviceId = await appServiceOf(api, projectId, environment);
+  const hasOneService = environment.services.length < 2;
+  if (environment.url !== null && hasOneService) return "existing";
+  const roles = await serviceRolesOf(api, projectId, environment);
+  if (await isAppOpen(api, projectId, environment, roles)) return "existing";
+  const serviceId = appOf(roles);
   if (serviceId === null) return "not_one_app";
   await api.setServicePort(serviceId, port);
   await api.setServiceExposure(serviceId, true);

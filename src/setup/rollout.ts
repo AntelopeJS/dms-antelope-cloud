@@ -1,0 +1,354 @@
+import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
+import { PROJECT_REFUSALS } from "../connection/actions";
+import { callCloud } from "../connection/cloud";
+import { callOrRefuse, refuseCloud } from "../connection/refusals";
+import type { ConnectedConnection } from "../connection/store";
+import {
+  type DashboardBuild,
+  readDashboardBuild,
+} from "../dashboard/dockerfile";
+import {
+  DASHBOARD_REFUSALS,
+  type DashboardOutcome,
+  type DashboardSource,
+  ensureDashboard,
+} from "../dashboard/service";
+import {
+  ADDRESS_REFUSALS,
+  type AppAddress,
+  appAddressOf,
+  type OpenOutcome,
+  openEnvironment,
+} from "../environments/address";
+import { defaultBranch } from "../environments/pipeline";
+import { readProjectConfig } from "../variables/project-config";
+import type { ExtraStage, ProjectDraft } from "./store";
+
+const ENVIRONMENT_LIMIT = "cloud.errors.limits.environments_per_project";
+const ENVIRONMENT_NAME_TAKEN = "cloud.errors.project.environment_name_taken";
+const PRODUCTION = "production";
+
+/**
+ * What applying the plan did to an environment, to the address of its app or
+ * to its dashboard.
+ */
+export type RolloutItem =
+  | {
+      step: "environment";
+      name: string;
+      outcome: "created" | "existing" | "not_on_plan";
+    }
+  | AddressItem
+  | DashboardItem;
+
+/**
+ * What applying the plan did about the dashboard of the project: for each
+ * environment, that its dashboard was created, opened or left as it is, on
+ * `port`; or, once for the project, that none was created, its Dockerfile
+ * exposing a port AntelopeJS Cloud runs no service on.
+ */
+type DashboardItem =
+  | {
+      step: "dashboard";
+      name: string;
+      outcome: DashboardOutcome;
+      port: number;
+    }
+  | { step: "dashboard"; outcome: "port_out_of_range"; port: number };
+
+/**
+ * What applying the plan did about the address of the app: for each
+ * environment, that its app was opened to the internet on `port`, or why it
+ * was left as it is; or, once for the project, why no environment was
+ * opened, the config naming no usable port.
+ */
+type AddressItem =
+  | { step: "address"; name: string; outcome: "opened"; port: number }
+  | {
+      step: "address";
+      name: string;
+      outcome: Exclude<OpenOutcome, "opened">;
+    }
+  | { step: "address"; outcome: Exclude<AppAddress["kind"], "public"> };
+
+type StageOutcome = Extract<RolloutItem, { step: "environment" }>["outcome"];
+
+async function applyStage(
+  connection: ConnectedConnection,
+  projectId: string,
+  name: ExtraStage,
+  existing: readonly EnvironmentDetail[],
+): Promise<StageOutcome> {
+  if (existing.some((environment) => environment.name === name)) {
+    return "existing";
+  }
+  const production = existing.find(
+    (environment) => environment.name === PRODUCTION,
+  );
+  const created = await callCloud(connection, (api) =>
+    api.environments.create(projectId, {
+      name,
+      branch: defaultBranch(name),
+      cloneFrom: production?.id ?? null,
+    }),
+  );
+  if (created.kind === "ok") return "created";
+  if (created.kind === "refused" && created.code === ENVIRONMENT_LIMIT) {
+    return "not_on_plan";
+  }
+  if (created.kind === "refused" && created.code === ENVIRONMENT_NAME_TAKEN) {
+    return "existing";
+  }
+  throw await refuseCloud(connection._id, created, PROJECT_REFUSALS);
+}
+
+/** What the rollout did, in order, and the chosen stages the plan has no room for. */
+export interface EnvironmentsApplied {
+  readonly items: RolloutItem[];
+  readonly notOnPlan: ExtraStage[];
+}
+
+function listEnvironments(
+  connection: ConnectedConnection,
+  projectId: string,
+): Promise<EnvironmentDetail[]> {
+  return callOrRefuse(
+    connection,
+    (api) => api.environments.list(projectId),
+    PROJECT_REFUSALS,
+  );
+}
+
+/**
+ * Opens each of `names` that `environments` lists without an address: its
+ * app gets the port, then its address. One that has an address is reported
+ * as it is.
+ */
+async function openEnvironments(
+  connection: ConnectedConnection,
+  projectId: string,
+  port: number,
+  environments: readonly EnvironmentDetail[],
+  names: readonly string[],
+): Promise<AddressItem[]> {
+  const items: AddressItem[] = [];
+  for (const environment of environments) {
+    if (!names.includes(environment.name)) continue;
+    const outcome = await callOrRefuse(
+      connection,
+      (api) => openEnvironment(api, projectId, environment, port),
+      ADDRESS_REFUSALS,
+    );
+    const { name } = environment;
+    items.push(
+      outcome === "opened"
+        ? { step: "address", name, outcome, port }
+        : { step: "address", name, outcome },
+    );
+  }
+  return items;
+}
+
+async function applyEnvironments(
+  connection: ConnectedConnection,
+  projectId: string,
+  stages: readonly ExtraStage[],
+  existing: readonly EnvironmentDetail[],
+): Promise<EnvironmentsApplied> {
+  const applied: EnvironmentsApplied = {
+    items: existing.some(({ name }) => name === PRODUCTION)
+      ? [{ step: "environment", name: PRODUCTION, outcome: "existing" }]
+      : [],
+    notOnPlan: [],
+  };
+  for (const name of stages) {
+    const outcome = await applyStage(connection, projectId, name, existing);
+    applied.items.push({ step: "environment", name, outcome });
+    if (outcome === "not_on_plan") applied.notOnPlan.push(name);
+  }
+  return applied;
+}
+
+/**
+ * Gives each of `names` that `environments` lists its dashboard: created
+ * where the environment runs none, opened where it has no address, left as
+ * it is otherwise.
+ */
+async function applyDashboards(
+  connection: ConnectedConnection,
+  source: DashboardSource,
+  environments: readonly EnvironmentDetail[],
+  names: readonly string[],
+): Promise<DashboardItem[]> {
+  const items: DashboardItem[] = [];
+  for (const environment of environments) {
+    if (!names.includes(environment.name)) continue;
+    const outcome = await callOrRefuse(
+      connection,
+      (api) => ensureDashboard(api, source, environment),
+      DASHBOARD_REFUSALS,
+    );
+    const { name } = environment;
+    items.push({ step: "dashboard", name, outcome, port: source.port });
+  }
+  return items;
+}
+
+/** What a rollout gives the services of each environment it reaches. */
+interface Reach {
+  /** The port the app is opened on, `null` to leave the apps as they are. */
+  readonly port: number | null;
+  /** What the dashboard is created from, `null` to create none. */
+  readonly dashboard: DashboardSource | null;
+}
+
+/** The address of the app, then the dashboard, of each of `names`. */
+async function reachEnvironments(
+  connection: ConnectedConnection,
+  projectId: string,
+  { port, dashboard }: Reach,
+  environments: readonly EnvironmentDetail[],
+  names: readonly string[],
+): Promise<RolloutItem[]> {
+  const opened =
+    port === null
+      ? []
+      : await openEnvironments(
+          connection,
+          projectId,
+          port,
+          environments,
+          names,
+        );
+  const dashboards =
+    dashboard === null
+      ? []
+      : await applyDashboards(connection, dashboard, environments, names);
+  return [...opened, ...dashboards];
+}
+
+/**
+ * What the stages of the plan that exist once it ran still lack: AntelopeJS
+ * Cloud copies the services of Production into a stage it creates, their
+ * address and the dashboard included, so this reads the environments again
+ * only for a plan that has stages, and writes only what a stage lacks.
+ */
+async function reachStages(
+  connection: ConnectedConnection,
+  projectId: string,
+  reach: Reach,
+  { items }: EnvironmentsApplied,
+): Promise<RolloutItem[]> {
+  const stages = items.flatMap((item) =>
+    item.step === "environment" &&
+    item.name !== PRODUCTION &&
+    item.outcome !== "not_on_plan"
+      ? [item.name]
+      : [],
+  );
+  const reachesNothing = reach.port === null && reach.dashboard === null;
+  if (stages.length === 0 || reachesNothing) return [];
+  return reachEnvironments(
+    connection,
+    projectId,
+    reach,
+    await listEnvironments(connection, projectId),
+    stages,
+  );
+}
+
+/** What a plan gives the project it creates beside its environments. */
+export interface RolloutPlan {
+  /** The address its config lets its app have, `null` for a project the plan links. */
+  readonly address: AppAddress | null;
+  /** How its dashboard is built and from which repository, `null` without one or for a project the plan links. */
+  readonly dashboard: {
+    readonly build: DashboardBuild;
+    readonly repository: string;
+  } | null;
+}
+
+function reachOf(projectId: string, plan: RolloutPlan): Reach {
+  const { address, dashboard } = plan;
+  return {
+    port: address?.kind === "public" ? address.port : null,
+    dashboard:
+      dashboard?.build.kind === "public"
+        ? {
+            projectId,
+            repository: dashboard.repository,
+            port: dashboard.build.port,
+          }
+        : null,
+  };
+}
+
+/** Why the plan gave the app no address or created no dashboard, once for the project. */
+function leftAsItIs({ address, dashboard }: RolloutPlan): RolloutItem[] {
+  const items: RolloutItem[] = [];
+  if (address !== null && address.kind !== "public") {
+    items.push({ step: "address", outcome: address.kind });
+  }
+  if (dashboard?.build.kind === "port_out_of_range") {
+    const { kind: outcome, port } = dashboard.build;
+    items.push({ step: "dashboard", outcome, port });
+  }
+  return items;
+}
+
+/**
+ * The environments of the plan, their addresses and their dashboard:
+ * Production's app is opened on the plan's port first, then Production gets
+ * the dashboard, then each chosen stage is created with the services of
+ * Production, and a stage still without an address or a dashboard gets one.
+ * With no port to open the apps on, or a dashboard AntelopeJS Cloud cannot
+ * run, the rest is done and the reason is reported once; a plan that links a
+ * project opens and creates nothing.
+ */
+export async function applyRollout(
+  connection: ConnectedConnection,
+  projectId: string,
+  stages: readonly ExtraStage[],
+  plan: RolloutPlan,
+): Promise<EnvironmentsApplied> {
+  const listed = await listEnvironments(connection, projectId);
+  const reach = reachOf(projectId, plan);
+  const production = await reachEnvironments(
+    connection,
+    projectId,
+    reach,
+    listed,
+    [PRODUCTION],
+  );
+  const applied = await applyEnvironments(
+    connection,
+    projectId,
+    stages,
+    listed,
+  );
+  const staged = await reachStages(connection, projectId, reach, applied);
+  return {
+    items: [...production, ...applied.items, ...staged, ...leftAsItIs(plan)],
+    notOnPlan: applied.notOnPlan,
+  };
+}
+
+/**
+ * What the plan gives the project beside its environments: for one it
+ * creates, the address its config allows and the dashboard its work tree
+ * builds; nothing for one it links, which keeps the services it has.
+ */
+export async function rolloutPlan(
+  draft: ProjectDraft,
+  repository: string,
+): Promise<RolloutPlan> {
+  if (draft.kind !== "new") return { address: null, dashboard: null };
+  const [config, build] = await Promise.all([
+    readProjectConfig(),
+    readDashboardBuild(),
+  ]);
+  return {
+    address: appAddressOf(config),
+    dashboard: build === null ? null : { build, repository },
+  };
+}

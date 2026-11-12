@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { MockRequest, MockState, Reply } from "./mock-cloud-api";
+import type { DockerfileAnswers } from "./mock-cloud-service-settings";
 
 /** What the mock remembers of how its services are reached. */
 export interface NetworkState {
@@ -9,10 +10,17 @@ export interface NetworkState {
   open: Set<string>;
   /** The error code every opening is refused with, `null` to accept them. */
   exposureRefusal: string | null;
+  /** How the settings of a service answer what builds it. */
+  dockerfileAnswers: DockerfileAnswers;
 }
 
 export function defaultNetwork(): NetworkState {
-  return { ports: new Map(), open: new Set(), exposureRefusal: null };
+  return {
+    ports: new Map(),
+    open: new Set(),
+    exposureRefusal: null,
+    dockerfileAnswers: "named",
+  };
 }
 
 /** A route of the mock's service settings, signed in by its caller. */
