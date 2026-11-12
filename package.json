@@ -1,7 +1,6 @@
 {
   "name": "@antelopejs/dms-antelope-cloud",
   "version": "0.0.1",
-  "private": true,
   "description": "AntelopeJS Cloud for the AntelopeJS DMS: connect a DMS project to AntelopeJS Cloud and publish it.",
   "license": "Apache-2.0",
   "repository": {
@@ -11,15 +10,27 @@
   "files": [
     "dist",
     "!dist/.tsbuildinfo",
+    "!dist/**/*.map",
     "frontend-vue/dms.frontend.ts",
     "frontend-vue/app",
     "frontend-vue/i18n",
     "frontend-vue/package.json",
-    "frontend-vue/pnpm-lock.yaml",
-    "frontend-vue/.npmrc"
+    "frontend-vue/pnpm-lock.yaml"
   ],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
     "services:up": "docker compose up -d",
     "services:down": "docker compose down",
@@ -35,6 +46,7 @@
     "format": "oxfmt . && pnpm --dir frontend-vue format",
     "test": "pnpm --dir frontend-vue test",
     "prepack": "pnpm build",
+    "release": "pnpm install --frozen-lockfile && release-it",
     "prepare": "if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && command -v lefthook >/dev/null 2>&1; then lefthook install; fi",
     "checks": "antelopejs-checks",
     "size": "antelopejs-check-size",
@@ -78,6 +90,8 @@
     "oxfmt": "^0.66.0",
     "oxlint": "1.81.0",
     "oxlint-tsgolint": "^7.0.2001",
+    "release-it": "^19.2.4",
+    "release-it-changelogen": "^0.1.0",
     "rimraf": "^6.0.1",
     "typescript": "^6.0.3"
   },
