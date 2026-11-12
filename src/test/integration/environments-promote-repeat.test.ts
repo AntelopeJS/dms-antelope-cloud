@@ -227,7 +227,10 @@ describe("Environments page promotion beside another promotion or a publish", ()
         ),
       (started) => started,
     );
-    const publish = await requestPublish(PUBLISH_REQUEST);
+    const publish = await requestPublish({
+      ...PUBLISH_REQUEST,
+      environment: "staging",
+    });
 
     assert.deepEqual(
       [

@@ -15,6 +15,7 @@ import {
 import {
   detachedHead,
   noOrigin,
+  noPublishTarget,
   nothingToPublish,
   onEnvironmentBranch,
   publishRunning,
@@ -28,6 +29,7 @@ import {
 } from "./repository";
 import {
   type Environment,
+  environmentsNamed,
   listEnvironments,
   publishedReleases,
   publishTargets,
@@ -213,15 +215,32 @@ function firstRefusal(
   return null;
 }
 
+function targetsAmong(
+  environments: readonly Environment[],
+  targets: readonly string[] | undefined,
+): Environment[] {
+  return targets === undefined
+    ? publishTargets(environments)
+    : environmentsNamed(environments, targets);
+}
+
 /**
  * Reads the project's unpublished changes and whether a publish may run.
  * Answers for a folder that is not a repository too, with its refusal.
+ *
+ * @param targets The names of the environments a publish may move, first the
+ *   one the form proposes, read while the repository is. When it resolves to
+ *   `undefined`, the repository's own environment branches decide.
  */
 export async function readChanges(
   path: string,
   job: PublishJob | null,
+  targets: Promise<readonly string[] | undefined> = Promise.resolve(undefined),
 ): Promise<ChangesSummary> {
-  const read = await readRepository(path, "recent");
+  const [read, names] = await Promise.all([
+    readRepository(path, "recent"),
+    targets,
+  ]);
   if (read.kind === "refused") {
     return {
       ready: false,
@@ -232,13 +251,16 @@ export async function readChanges(
       files: [],
       totals: changeTotals([]),
       nextVersion: nextVersionRef({ kind: "new", number: 1 }),
-      environments: publishTargets([]),
+      environments: targetsAmong([], names),
       job,
     };
   }
   const { snapshot } = read;
   const unpublished = await readUnpublished(snapshot);
-  const refusal = firstRefusal(snapshot, unpublished, job);
+  const environments = targetsAmong(listEnvironments(snapshot), names);
+  const refusal =
+    firstRefusal(snapshot, unpublished, job) ??
+    (environments.length === 0 ? noPublishTarget() : null);
   const { since, pending, files } = unpublished;
   return {
     ready: refusal === null,
@@ -249,7 +271,7 @@ export async function readChanges(
     files,
     totals: changeTotals(files),
     nextVersion: nextVersionRef(await readNextVersion(snapshot, unpublished)),
-    environments: publishTargets(listEnvironments(snapshot)),
+    environments,
     job,
   };
 }

@@ -100,7 +100,7 @@ export class OverviewPage extends PageController(
         Section({
           title: "Release pipeline",
           description:
-            "Preview, Staging, then Production: each stage promotes the version it serves to the next.",
+            "Each stage promotes the version it serves to the next, down to Production.",
           card: false,
         })
           .child(
