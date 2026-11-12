@@ -95,6 +95,43 @@ scripts/check-leaks.mts      # the leak check
 scripts/check-product-name.mts # the product-name check
 ```
 
+## Install
+
+A project names the module in the `modules` of its `antelope.config.ts`. From the npm registry, once a version is published as [Package release](#package-release) describes:
+
+```typescript fragment
+modules: {
+  "antelope-cloud": {
+    source: {
+      type: "package",
+      package: "@antelopejs/dms-antelope-cloud",
+      version: "^0.0.1",
+    },
+    config: { secretKey: process.env.ANTELOPE_CLOUD_SECRET_KEY },
+  },
+}
+```
+
+Use the version npm lists. This is the form a project that AntelopeJS Cloud builds needs: its build installs the module like any other package, and the deployed instance, which has no `secretKey`, leaves it out, as [Where the module runs](#where-the-module-runs) describes.
+
+From this repository:
+
+```typescript fragment
+modules: {
+  "antelope-cloud": {
+    source: {
+      type: "git",
+      remote: "https://github.com/AntelopeJS/dms-antelope-cloud.git",
+      branch: "main",
+      installCommand: ["pnpm install --frozen-lockfile", "pnpm build"],
+    },
+    config: { secretKey: process.env.ANTELOPE_CLOUD_SECRET_KEY },
+  },
+}
+```
+
+The git form needs read access to this repository and git credentials on every machine that installs the project, and it builds the module at each install. A build on AntelopeJS Cloud has no credentials for the repository, so a project that uses the git form cannot build there.
+
 ## Configure the module
 
 The module reads four options from the project's `antelope.config.ts`. [Publishing](#publishing) describes what `repositoryPath` is used for.
@@ -339,7 +376,16 @@ static live = CustomComponent("AntelopeCloudDashboardEnvironments").options({
 
 ## Package release
 
-The package is private (`"private": true`) and the repository has no release workflow, so nothing publishes it.
+The package is published to npm as `@antelopejs/dms-antelope-cloud`, public and with provenance, by `.github/workflows/release.yml`: run it by hand from `main` for the `latest` channel, or from `next` for the `next` channel, with an exact version or none for the automatic increment. It runs the organisation's public release workflow, which publishes through npm trusted publishing (OIDC): the repository holds no npm token. `release-it` bumps the version, writes `CHANGELOG.md` from the commits since the last `v*` tag, tags the release and creates the GitHub release.
+
+The first version cannot go through the workflow: npm configures a trusted publisher on a package that exists. An owner of the `@antelopejs` scope does these once:
+
+1. Publish the first version by hand from a clean checkout of `main`: `pnpm install --frozen-lockfile`, then `npm publish --access public --provenance=false`. A provenance statement can only be produced in CI, so that one publish goes without, and the flag is what overrides `publishConfig`.
+2. Tag that commit `v<version>` and push the tag: the workflow reads the changelog from the last `v*` tag and stops without one.
+3. In the package's settings on npm, add the trusted publisher: repository `AntelopeJS/dms-antelope-cloud`, workflow `release.yml`, environment `npm-publish`.
+4. Give the repository the `RELEASE_GITHUB_TOKEN` secret the release workflow pushes its commit and tag with.
+
+What a release ships is the `files` list of `package.json`: `dist/` and the sources of the Vue frontend. `pnpm leaks` unpacks the `pnpm pack` tarball and fails on a non-production host in it, on every pull request.
 
 ## License
 
