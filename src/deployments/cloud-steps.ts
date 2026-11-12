@@ -1,4 +1,4 @@
-import { CANCELLED_TITLE, failedAt } from "./content";
+import { BUILD_LOG_QUERY, CANCELLED_TITLE, failedAt } from "./content";
 import type { CommitDeployment } from "./deployment";
 import { type Phase, type StepId, type StepState, stepsOf } from "./lifecycle";
 
@@ -48,6 +48,8 @@ export type PublishSteps =
       readonly failure: {
         readonly title: string;
         readonly visitors: string;
+        /** Opens the failed build's log on the deployment's page; null when no build failed. */
+        readonly buildLogUrl: string | null;
       } | null;
     };
 
@@ -202,6 +204,10 @@ export async function followingSteps(
         ? {
             title: failureTitle(deployment),
             visitors: visitors(followed, await releaseOf()),
+            buildLogUrl:
+              (deployment.failure?.buildId ?? null) === null
+                ? null
+                : `${deploymentUrl}?${BUILD_LOG_QUERY}`,
           }
         : null,
   };

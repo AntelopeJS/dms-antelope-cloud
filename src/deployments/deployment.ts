@@ -35,6 +35,8 @@ export interface DeploymentFailure {
   readonly summary: string | null;
   /** The platform failed, not the source: deploying the same commit again is the way out. */
   readonly platform: boolean;
+  /** The build that failed, whose log says the rest; null when no build did. */
+  readonly buildId: string | null;
 }
 
 /** Why an environment cannot go back to a deployment: a `$dms_antelope_cloud.errors.*` key. */

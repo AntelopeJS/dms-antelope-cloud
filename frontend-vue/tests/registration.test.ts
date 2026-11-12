@@ -25,8 +25,10 @@ describe('the frontend module', () => {
 				.mock.calls.map(([name]) => name)
 				.sort(),
 		).toEqual([
+			'BuildLog',
 			'ChangedFiles',
 			'DashboardEnvironments',
+			'LogLine',
 			'LogViewer',
 			'PublishChipIcon',
 			'PublishForm',

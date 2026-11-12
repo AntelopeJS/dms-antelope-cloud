@@ -50,7 +50,11 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 
 	function following(
 		outcome: 'running' | 'live' | 'failed',
-		failure: { title: string; visitors: string } | null = null,
+		failure: {
+			title: string
+			visitors: string
+			buildLogUrl: string | null
+		} | null = null,
 	): PublishSteps {
 		return {
 			state: 'following',
@@ -137,6 +141,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 				title: 'Failed at the health check',
 				visitors:
 					'Visitors still see v15 on Preview: AntelopeJS Cloud kept it serving.',
+				buildLogUrl: null,
 			}),
 		)
 		const wrapper = mount(PublishForm, { props: PROPS })

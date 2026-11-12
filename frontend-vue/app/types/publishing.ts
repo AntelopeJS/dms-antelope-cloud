@@ -120,7 +120,12 @@ export type PublishSteps =
 			deploymentUrl: string
 			steps: CloudStep[]
 			outcome: 'running' | 'live' | 'failed'
-			failure: { title: string; visitors: string } | null
+			failure: {
+				title: string
+				visitors: string
+				/** Opens the failed build's log on the deployment's page; null when no build failed. */
+				buildLogUrl: string | null
+			} | null
 	  }
 
 /** What the next version adds to an environment, as the Resources page's `publish-note` route answers it. */

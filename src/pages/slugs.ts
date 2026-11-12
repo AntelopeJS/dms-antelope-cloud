@@ -18,5 +18,10 @@ export function detailPageSlug(urlSlug: string): string {
   return `${MODULE_URL_PREFIX}/${MODULE_ID}/${urlSlug}`;
 }
 
+/** The full slug of one deployment's page. */
+export function deploymentPageSlug(deploymentId: string): string {
+  return `${detailPageSlug("deployment")}/${encodeURIComponent(deploymentId)}`;
+}
+
 /** The full slug of the First-run setup, `/modules/antelope-cloud/setup`. */
 export const SETUP_PAGE_SLUG = detailPageSlug("setup");

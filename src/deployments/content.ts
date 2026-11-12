@@ -252,11 +252,18 @@ function stillServing(detail: DeploymentDetail): string {
   return `${environment} still serves #${detail.serving.number}.`;
 }
 
+/** The query that opens the build log on a deployment's page. */
+export const BUILD_LOG_QUERY = "log=build";
+
 /**
  * Null unless the deployment failed or was cancelled. It says the step it
  * stopped at, the build's summary, and what the environment still serves.
+ * A failed build adds a link that opens its log on the page at `pageHref`.
  */
-export function failureBanner(detail: DeploymentDetail): BannerContent | null {
+export function failureBanner(
+  detail: DeploymentDetail,
+  pageHref: string,
+): BannerContent | null {
   if (detail.phase === "cancelled") {
     return {
       tone: "warning",
@@ -269,10 +276,21 @@ export function failureBanner(detail: DeploymentDetail): BannerContent | null {
   const retry = platform
     ? " AntelopeJS Cloud failed, not your code: deploy the same commit again."
     : "";
-  return {
+  const banner: BannerContent = {
     tone: "error",
     title: failedAt(step),
     description: `${summary === null ? "" : `${summary}. `}${stillServing(detail)}${retry}`,
+  };
+  if (detail.failure.buildId === null) return banner;
+  return {
+    ...banner,
+    actions: [
+      {
+        label: "Build log",
+        icon: "i-ph-terminal-window",
+        to: `${pageHref}?${BUILD_LOG_QUERY}`,
+      },
+    ],
   };
 }
 

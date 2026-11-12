@@ -403,13 +403,14 @@ function failureOf(
 ): DeploymentFailure | null {
   if (phase !== "failed" && phase !== "cancelled") return null;
   const builds = detail.builds ?? [];
+  const failedBuild = builds.find((build) => build.failureReason);
   const reason =
-    builds.find((build) => build.failureReason)?.failureReason ??
-    deploymentRefusal(detail.failure?.key);
+    failedBuild?.failureReason ?? deploymentRefusal(detail.failure?.key);
   return {
     step: reachedStep(builds),
     summary: reason?.summary ?? null,
     platform: reason?.platform ?? false,
+    buildId: failedBuild?.id ?? null,
   };
 }
 

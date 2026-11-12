@@ -40,7 +40,7 @@ import { readPublish } from "../deployments/publish-read";
 import { readRepository } from "../git/repository";
 import { publishedVersionOf } from "../git/versions";
 import { navigationEntry } from "./navigation";
-import { detailPageSlug, modulePageSlug } from "./slugs";
+import { deploymentPageSlug, modulePageSlug } from "./slugs";
 import {
   type ProjectGate,
   projectAccess,
@@ -76,8 +76,7 @@ function route(path: string): string {
 }
 
 const LINKS: RowLinks = {
-  detail: (deploymentId) =>
-    `${detailPageSlug("deployment")}/${encodeURIComponent(deploymentId)}`,
+  detail: deploymentPageSlug,
   logs: (environmentId) =>
     `${modulePageSlug("logs")}?environment=${encodeURIComponent(environmentId)}`,
 };

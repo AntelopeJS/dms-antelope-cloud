@@ -3,6 +3,7 @@ import {
   Banner,
   type BannerContent,
 } from "@antelopejs/interface-dms/base/banner";
+import { CustomComponent } from "@antelopejs/interface-dms/base/custom";
 import { Grid, GridRow } from "@antelopejs/interface-dms/base/grid";
 import { Guard } from "@antelopejs/interface-dms/base/guard";
 import {
@@ -16,7 +17,9 @@ import {
   RegisterPage,
 } from "@antelopejs/interface-dms/page";
 import { type CloudRead, readCloud } from "../connection/cloud";
+import { type BuildLogLine, readBuildLog } from "../deployments/build-log";
 import {
+  BUILD_LOG_QUERY,
   factItems,
   failureBanner,
   rollbackBanner,
@@ -32,7 +35,7 @@ import { readDeployment, rollBack } from "../deployments/ledger";
 import { LIFECYCLE, STEPS } from "../deployments/lifecycle";
 import { DeploymentsPage } from "./deployments";
 import { navigationEntry } from "./navigation";
-import { detailPageSlug, modulePageSlug } from "./slugs";
+import { deploymentPageSlug, detailPageSlug, modulePageSlug } from "./slugs";
 import {
   type ProjectGate,
   projectAccess,
@@ -51,9 +54,25 @@ export const DEPLOYMENT_ROUTES = {
   failure: "/failure",
   rollbackBanner: "/rollback-banner",
   rollback: "/rollback",
+  buildLog: "/build-log",
 } as const;
 
+/**
+ * What the build log viewer reads: the end of the failed build's log, or why
+ * there is none to show. `none`: no build of the deployment failed. `gone`:
+ * AntelopeJS Cloud no longer serves that build's log. `unreachable`: it gave
+ * no usable answer.
+ */
+export type BuildLogAnswer =
+  | {
+      readonly state: "lines";
+      readonly lines: readonly BuildLogLine[];
+      readonly truncated: boolean;
+    }
+  | { readonly state: "none" | "gone" | "unreachable" };
+
 const ID_PARAMETER = "id";
+const PAGE_PATTERN = detailPageSlug(`deployment/:${ID_PARAMETER}`);
 const LIVE_MAX_RATE_S = 2;
 const FACT_ROWS = 8;
 const HTTP_NOT_FOUND = 404;
@@ -66,10 +85,7 @@ function routeUrl(path: string): string {
 }
 
 function deploymentRoute(id: string, path: string): string {
-  return pageRoutePath(
-    detailPageSlug(`deployment/${encodeURIComponent(id)}`),
-    path,
-  );
+  return pageRoutePath(deploymentPageSlug(id), path);
 }
 
 function notFound(): HTTPResult {
@@ -171,6 +187,20 @@ export class DeploymentPage extends PageController("deployment", {
       },
     })
       .child("failure", liveBanner(DEPLOYMENT_ROUTES.failure))
+      .child(
+        "build-log",
+        CustomComponent("AntelopeCloudBuildLog")
+          .options({
+            fetchUrl: routeUrl(DEPLOYMENT_ROUTES.buildLog),
+            routePattern: PAGE_PATTERN,
+            openQuery: BUILD_LOG_QUERY,
+          })
+          .meta({
+            name: "$dms_antelope_cloud.build_log.name",
+            description: "$dms_antelope_cloud.build_log.description",
+            icon: "i-ph-terminal-window",
+          }),
+      )
       .child("rollback", liveBanner(DEPLOYMENT_ROUTES.rollbackBanner))
       .child(
         "content",
@@ -236,7 +266,35 @@ export class DeploymentPage extends PageController("deployment", {
   async failure(
     @Parameter(ID_PARAMETER, "param") id: string,
   ): Promise<BannerContent | null | HTTPResult> {
-    return answerFor(this.tenantId, id, failureBanner, null);
+    return answerFor(
+      this.tenantId,
+      id,
+      (detail) => failureBanner(detail, deploymentPageSlug(detail.id)),
+      null,
+    );
+  }
+
+  /**
+   * The end of the log of the deployment's failed build, read from
+   * AntelopeJS Cloud each time the viewer asks. Nothing is read from the
+   * Cloud's logs for a deployment whose builds did not fail.
+   */
+  @Get(DEPLOYMENT_ROUTES.buildLog)
+  async buildLog(
+    @Parameter(ID_PARAMETER, "param") id: string,
+  ): Promise<BuildLogAnswer | HTTPResult> {
+    const access = await projectAccess(this.tenantId);
+    const detail = await sharedDetail(this.tenantId, id);
+    if (!access || detail?.kind !== "ok") return { state: "unreachable" };
+    if (!detail.value) return notFound();
+    const buildId = detail.value.failure?.buildId ?? null;
+    if (buildId === null) return { state: "none" };
+    const log = await readCloud(access.connection, (api) =>
+      readBuildLog(api, buildId),
+    );
+    if (log.kind === "ok") return { state: "lines", ...log.value };
+    if (log.kind === "revoked") throw refuseRead(log.kind);
+    return { state: log.kind === "missing" ? "gone" : "unreachable" };
   }
 
   @Get(DEPLOYMENT_ROUTES.rollbackBanner)
