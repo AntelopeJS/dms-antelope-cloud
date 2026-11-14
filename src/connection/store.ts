@@ -99,15 +99,15 @@ export class ConnectionModel extends BasicDataModel(
 ) {
   /** The tenant's connection, or `undefined` when it has none. */
   async read(tenantId: string): Promise<StoredConnection | undefined> {
-    const row: unknown = await this.table.get(tenantId);
+    const row: unknown = await this.table.get(tenantId).run();
     return row ? storedConnectionSchema.parse(row) : undefined;
   }
 
   /** Every device sign-in still waiting, whatever its tenant. */
   async pending(): Promise<PendingConnection[]> {
-    const rows: unknown[] = await this.table.filter((row) =>
-      row.key("state").eq("pending"),
-    );
+    const rows: unknown[] = await this.table
+      .filter((row) => row.key("state").eq("pending"))
+      .run();
     return rows.map((row) => pendingSchema.parse(row));
   }
 
@@ -123,7 +123,7 @@ export class ConnectionModel extends BasicDataModel(
     revokedToken: Sealed | undefined,
   ): Promise<boolean> {
     try {
-      await this.table.insert(pending);
+      await this.table.insert(pending).run();
       return true;
     } catch (error) {
       if (!IsDuplicateKeyError(error)) throw error;
@@ -136,7 +136,8 @@ export class ConnectionModel extends BasicDataModel(
           : unconnected;
         return row.key("_id").eq(pending._id).and(replaceable);
       })
-      .replace(pending);
+      .replace(pending)
+      .run();
     return replaced > 0;
   }
 
@@ -146,7 +147,7 @@ export class ConnectionModel extends BasicDataModel(
    * its result.
    */
   async settleFlow(device: Sealed, next: StoredConnection): Promise<void> {
-    await this.flow(next._id, device).replace(next);
+    await this.flow(next._id, device).replace(next).run();
   }
 
   /** Sets the polling interval of the tenant's pending sign-in of `device`. */
@@ -155,7 +156,7 @@ export class ConnectionModel extends BasicDataModel(
     device: Sealed,
     intervalS: number,
   ): Promise<void> {
-    await this.flow(tenantId, device).update({ intervalS });
+    await this.flow(tenantId, device).update({ intervalS }).run();
   }
 
   /** Sets the project of the tenant's connection, `null` for none, while it is signed in. */
@@ -164,7 +165,8 @@ export class ConnectionModel extends BasicDataModel(
       .filter((row) =>
         row.key("_id").eq(tenantId).and(row.key("state").eq("connected")),
       )
-      .update({ projectId });
+      .update({ projectId })
+      .run();
   }
 
   /** Deletes the tenant's sign-in when it is pending or failed. */
@@ -173,7 +175,8 @@ export class ConnectionModel extends BasicDataModel(
       .filter((row) =>
         row.key("_id").eq(tenantId).and(row.key("state").ne("connected")),
       )
-      .delete();
+      .delete()
+      .run();
   }
 
   private flow(tenantId: string, device: Sealed) {

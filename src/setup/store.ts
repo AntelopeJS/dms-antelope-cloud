@@ -96,7 +96,7 @@ class SetupRow extends Table {
 export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
   /** The tenant's setup, or `undefined` when it chose nothing yet. */
   async read(tenantId: string): Promise<StoredSetup | undefined> {
-    const row: unknown = await this.table.get(tenantId);
+    const row: unknown = await this.table.get(tenantId).run();
     return row ? setupSchema.parse(row) : undefined;
   }
 
@@ -106,17 +106,19 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
    * for its project yet.
    */
   async chooseProject(tenantId: string, project: ProjectDraft): Promise<void> {
-    await this.table.insert(
-      {
-        _id: tenantId,
-        project,
-        applied: null,
-        notOnPlan: [],
-        creationKey: null,
-        repositoryNotVisible: false,
-      },
-      { conflict: "update" },
-    );
+    await this.table
+      .insert(
+        {
+          _id: tenantId,
+          project,
+          applied: null,
+          notOnPlan: [],
+          creationKey: null,
+          repositoryNotVisible: false,
+        },
+        { conflict: "update" },
+      )
+      .run();
   }
 
   /**
@@ -140,7 +142,8 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
           .and(row.key("project").key("region").eq(region))
           .and(row.key("creationKey").default(null).eq(null)),
       )
-      .update({ creationKey: randomUUID() });
+      .update({ creationKey: randomUUID() })
+      .run();
     const stored = await this.read(tenantId);
     return stored?.project.kind === "new" &&
       stored.project.slug === slug &&
@@ -158,7 +161,8 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
       .filter((row) =>
         row.key("_id").eq(tenantId).and(row.key("creationKey").ne(null)),
       )
-      .update({ creationKey: null });
+      .update({ creationKey: null })
+      .run();
   }
 
   /**
@@ -172,13 +176,16 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
     environments: readonly ExtraStage[],
   ): Promise<boolean> {
     if (!(await this.read(tenantId))) return false;
-    await this.table.get(tenantId).update({
-      environments: EXTRA_STAGES.filter((stage) =>
-        environments.includes(stage),
-      ),
-      applied: null,
-      notOnPlan: [],
-    });
+    await this.table
+      .get(tenantId)
+      .update({
+        environments: EXTRA_STAGES.filter((stage) =>
+          environments.includes(stage),
+        ),
+        applied: null,
+        notOnPlan: [],
+      })
+      .run();
     return true;
   }
 
@@ -190,7 +197,8 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
   ): Promise<void> {
     await this.table
       .get(tenantId)
-      .update({ applied, notOnPlan: [...notOnPlan] });
+      .update({ applied, notOnPlan: [...notOnPlan] })
+      .run();
   }
 
   /**
@@ -202,7 +210,7 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
     tenantId: string,
     repositoryNotVisible: boolean,
   ): Promise<void> {
-    await this.table.get(tenantId).update({ repositoryNotVisible });
+    await this.table.get(tenantId).update({ repositoryNotVisible }).run();
   }
 }
 
