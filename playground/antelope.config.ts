@@ -26,11 +26,17 @@ export default defineConfig({
           resolve(__dirname, ".antelope/sandbox-repo"),
       },
     },
+    /**
+     * The copy pnpm installed for the module (`@antelopejs/dms` in devDependencies), loaded in
+     * place. `ajs dms dev` looks for a package module in the project's node_modules or under
+     * its unversioned cache folder, and core 1.23 names a cache folder with the version, so a
+     * package source would leave the DMS pages out of the dashboard (AntelopeJS/dms-frontend#357).
+     * The backend test host still installs dms as a package.
+     */
     dms: {
       source: {
-        type: "package",
-        package: "@antelopejs/dms",
-        version: ">=0.19.0 <0.20.0",
+        type: "local",
+        path: "../node_modules/@antelopejs/dms",
       },
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
@@ -50,7 +56,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/mongodb",
-        version: "^1.6.3",
+        version: "^1.8.1",
       },
       config: {
         url: process.env.MONGODB_URL ?? "mongodb://127.0.0.1:27017",
@@ -62,7 +68,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/auth-jwt",
-        version: "^1.1.0",
+        version: "^1.1.2",
       },
       config: { secret: process.env.AUTH_JWT_SECRET ?? "dev" },
     },
@@ -70,7 +76,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/api",
-        version: "^1.7.1",
+        version: "^1.7.4",
       },
       config: {
         servers: [{ protocol: "http", port: 5010 }],
@@ -81,7 +87,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/file-storage-local",
-        version: "^0.2.0",
+        version: "^0.2.1",
       },
       config: {
         storagePath: resolve(__dirname, ".antelope/file-storage"),
@@ -93,7 +99,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/nodemailer",
-        version: "^0.0.8",
+        version: "^0.0.12",
       },
       config: {
         host: process.env.SMTP_HOST ?? "127.0.0.1",

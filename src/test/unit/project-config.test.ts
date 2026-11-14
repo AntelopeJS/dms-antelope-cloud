@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   apiHttpPort,
   feedsOf,
@@ -223,8 +223,52 @@ async function hardcodedIn(source: string): Promise<string[]> {
   }
 }
 
+/**
+ * Where a transpiled copy of the config can land: the temporary directory,
+ * the working directory's own cache, or the folder a missing environment
+ * names on Windows.
+ */
+const CACHE_DIRECTORIES = [
+  join(tmpdir(), "jiti"),
+  join(process.cwd(), "node_modules", ".cache", "jiti"),
+  join(process.cwd(), "undefined", "temp", "jiti"),
+];
+
+async function cachedCopiesOf(project: string): Promise<string[]> {
+  const listed = await Promise.all(
+    CACHE_DIRECTORIES.map((directory) =>
+      readdir(directory).catch((): string[] => []),
+    ),
+  );
+  return listed.flat().filter((name) => name.startsWith(basename(project)));
+}
+
 describe("project config file", function () {
   this.timeout(HANG_TEST_MS);
+
+  it("writes nothing while it reads the config, not even a transpiled copy", async () => {
+    const project = await mkdtemp(join(tmpdir(), "antelope-cloud-config-"));
+    try {
+      await writeFile(
+        join(project, "antelope.config.ts"),
+        appConfig("", `{ secret: "written" }`),
+      );
+
+      const config = await loadFileConfig(project);
+
+      assert.deepEqual(
+        hardcodedSecrets(config).map(({ path }) => path),
+        ["modules.app.config.secret"],
+      );
+      assert.deepEqual(
+        await cachedCopiesOf(project),
+        [],
+        "the reader is read only: no copy of the config may be left behind",
+      );
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  });
 
   it("names the secrets of a config holding a value JSON cannot carry", async () => {
     assert.deepEqual(

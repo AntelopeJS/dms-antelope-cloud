@@ -1,4 +1,9 @@
-import { Get, Parameter, Post } from "@antelopejs/interface-api";
+import {
+  Get,
+  Parameter,
+  Post,
+  type QueryValue,
+} from "@antelopejs/interface-api";
 import {
   Banner,
   type BannerContent,
@@ -40,6 +45,7 @@ import {
   resourcesRoute,
 } from "../resources/routes";
 import { navigationEntry } from "./navigation";
+import { queryText } from "./query";
 
 const EnvironmentQuery = () => Parameter(ENVIRONMENT_PARAMETER, "query");
 
@@ -145,34 +151,37 @@ export class ResourcesPage extends PageController(
     return connections().read(this.tenantId);
   }
 
-  private async read(environment: string | undefined): Promise<ResourcesRead> {
-    return readResources(await this.stored(), environment || undefined);
+  private async read(environment: QueryValue): Promise<ResourcesRead> {
+    return readResources(
+      await this.stored(),
+      queryText(environment) || undefined,
+    );
   }
 
   @Get(RESOURCES_ROUTES.state)
   async readState(
-    @EnvironmentQuery() environment?: string,
+    @EnvironmentQuery() environment?: QueryValue,
   ): Promise<ResourcesGuardAnswer> {
     return guardAnswer(await this.read(environment));
   }
 
   @Get(RESOURCES_ROUTES.banner)
   async readBanner(
-    @EnvironmentQuery() environment?: string,
+    @EnvironmentQuery() environment?: QueryValue,
   ): Promise<BannerContent | null> {
     return resourcesBanner(await this.read(environment));
   }
 
   @Get(RESOURCES_ROUTES.environments)
   async readEnvironments(
-    @EnvironmentQuery() environment?: string,
+    @EnvironmentQuery() environment?: QueryValue,
   ): Promise<Items<NavCardItem>> {
     return { items: environmentItems(await this.read(environment)) };
   }
 
   @Get(RESOURCES_ROUTES.cards)
   async readCards(
-    @EnvironmentQuery() environment?: string,
+    @EnvironmentQuery() environment?: QueryValue,
   ): Promise<Items<NavCardItem>> {
     const read = await this.read(environment);
     if (read.kind !== "ok") return { items: [] };
@@ -183,7 +192,7 @@ export class ResourcesPage extends PageController(
 
   @Get(RESOURCES_ROUTES.derived)
   async readDerived(
-    @EnvironmentQuery() environment?: string,
+    @EnvironmentQuery() environment?: QueryValue,
   ): Promise<Items<KeyValueListItem>> {
     const read = await this.read(environment);
     return {
@@ -193,7 +202,7 @@ export class ResourcesPage extends PageController(
 
   @Get(RESOURCES_ROUTES.limits)
   async readLimits(
-    @EnvironmentQuery() environment?: string,
+    @EnvironmentQuery() environment?: QueryValue,
   ): Promise<Items<KeyValueListItem>> {
     const read = await this.read(environment);
     return { items: read.kind === "ok" ? limitItems(read) : [] };
@@ -201,24 +210,24 @@ export class ResourcesPage extends PageController(
 
   @Get(RESOURCES_ROUTES.planDialog)
   async readPlanDialog(
-    @EnvironmentQuery() environment?: string,
+    @EnvironmentQuery() environment?: QueryValue,
   ): Promise<ConfirmDialogSerialized> {
     return planDialog(await this.read(environment));
   }
 
   @Get(RESOURCES_ROUTES.publishNote)
   async readPublishNote(
-    @EnvironmentQuery() environment?: string,
+    @EnvironmentQuery() environment?: QueryValue,
   ): Promise<BannerContent | null> {
     return publishNote(await this.read(environment));
   }
 
   @Post(RESOURCES_ROUTES.apply)
-  async apply(@EnvironmentQuery() environment?: string): Promise<object> {
+  async apply(@EnvironmentQuery() environment?: QueryValue): Promise<object> {
     await applyResources(
       this.tenantId,
       await this.stored(),
-      environment || undefined,
+      queryText(environment) || undefined,
     );
     return {};
   }
