@@ -188,10 +188,11 @@ const READER = `
 const [corePath, projectPath] = process.argv.slice(1);
 const { access, readdir, readFile, stat } = require("node:fs/promises");
 const refuse = () => Promise.reject(new Error("read only"));
+const seen = Object.assign(Object.create(null), { JITI_FS_CACHE: "false" });
 process.env = new Proxy({}, {
-  get: () => undefined,
+  get: (_target, name) => seen[name],
   set: () => true,
-  has: () => false,
+  has: (_target, name) => name in seen,
   deleteProperty: () => true,
   defineProperty: () => true,
   ownKeys: () => [],
@@ -237,6 +238,11 @@ const loadedMessageSchema = z
  * when the file is missing, throws, needs an environment variable to load,
  * or takes longer than 15 s; the child is then killed, and it exits on its
  * own once this process is gone.
+ *
+ * The one variable the child does see is `JITI_FS_CACHE=false`. Without it
+ * the config loader of core 1.23 keeps a transpiled copy of the file under
+ * the temporary directory, which the missing environment turns into an
+ * `undefined` folder of the project on Windows. The child writes nothing.
  */
 export function loadFileConfig(projectPath: string): Promise<ProjectConfig> {
   return new Promise((resolve) => {

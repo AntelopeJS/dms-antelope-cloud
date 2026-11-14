@@ -1,4 +1,9 @@
-import { Get, HTTPResult, Parameter } from "@antelopejs/interface-api";
+import {
+  Get,
+  HTTPResult,
+  Parameter,
+  type QueryValue,
+} from "@antelopejs/interface-api";
 import { CustomComponent } from "@antelopejs/interface-dms/base/custom";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { pageToolbar } from "@antelopejs/interface-dms/base/page-toolbar";
@@ -40,6 +45,7 @@ import { readPublish } from "../deployments/publish-read";
 import { readRepository } from "../git/repository";
 import { publishedVersionOf } from "../git/versions";
 import { navigationEntry } from "./navigation";
+import { queryText } from "./query";
 import { deploymentPageSlug, modulePageSlug } from "./slugs";
 import {
   type ProjectGate,
@@ -222,10 +228,10 @@ export class DeploymentsPage extends PageController("deployments", {
    */
   @Get(DEPLOYMENTS_ROUTES.list)
   async list(
-    @Parameter("filter_stage", "query") stage: string | undefined,
+    @Parameter("filter_stage", "query") stage: QueryValue,
     @Parameter("filter_environmentId", "query")
-    environmentId: string | undefined,
-    @Parameter("filter_triggerKind", "query") triggerKind: string | undefined,
+    environmentId: QueryValue,
+    @Parameter("filter_triggerKind", "query") triggerKind: QueryValue,
   ): Promise<DeploymentRows> {
     const access = await projectAccess(this.tenantId);
     if (!access) return NO_ROWS;
@@ -241,7 +247,11 @@ export class DeploymentsPage extends PageController("deployments", {
         .map(({ id }) => id),
     );
     const rows = read.value.map((one) => deploymentRow(one, LINKS));
-    return selectRows(rows, { stage, environmentId, triggerKind });
+    return selectRows(rows, {
+      stage: queryText(stage),
+      environmentId: queryText(environmentId),
+      triggerKind: queryText(triggerKind),
+    });
   }
 
   /**
@@ -252,14 +262,16 @@ export class DeploymentsPage extends PageController("deployments", {
    */
   @Get(DEPLOYMENTS_ROUTES.publishSteps)
   async readPublishSteps(
-    @Parameter("environment", "query") environment: string | undefined,
-    @Parameter("commit", "query") commit: string | undefined,
+    @Parameter("environment", "query") environment: QueryValue,
+    @Parameter("commit", "query") commit: QueryValue,
   ): Promise<PublishSteps> {
-    if (!environment || !commit) throw missingParameters();
+    const name = queryText(environment);
+    const sha = queryText(commit);
+    if (!name || !sha) throw missingParameters();
     const access = await projectAccess(this.tenantId);
     if (!access) return unavailableSteps("not_connected");
     const read = await readCloud(access.connection, (api) =>
-      readPublish(api, access.projectId, environment, commit),
+      readPublish(api, access.projectId, name, sha),
     );
     if (read.kind !== "ok") return unavailableSteps(READ_GAPS[read.kind]);
     const found = read.value;

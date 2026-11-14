@@ -30,7 +30,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: ">=0.19.0 <0.20.0",
+        version: ">=0.20.0 <0.21.0",
       },
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
@@ -50,7 +50,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/mongodb",
-        version: "^1.6.3",
+        version: "^1.8.1",
       },
       config: {
         url: process.env.MONGODB_URL ?? "mongodb://127.0.0.1:27017",
@@ -62,7 +62,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/auth-jwt",
-        version: "^1.1.0",
+        version: "^1.1.2",
       },
       config: { secret: process.env.AUTH_JWT_SECRET ?? "dev" },
     },
@@ -70,7 +70,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/api",
-        version: "^1.7.1",
+        version: "^1.7.4",
       },
       config: {
         servers: [{ protocol: "http", port: 5010 }],
@@ -81,7 +81,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/file-storage-local",
-        version: "^0.2.0",
+        version: "^0.2.1",
       },
       config: {
         storagePath: resolve(__dirname, ".antelope/file-storage"),
@@ -93,7 +93,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/nodemailer",
-        version: "^0.0.8",
+        version: "^0.0.12",
       },
       config: {
         host: process.env.SMTP_HOST ?? "127.0.0.1",

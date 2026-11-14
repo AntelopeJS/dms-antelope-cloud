@@ -4,6 +4,7 @@ import {
   Get,
   HTTPResult,
   Parameter,
+  type QueryValue,
   type RequestContext,
   WriteStream,
 } from "@antelopejs/interface-api";
@@ -16,6 +17,7 @@ import {
 import { readCloud } from "../connection/cloud";
 import { relayLogs } from "../logs/relay";
 import { navigationEntry } from "./navigation";
+import { queryText } from "./query";
 import { modulePageSlug } from "./slugs";
 import {
   type ProjectGate,
@@ -112,9 +114,9 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
    */
   @Get(LOGS_ROUTES.stream)
   async stream(
-    @Parameter("environment", "query") environmentId: string | undefined,
-    @Parameter("service", "query") serviceId: string | undefined,
-    @Parameter("after", "query") after: string | undefined,
+    @Parameter("environment", "query") environmentId: QueryValue,
+    @Parameter("service", "query") serviceId: QueryValue,
+    @Parameter("after", "query") after: QueryValue,
     @Context() context: RequestContext,
     @WriteStream("text/event-stream") out: PassThrough,
   ): Promise<void> {
@@ -146,7 +148,7 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
       projectId: access.projectId,
       environmentId: environment.id,
       serviceId: service.id,
-      after,
+      after: queryText(after),
       out,
       closed: closed.signal,
     });

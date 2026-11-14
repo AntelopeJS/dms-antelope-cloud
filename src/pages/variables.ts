@@ -1,4 +1,10 @@
-import { Get, JSONBody, Parameter, Post } from "@antelopejs/interface-api";
+import {
+  Get,
+  JSONBody,
+  Parameter,
+  Post,
+  type QueryValue,
+} from "@antelopejs/interface-api";
 import {
   Banner,
   type BannerContent,
@@ -37,6 +43,7 @@ import {
 } from "../variables/project-config";
 import { readVariables, type VariablesRead } from "../variables/read";
 import { navigationEntry } from "./navigation";
+import { queryText } from "./query";
 
 function fetchedBanner(route: VariablesRoute) {
   return Banner({
@@ -198,10 +205,13 @@ export class VariablesPage extends PageController(
 
   @Get(VARIABLES_ROUTES.list)
   async list(
-    @Parameter("search", "query") search?: string,
-    @Parameter("filter_environmentName", "query") environment?: string,
+    @Parameter("search", "query") search?: QueryValue,
+    @Parameter("filter_environmentName", "query") environment?: QueryValue,
   ): Promise<TableAnswer> {
-    return content.tableAnswer(await this.read(), { search, environment });
+    return content.tableAnswer(await this.read(), {
+      search: queryText(search),
+      environment: queryText(environment),
+    });
   }
 
   @Get(VARIABLES_ROUTES.addDialog)
@@ -246,9 +256,9 @@ export class VariablesPage extends PageController(
 
   @Get(VARIABLES_ROUTES.decidedDialog)
   async readDecidedDialog(
-    @Parameter("environment", "query") environment?: string,
+    @Parameter("environment", "query") environment?: QueryValue,
   ): Promise<ConfirmDialogSerialized> {
-    return decidedDialog(await this.read(), environment ?? "");
+    return decidedDialog(await this.read(), queryText(environment) ?? "");
   }
 
   /**
@@ -257,8 +267,8 @@ export class VariablesPage extends PageController(
    */
   @Post(VARIABLES_ROUTES.decided)
   async decide(
-    @Parameter("environment", "query") environment?: string,
+    @Parameter("environment", "query") environment?: QueryValue,
   ): Promise<DecidedAnswer> {
-    return setDecided(this.tenantId, environment ?? "");
+    return setDecided(this.tenantId, queryText(environment) ?? "");
   }
 }
