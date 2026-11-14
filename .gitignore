@@ -16,3 +16,6 @@ dist-test/
 test-results/
 playwright-report/
 /antelope.config.ts
+# written by dms in development (its MCP server for coding agents)
+playground/.mcp.json
+playground/.codex/

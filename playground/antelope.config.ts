@@ -26,11 +26,17 @@ export default defineConfig({
           resolve(__dirname, ".antelope/sandbox-repo"),
       },
     },
+    /**
+     * The copy pnpm installed for the module (`@antelopejs/dms` in devDependencies), loaded in
+     * place. `ajs dms dev` looks for a package module in the project's node_modules or under
+     * its unversioned cache folder, and core 1.23 names a cache folder with the version, so a
+     * package source would leave the DMS pages out of the dashboard (AntelopeJS/dms-frontend#357).
+     * The backend test host still installs dms as a package.
+     */
     dms: {
       source: {
-        type: "package",
-        package: "@antelopejs/dms",
-        version: ">=0.20.0 <0.21.0",
+        type: "local",
+        path: "../node_modules/@antelopejs/dms",
       },
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
