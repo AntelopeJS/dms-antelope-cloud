@@ -130,7 +130,9 @@ export async function listEnvironments(
  *
  * @throws The refusal of a request that names none.
  */
-export function parseEnvironmentId(raw: unknown): string {
+export function parseEnvironmentId(
+  raw: Parameters<z.ZodString["safeParse"]>[0],
+): string {
   const parsed = z.string().min(1).safeParse(raw);
   if (!parsed.success) throw refuse(ENVIRONMENT_REQUIRED);
   return parsed.data;
@@ -266,7 +268,7 @@ export type NewEnvironmentInput = z.infer<typeof newEnvironmentSchema>;
 
 /** Reads the body of the New environment dialog. */
 export function parseNewEnvironment(
-  body: unknown,
+  body: Parameters<typeof newEnvironmentSchema.safeParse>[0],
 ): NewEnvironmentInput | undefined {
   return newEnvironmentSchema.safeParse(body).data;
 }

@@ -67,7 +67,9 @@ export async function cancel(tenantId: string): Promise<void> {
 export type ProjectChoice = z.infer<typeof projectChoiceSchema>;
 
 /** Reads the body of the Choose project dialog. */
-export function parseProjectChoice(body: unknown): ProjectChoice | undefined {
+export function parseProjectChoice(
+  body: Parameters<typeof projectChoiceSchema.safeParse>[0],
+): ProjectChoice | undefined {
   return projectChoiceSchema.safeParse(body).data;
 }
 

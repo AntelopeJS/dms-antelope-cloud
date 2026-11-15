@@ -79,12 +79,16 @@ function parseTarget(ref: string): RowRef {
 }
 
 /** Reads the body of the Add variable dialog, `undefined` when it is not a variable. */
-export function parseNewVariable(body: unknown): NewVariable | undefined {
+export function parseNewVariable(
+  body: Parameters<typeof newVariableSchema.safeParse>[0],
+): NewVariable | undefined {
   return newVariableSchema.safeParse(body).data;
 }
 
 /** Reads the body of the Set value dialog, `undefined` when it holds no value. */
-export function parseValueBody(body: unknown): ValueBody | undefined {
+export function parseValueBody(
+  body: Parameters<typeof valueBodySchema.safeParse>[0],
+): ValueBody | undefined {
   return valueBodySchema.safeParse(body).data;
 }
 
