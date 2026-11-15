@@ -1,7 +1,13 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { createUserInviteToken } from "@antelopejs/interface-dms";
-import { generateAccessToken } from "@antelopejs/interface-dms/auth";
-import { UserModel } from "@antelopejs/interface-dms/auth/db/models";
+import {
+  createSession,
+  generateAccessToken,
+} from "@antelopejs/interface-dms/auth";
+import {
+  SessionModel,
+  UserModel,
+} from "@antelopejs/interface-dms/auth/db/models";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import { z } from "zod";
 import { API_ORIGIN, SETUP_TOKEN } from "../stack";
@@ -75,7 +81,13 @@ export function ownerToken(): Promise<string> {
 export async function ownerTokenFor(tenantId: string): Promise<string> {
   await ownerToken();
   const [owner] = await GetModel(UserModel).getOwners();
-  return (await generateAccessToken(tenantId, owner)).token;
+  const sessionId = await createSession(
+    GetModel(SessionModel),
+    owner._id,
+    "test",
+    "127.0.0.1",
+  );
+  return (await generateAccessToken(tenantId, owner, sessionId)).token;
 }
 
 /**
