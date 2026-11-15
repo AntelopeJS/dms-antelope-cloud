@@ -72,7 +72,9 @@ const SECRET_NAMES = [
  * Reads a project config as `ConfigLoader` loads it, `{ modules, envOverrides }`;
  * one it cannot read is a config without modules nor `envOverrides`.
  */
-export function parseProjectConfig(config: unknown): ProjectConfig {
+export function parseProjectConfig(
+  config: Parameters<typeof projectConfigSchema.parse>[0],
+): ProjectConfig {
   return projectConfigSchema.catch(NO_CONFIG).parse(config);
 }
 

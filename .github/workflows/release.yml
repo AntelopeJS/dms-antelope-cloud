@@ -1,87 +1,34 @@
-name: Release the AntelopeJS Cloud DMS module
+name: Release
 
 on:
+  push:
+    branches: [next]
   workflow_dispatch:
     inputs:
       release-version:
-        description: Exact stable version; empty uses the automatic increment
+        description: Stable version to release, set by the release train
         required: false
-        default: ""
         type: string
-      channel:
-        description: npm distribution channel
-        required: true
-        default: latest
-        type: choice
-        options:
-          - latest
-          - next
+      release-commit:
+        description: Commit SHA to release, set by the release train
+        required: false
+        type: string
+      dependency-ranges:
+        description: JSON object of stable ranges that replace preview pins, set by the release train
+        required: false
+        default: "{}"
+        type: string
 
 permissions:
   contents: write
   id-token: write
 
 jobs:
-  validate:
-    name: Validate release source and package metadata
-    runs-on: ubuntu-latest
-    # Reads the repository only: the write and OIDC grants of the workflow
-    # belong to the publishing job.
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Validate release source and package metadata
-        env:
-          CHANNEL: ${{ inputs.channel }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          case "$CHANNEL" in
-            latest) release_branch=$DEFAULT_BRANCH ;;
-            next) release_branch=next ;;
-            *) echo "Unsupported npm channel: $CHANNEL" >&2; exit 1 ;;
-          esac
-          test "$GITHUB_REF" = "refs/heads/$release_branch" || {
-            echo "The $CHANNEL channel must be released from the $release_branch branch, not $GITHUB_REF." >&2
-            exit 1
-          }
-          node <<'NODE'
-          const pkg = require('./package.json')
-          const errors = []
-          if (pkg.name !== '@antelopejs/dms-antelope-cloud') errors.push('name must be @antelopejs/dms-antelope-cloud')
-          if (pkg.repository?.url !== 'git+https://github.com/AntelopeJS/dms-antelope-cloud.git') {
-            errors.push('repository.url must point at AntelopeJS/dms-antelope-cloud')
-          }
-          if (pkg.publishConfig?.access !== 'public') errors.push('publishConfig.access must be public')
-          if (pkg.publishConfig?.provenance !== true) errors.push('publishConfig.provenance must be true')
-          if (pkg.publishConfig?.registry !== 'https://registry.npmjs.org/') {
-            errors.push('publishConfig.registry must be the public npm registry')
-          }
-          if (errors.length) {
-            console.error(errors.join('\n'))
-            process.exit(1)
-          }
-          NODE
-
-      - name: Verify the package is on npm and has a tag its changelog starts from
-        run: |
-          npm view @antelopejs/dms-antelope-cloud version --registry=https://registry.npmjs.org/ > /dev/null || {
-            echo "@antelopejs/dms-antelope-cloud is not on npm yet. An owner of the @antelopejs scope publishes the first version by hand, then names this workflow as the package's trusted publisher: README, Package release." >&2
-            exit 1
-          }
-          git ls-remote --exit-code --tags origin 'refs/tags/v*' > /dev/null || {
-            echo "No v* tag is on origin; tag the commit the first version was published from (v<version>) and push the tag." >&2
-            exit 1
-          }
-
   release:
-    needs: validate
-    uses: AntelopeJS/.github/.github/workflows/release-npm-public.yml@7ad269a39f1a59ca8469f6002c0b15820ff911be
+    uses: AntelopeJS/.github/.github/workflows/release-npm-public.yml@v2
     with:
-      channel: ${{ inputs.channel }}
       release-version: ${{ inputs.release-version }}
+      release-commit: ${{ inputs.release-commit }}
+      dependency-ranges: ${{ inputs.dependency-ranges }}
     secrets:
       RELEASE_GITHUB_TOKEN: ${{ secrets.RELEASE_GITHUB_TOKEN }}

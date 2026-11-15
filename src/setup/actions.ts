@@ -46,7 +46,9 @@ const stagesSchema = z.object({
 export type NewProjectInput = z.infer<typeof newProjectSchema>;
 
 /** Reads the body of the New project dialog. */
-export function parseNewProject(body: unknown): NewProjectInput | undefined {
+export function parseNewProject(
+  body: Parameters<typeof newProjectSchema.safeParse>[0],
+): NewProjectInput | undefined {
   return newProjectSchema.safeParse(body).data;
 }
 
@@ -55,7 +57,7 @@ export type ExistingProjectInput = z.infer<typeof existingProjectSchema>;
 
 /** Reads the body of the Link existing project dialog. */
 export function parseExistingProject(
-  body: unknown,
+  body: Parameters<typeof existingProjectSchema.safeParse>[0],
 ): ExistingProjectInput | undefined {
   return existingProjectSchema.safeParse(body).data;
 }
@@ -64,7 +66,9 @@ export function parseExistingProject(
 export type StagesInput = z.infer<typeof stagesSchema>;
 
 /** Reads the body of the Environments dialog. */
-export function parseStages(body: unknown): StagesInput | undefined {
+export function parseStages(
+  body: Parameters<typeof stagesSchema.safeParse>[0],
+): StagesInput | undefined {
   return stagesSchema.safeParse(body).data;
 }
 

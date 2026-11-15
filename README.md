@@ -376,12 +376,12 @@ static live = CustomComponent("AntelopeCloudDashboardEnvironments").options({
 
 ## Package release
 
-The package is published to npm as `@antelopejs/dms-antelope-cloud`, public and with provenance, by `.github/workflows/release.yml`: run it by hand from `main` for the `latest` channel, or from `next` for the `next` channel, with an exact version or none for the automatic increment. It runs the organisation's public release workflow, which publishes through npm trusted publishing (OIDC): the repository holds no npm token. `release-it` bumps the version, writes `CHANGELOG.md` from the commits since the last `v*` tag, tags the release and creates the GitHub release.
+The package is published to npm as `@antelopejs/dms-antelope-cloud`, public and with provenance, by `.github/workflows/release.yml`: a run by hand from `main` publishes a stable version, exact or the automatic increment, and a push to `next` publishes a preview under the `next` dist-tag. It runs the organisation's public release workflow, which publishes through npm trusted publishing (OIDC): the repository holds no npm token. `release-it` bumps the version, writes `CHANGELOG.md` from the commits since the last `v*` tag, tags the release and creates the GitHub release.
 
 The first version cannot go through the workflow: npm configures a trusted publisher on a package that exists. An owner of the `@antelopejs` scope does these once:
 
 1. Publish the first version by hand from a clean checkout of `main`: `pnpm install --frozen-lockfile`, then `npm publish --access public --provenance=false`. A provenance statement can only be produced in CI, so that one publish goes without, and the flag is what overrides `publishConfig`.
-2. Tag that commit `v<version>` and push the tag: the workflow reads the changelog from the last `v*` tag and stops without one.
+2. Tag that commit `v<version>` and push the tag: the workflow reads the changelog from the last `v*` tag.
 3. In the package's settings on npm, add the trusted publisher: repository `AntelopeJS/dms-antelope-cloud`, workflow `release.yml`, environment `npm-publish`.
 4. Give the repository the `RELEASE_GITHUB_TOKEN` secret the release workflow pushes its commit and tag with.
 

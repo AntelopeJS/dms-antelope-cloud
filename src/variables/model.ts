@@ -73,7 +73,7 @@ const refSchema = z.string().transform((ref, context): RowRef => {
 });
 
 /** Reads a row id the browser sent, `undefined` when it is not one. */
-export function parseRef(ref: unknown): RowRef | undefined {
+export function parseRef(ref: string): RowRef | undefined {
   return refSchema.safeParse(ref).data;
 }
 
