@@ -21,6 +21,7 @@ import {
   TERMINAL,
 } from "./mock-cloud-deployments";
 import { copyNetwork, openAddress } from "./mock-cloud-services";
+import { shippedServices } from "./mock-cloud-shipped";
 
 /** A route of the mock Cloud API that always answers. */
 export interface AnsweringRoute extends CloudRoute {
@@ -37,6 +38,8 @@ export interface CloudService {
   readonly dockerfilePath?: string | null;
   /** The application name it was created under, which no other service may take. */
   readonly appName?: string;
+  /** A managed database: a service of its environment that no deployment ever ships a revision to. */
+  readonly managed?: boolean;
 }
 
 /**
@@ -337,7 +340,7 @@ export function pushBranch(
       deploy(state.deployments, {
         environmentId: environment.id,
         branch,
-        serviceIds: environment.services.map(({ id }) => id),
+        serviceIds: shippedServices(environment).map(({ id }) => id),
         commit,
         trigger: "push",
       });

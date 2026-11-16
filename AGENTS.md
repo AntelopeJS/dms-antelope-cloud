@@ -10,6 +10,7 @@
 - `src/config.ts` parses the `apiUrl` option once, in `construct()`. Code after it reads `cloudSettings()` and does not validate again.
 - `src/test/` holds the backend tests that `pnpm test:backend` runs with `ajs module test`, their harness `harness.ts`, and the mock AntelopeJS Cloud API `mock-cloud.ts`. `tsconfig.json` leaves `src/test/` out of the published build: `src/test/tsconfig.json` compiles it to `dist-test/`.
 - `e2e/` holds the Playwright tests that `pnpm e2e` runs on the playground.
+- `.agents/skills/verify-dms-antelope-cloud/` is the verification skill: its feature files map the source to the `e2e/` specs and to a live run. A new journey is an `e2e/` spec named in its feature file.
 - `frontend-vue/` is the Vue frontend, a pnpm workspace package with its own lockfile (`shared-workspace-lockfile=false`). ESLint, Prettier and Vitest own it, not oxlint and oxfmt. Keep `CustomComponent` names aligned with its `componentPrefix` and registration names, and its `engines` range on `@antelopejs/dms-frontend` including the root devDependency's version and capped below the next minor: the loader refuses the module outside it. Use stock DMS blocks first: a custom component is for a block the DMS lacks, and it lands with its Vitest test.
 - `playground/` is the development host, not part of the published package. Keep DMS providers and development credentials there. The frontend scripts run from `playground/` so the loader finds the backend's `.antelope` discovery files.
 
