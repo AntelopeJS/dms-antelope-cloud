@@ -97,6 +97,8 @@ export interface ResourceTarget {
   name: string;
   /** The services it runs besides its databases. */
   services: number;
+  /** Adds the databases an apply created to the environment, as services no deployment ships. */
+  attach(created: readonly EnvironmentResource[]): void;
 }
 
 /** A route of the mock's resources API, for one environment of one project. */
@@ -368,6 +370,7 @@ function apply(
     ...(state.resources.get(target.id) ?? []),
     ...created,
   ]);
+  target.attach(created);
   return {
     status: 200,
     body: { created, plan: planOf(state, target, modules) },

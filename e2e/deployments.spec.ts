@@ -8,7 +8,10 @@ import {
 import { MOCK_CLOUD_ORIGIN } from "./stack";
 import {
   connectProject,
+  deploymentRow as row,
   ensureOwner,
+  load,
+  openDeployments,
   saveProof,
   sidebarLink,
   signInAsOwner,
@@ -42,50 +45,10 @@ function valueOf(page: Page, label: string): Locator {
     .locator("xpath=following-sibling::*[1]");
 }
 
-/** The table row of deployment `name` on `environment`. */
-function row(page: Page, environment: string, name: string): Locator {
-  return page
-    .getByRole("row")
-    .filter({ has: page.getByRole("cell", { name: environment, exact: true }) })
-    .filter({
-      has: page.getByRole("cell", { name: new RegExp(`^${name}(\\s|$)`) }),
-    });
-}
-
-/** The request that fills the Deployments table, not a tab's count. */
-function deploymentsTable(url: URL): boolean {
-  return url.pathname.endsWith("/deployments/list") && url.search === "";
-}
-
 /** The request that loads the Logs page's first lines, not a catch-up. */
 function firstLogLines(url: URL): boolean {
   return (
     url.pathname.endsWith("/logs/stream") && !url.searchParams.has("after")
-  );
-}
-
-/**
- * Runs `open` and resolves once the page answers the request `loads` matches,
- * so a slow page load waits on the page instead of an assertion's timeout.
- */
-async function load(
-  page: Page,
-  open: () => Promise<void>,
-  loads: (url: URL) => boolean,
-): Promise<void> {
-  const answered = page.waitForResponse((answer) =>
-    loads(new URL(answer.url())),
-  );
-  await open();
-  expect((await answered).ok()).toBe(true);
-}
-
-/** Opens Deployments from the sidebar and waits for its table. */
-async function openDeployments(page: Page): Promise<void> {
-  await load(
-    page,
-    () => sidebarLink(page, "Deployments").click(),
-    deploymentsTable,
   );
 }
 

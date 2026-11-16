@@ -98,3 +98,47 @@ export async function connectProject(
   await dialog.getByRole("button", { name: "Use this project" }).click();
   await expect(dialog).toBeHidden();
 }
+
+/** The table row of deployment `name` on `environment`. */
+export function deploymentRow(
+  page: Page,
+  environment: string,
+  name: string,
+): Locator {
+  return page
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell", { name: environment, exact: true }) })
+    .filter({
+      has: page.getByRole("cell", { name: new RegExp(`^${name}(\\s|$)`) }),
+    });
+}
+
+/** The request that fills the Deployments table, not a tab's count. */
+function deploymentsTable(url: URL): boolean {
+  return url.pathname.endsWith("/deployments/list") && url.search === "";
+}
+
+/**
+ * Runs `open` and resolves once the page answers the request `loads` matches,
+ * so a slow page load waits on the page instead of an assertion's timeout.
+ */
+export async function load(
+  page: Page,
+  open: () => Promise<void>,
+  loads: (url: URL) => boolean,
+): Promise<void> {
+  const answered = page.waitForResponse((answer) =>
+    loads(new URL(answer.url())),
+  );
+  await open();
+  expect((await answered).ok()).toBe(true);
+}
+
+/** Opens Deployments from the sidebar and waits for its table. */
+export async function openDeployments(page: Page): Promise<void> {
+  await load(
+    page,
+    () => sidebarLink(page, "Deployments").click(),
+    deploymentsTable,
+  );
+}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { MockState } from "./mock-cloud-api";
 import type { MockDeployment } from "./mock-cloud-deployments";
+import { shippedServices } from "./mock-cloud-shipped";
 
 /** A commit a publish pushed to an environment's branch, as the Cloud receives it. */
 export const commitPushSchema = z.object({
@@ -8,6 +9,8 @@ export const commitPushSchema = z.object({
   commit: z.string(),
   /** The summary its build fails with once it fails; it fails at the health check without one. */
   buildFailure: z.string().optional(),
+  /** The key AntelopeJS Cloud ends it with once it fails for a reason of its own, after a build that succeeded. */
+  failureKey: z.string().optional(),
 });
 
 /** What {@link deployCommit} takes. */
@@ -44,7 +47,7 @@ export function deployCommit(state: MockState, push: CommitPush): string {
     branch: `env/${environment.name}`,
     createdAt: new Date().toISOString(),
     finishedAt: null,
-    revisions: environment.services.map((service) => ({
+    revisions: shippedServices(environment).map((service) => ({
       serviceId: service.id,
       revisionId: `rev-${service.id}-${number}`,
       number,
@@ -52,6 +55,9 @@ export function deployCommit(state: MockState, push: CommitPush): string {
   };
   if (push.buildFailure !== undefined) {
     deployment.buildFailure = push.buildFailure;
+  }
+  if (push.failureKey !== undefined) {
+    deployment.failureKey = push.failureKey;
   }
   state.deployments.deployments.push(deployment);
   return id;

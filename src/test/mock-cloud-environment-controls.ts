@@ -12,6 +12,7 @@ import {
   pushBranch,
   SEEDED_REPOSITORY,
 } from "./mock-cloud-environments";
+import { shippedServices } from "./mock-cloud-shipped";
 
 /** When the deployments that `POST /__mock/environments` seeds were made, unless they say. */
 const SEEDED_AT = "2026-11-10T08:00:00.000Z";
@@ -41,7 +42,7 @@ function seeded(
     branch,
     createdAt,
     finishedAt: TERMINAL.has(status) ? createdAt : null,
-    revisions: environment.services.map(({ id: serviceId }) => ({
+    revisions: shippedServices(environment).map(({ id: serviceId }) => ({
       serviceId,
       revisionId: `rev-${serviceId}-${number}`,
       number,

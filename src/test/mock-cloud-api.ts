@@ -1,3 +1,4 @@
+import type { EnvironmentResource } from "@antelopejs/cloud-sdk";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -343,6 +344,33 @@ export interface CloudRoute {
   answer(state: MockState, request: MockRequest, path: string[]): Reply | null;
 }
 
+function attachDatabases(
+  state: MockState,
+  projectId: string,
+  environmentId: string,
+  created: readonly EnvironmentResource[],
+): void {
+  const project = state.projects.find(({ id }) => id === projectId);
+  if (!project) return;
+  project.environments = project.environments.map((environment) =>
+    environment.id === environmentId
+      ? {
+          ...environment,
+          services: [
+            ...environment.services,
+            ...created.map(({ serviceId, name, appName }) => ({
+              id: serviceId,
+              name,
+              appName,
+              repository: null,
+              managed: true,
+            })),
+          ],
+        }
+      : environment,
+  );
+}
+
 function resourceRoute(route: ResourceRoute): CloudRoute {
   return {
     method: route.method,
@@ -356,7 +384,14 @@ function resourceRoute(route: ResourceRoute): CloudRoute {
         const { id, name, services } = environment;
         return route.answer(
           state.resources,
-          { id, name, services: services.length },
+          {
+            id,
+            name,
+            services: services.filter(({ managed }) => managed !== true).length,
+            attach(created) {
+              attachDatabases(state, projectId, id, created);
+            },
+          },
           request.body,
         );
       }),
