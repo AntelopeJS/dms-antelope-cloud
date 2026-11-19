@@ -57,7 +57,7 @@
     "suppressions:update": "antelopejs-suppressions --update",
     "build:test": "rimraf dist-test && tsc -p src/test",
     "test:backend": "pnpm build && pnpm build:test && ajs module test .",
-    "e2e": "pnpm build && pnpm build:test && playwright test -c e2e",
+    "e2e": "pnpm build:test && playwright test -c e2e",
     "leaks": "node scripts/check-leaks.mts",
     "leaks:test": "node --test scripts/check-leaks.test.mts"
   },
@@ -71,11 +71,11 @@
     "zod": "^3.25.0"
   },
   "devDependencies": {
-    "@antelopejs/core": "~1.24.0",
-    "@antelopejs/dms": ">=0.20.2 <0.21.0",
-    "@antelopejs/dms-frontend": ">=0.11.4 <0.12.0",
-    "@antelopejs/tooling-configs": ">=0.8.0 <0.9.0",
-    "@playwright/test": "^1.65.0",
+    "@antelopejs/core": "~1.24.5",
+    "@antelopejs/dms": ">=0.21.3 <0.22.0",
+    "@antelopejs/dms-frontend": ">=0.11.8 <0.12.0",
+    "@antelopejs/tooling-configs": ">=0.8.9 <0.9.0",
+    "@playwright/test": "~1.65.0",
     "@types/mocha": "^10",
     "@types/node": "^24.0.0",
     "@types/semver": "^7.7.1",

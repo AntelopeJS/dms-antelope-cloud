@@ -6,6 +6,7 @@ loadDotenv({ path: resolve(__dirname, ".env"), quiet: true });
 
 const CLIENT_URL = process.env.DMS_CLIENT_BASE_URL ?? "http://localhost:3001";
 const DEV_ONLY_SECRET_KEY = "playground-only-secret-key-never-deploy-it";
+const PREBUILT = Boolean(process.env.DMS_PREBUILT);
 
 export default defineConfig({
   name: "dms-antelope-cloud-playground",
@@ -15,7 +16,7 @@ export default defineConfig({
         type: "local",
         path: "..",
         watchDir: ["src"],
-        installCommand: ["pnpm build"],
+        installCommand: PREBUILT ? [] : ["pnpm build"],
         reloadCommand: ["pnpm exec tsc"],
       },
       config: {
@@ -41,6 +42,9 @@ export default defineConfig({
       config: {
         apiBaseUrl: "${@api.API_PUBLIC_BASE_URL}",
         clientBaseUrl: CLIENT_URL,
+        frontend: { bootstrapSecret: process.env.DMS_BOOTSTRAP_SECRET },
+        htmlRender: { serviceSecret: process.env.DMS_HTML_RENDER_SECRET },
+        docsPreview: true,
         homepage: "/modules/antelope-cloud/overview",
         meta: {
           title: "AntelopeJS Cloud playground",
@@ -59,9 +63,14 @@ export default defineConfig({
         version: "~1.8.4",
       },
       config: {
-        url: process.env.MONGODB_URL ?? "mongodb://127.0.0.1:27017",
+        url:
+          process.env.MONGO_URL ??
+          process.env.MONGODB_URL ??
+          "mongodb://127.0.0.1:27017",
         database:
-          process.env.MONGODB_DATABASE ?? "dms_antelope_cloud_playground",
+          process.env.MONGO_DATABASE ??
+          process.env.MONGODB_DATABASE ??
+          "dms_antelope_cloud_playground",
       },
     },
     "auth-jwt": {
@@ -79,7 +88,8 @@ export default defineConfig({
         version: "~1.7.5",
       },
       config: {
-        servers: [{ protocol: "http", port: 5010 }],
+        servers: [{ protocol: "http", port: Number(process.env.PORT ?? 5010) }],
+        publicBaseUrl: process.env.DMS_CLIENT_BASE_URL,
         cors: { allowedOrigins: [CLIENT_URL, "http://127.0.0.1:3001"] },
       },
     },
@@ -103,7 +113,9 @@ export default defineConfig({
       },
       config: {
         host: process.env.SMTP_HOST ?? "127.0.0.1",
-        port: Number(process.env.SMTP_PORT ?? 1025),
+        port: Number(
+          process.env.DMS_SMTP_PORT ?? process.env.SMTP_PORT ?? 1025,
+        ),
         secure: false,
         defaults: { from: "DMS playground <dev@example.test>" },
       },

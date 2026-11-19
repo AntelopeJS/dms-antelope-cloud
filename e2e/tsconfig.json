@@ -2,12 +2,18 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "rootDir": "..",
-    "lib": ["ES2022", "DOM"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "allowJs": true,
+    "allowImportingTsExtensions": true,
+    "checkJs": true,
+    "lib": ["esnext", "dom", "dom.iterable"],
     "types": ["node"],
     "incremental": false,
     "declaration": false,
+    "sourceMap": false,
     "noEmit": true
   },
-  "include": ["*.ts"],
-  "exclude": []
+  "include": ["*.ts", "**/*.mjs"],
+  "exclude": ["playwright-report*", "test-results*", "blob-report*"]
 }

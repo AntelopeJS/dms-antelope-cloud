@@ -90,7 +90,7 @@ src/
 └── test/                    # backend tests, the mock cloud API, the test harness
 frontend-vue/                # the module's Vue frontend package: the Publishing components, the navbar chip, the log viewer, the English texts
 playground/                  # the development project that runs the module
-e2e/                         # Playwright tests and their configuration
+e2e/                         # the e2e suite: its config, one feature file and one journeys module per feature, and the e2e kit's Playwright config
 scripts/check-leaks.mts      # the leak check
 scripts/check-product-name.mts # the product-name check
 ```
@@ -199,7 +199,7 @@ To run the playground against the mock cloud API instead of the production API, 
 | `pnpm run checks` | Typecheck, lint, format, knip, `pnpm test`, size, suppression and sync checks |
 | `pnpm test` | The Vitest suite of `frontend-vue/` |
 | `pnpm test:backend` | Builds the module and `src/test/`, then `ajs module test` boots the module with the playground's providers on an in-memory MongoDB |
-| `pnpm e2e` | Builds, then Playwright starts the mock cloud API, an in-memory MongoDB, the playground backend and the dashboard, and drives the dashboard in Chromium |
+| `pnpm e2e` | Builds the mock cloud API, then runs `playwright test -c e2e` through the `@antelopejs/dms/e2e` kit: Playwright starts the mock cloud API, the kit starts one run of the playground with its own MongoDB, ports and built dashboard, and each journey of `e2e/journeys/` drives the dashboard in Chromium on a fresh database. `pnpm e2e --grep @smoke` runs the set a pull request runs |
 | `pnpm leaks` | The leak check |
 | `pnpm leaks:test` | The `node:test` suite of the leak check |
 | `pnpm product-name` | Fails on any tracked text that names the product other than "AntelopeJS Cloud". `pnpm lint` runs it |
@@ -207,9 +207,11 @@ To run the playground against the mock cloud API instead of the production API, 
 | `pnpm build` | Compiles the published module to `dist/`, without the tests |
 | `pnpm frontend:verify` | Builds and type-checks the frontend against the installed DMS |
 
-Before the first `pnpm e2e`, install Chromium with `pnpm exec playwright install chromium`. The e2e run uses ports 4010, 27118, 5010 and 3001, so stop `pnpm dev` and `pnpm frontend:dev` before you run it. To keep screenshots of each state the test reaches, set `E2E_PROOF_DIR` to an existing folder, as in `E2E_PROOF_DIR=$HOME/antelope-cloud-proof pnpm e2e`.
+Before the first `pnpm e2e`, install Chromium with `pnpm exec playwright install chromium`. The run takes free ports of its own, so it runs beside `pnpm dev` and `pnpm frontend:dev`; only its mock cloud API listens on the fixed port 4010, so stop a mock you started there. The first run builds the dashboard, which takes a few minutes; a later run reuses that build from `~/.cache/dms-control/frontend` while its inputs are unchanged. Each journey records its checks and a screenshot of each step under `evidence/<feature>/<journey>/` of the run's folder, in `DMS_CONTROL_RUNS` (the system temp folder's `dms-control/` by default), along with the run's logs.
 
-The tests build their repositories with a bare repository as origin. A test that needs a GitHub remote names origin `https://github.com/acme/acme-shop.git` and maps that URL to the bare repository with `url.<bare>.insteadOf`, so the pages read a GitHub remote while every push stays on the machine. The mock cannot see a push, so a test delivers one with `POST /__mock/push`.
+CI picks the journeys by event. A pull request runs the `@smoke` journeys, or all of them once it carries the `ci:full` label; the merge queue, a manual dispatch and a push to `main` run all of them; the nightly run shards them and merges the shards' reports.
+
+The journeys build their repositories with a bare repository as origin. A journey that needs a GitHub remote names origin `https://github.com/acme/acme-shop.git` and maps that URL to the bare repository with `url.<bare>.insteadOf`, so the pages read a GitHub remote while every push stays on the machine. The mock cannot see a push, so a journey delivers one with `POST /__mock/push`.
 
 No test calls a real AntelopeJS Cloud. The backend tests and the e2e run talk to a mock API, `src/test/mock-cloud.ts`, which records the method and path of every request it receives. Unknown routes answer 404 with `{ "error": "not_found" }`. It answers these Cloud API routes:
 
@@ -376,7 +378,7 @@ static live = CustomComponent("AntelopeCloudDashboardEnvironments").options({
 
 ## Package release
 
-The package is published to npm as `@antelopejs/dms-antelope-cloud`, public and with provenance, by `.github/workflows/release.yml`: a run by hand from `main` publishes a stable version, exact or the automatic increment, and a push to `next` publishes a preview under the `next` dist-tag. It runs the organisation's public release workflow, which publishes through npm trusted publishing (OIDC): the repository holds no npm token. `release-it` bumps the version, writes `CHANGELOG.md` from the commits since the last `v*` tag, tags the release and creates the GitHub release.
+The package is published to npm as `@antelopejs/dms-antelope-cloud`, public and with provenance, by `.github/workflows/release.yml`: a run by hand from `main` publishes a stable version, exact or the automatic increment, a push to `main` publishes a preview, and a pull request that carries the `preview` label publishes a `pr-<n>` preview on each push. It runs the organisation's public release workflow, which publishes through npm trusted publishing (OIDC): the repository holds no npm token. `release-it` bumps the version, writes `CHANGELOG.md` from the commits since the last `v*` tag, tags the release and creates the GitHub release.
 
 The first version cannot go through the workflow: npm configures a trusted publisher on a package that exists. An owner of the `@antelopejs` scope does these once:
 
