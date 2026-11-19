@@ -16,6 +16,7 @@ The owner signs the DMS workspace in to AntelopeJS Cloud with a device code, cho
 ## Journeys
 
 - `connect-choose-disconnect`, "the owner connects the workspace to AntelopeJS Cloud, chooses its project, then disconnects": not connected, then the code and its link, then the approval showing the workspace without a reload, then the project choice, Disconnect keeping the sign-in, a revoked sign-in refused with a way to sign in again, and Sign out.
+- `refused-and-expired-codes`, "a code refused in AntelopeJS Cloud, then one that expires, each says why and offers a new code, and the next approved code connects": a code denied in the cloud shows "The sign-in was refused" without a reload, **Connect again** gives a new code, that code expiring shows "The code expired before it was approved", and the next code, approved, shows the workspace and its owner.
 
 ## How to get to it (owner POV)
 
@@ -24,10 +25,10 @@ The owner signs the DMS workspace in to AntelopeJS Cloud with a device code, cho
 ## Driving it
 
 ```bash
-pnpm e2e --grep connect-choose-disconnect
+pnpm e2e --grep "connect-choose-disconnect|refused-and-expired-codes"
 ```
 
-Driving a denied, expired or slowed code (`/__mock/device` with `deny` or `expire`, `/__mock/slow-down`) is covered by `src/test/integration/connection-*.test.ts`, not by a journey.
+A slowed code (`/__mock/slow-down`) and the races of a code decided twice are covered by `src/test/integration/connection-*.test.ts`, not by a journey.
 
 ## Gotchas
 

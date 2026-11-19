@@ -23,6 +23,8 @@ import {
 
 const PROMOTION_REQUEST = `POST /api/cloud/projects/${PROJECT}/environments/env-production/promotion`;
 const FOLLOWED_DEPLOYMENT_TIMEOUT_MS = 15_000;
+/** The menu of a table row's actions that do not show inline, such as Delete. */
+const ROW_ACTIONS = /^(Row actions|Actions for .+)$/;
 
 /** @type {Journey[]} */
 export const journeys = [
@@ -109,6 +111,66 @@ export const journeys = [
               "Your plan includes no more environments. Free runs Production only; Hobby adds Staging.",
             ),
           ).toBeVisible();
+        },
+      );
+    },
+  },
+  {
+    id: "create-and-delete-environment",
+    title:
+      "the owner creates an environment that builds env/<name>, then deletes it once its name is typed, and Production offers no Delete",
+    entryPoint: "/modules/antelope-cloud/environments",
+    async run(ctx) {
+      const tab = await ownerTab(ctx);
+      const { page } = tab;
+      await page.setViewportSize(TALL_VIEWPORT);
+      await repository().newGitHubRepository(E2E_PROJECT);
+      await mock("reset");
+      await connectThroughApi(ctx, PROJECT);
+
+      await step(
+        ctx,
+        "Environments offers no Delete on the protected Production",
+        async () => {
+          await signIn(tab);
+          await openPage(page, "Environments");
+          await expect(environmentRow(page, "env/production")).toBeVisible();
+          await expect(
+            environmentRow(page, "env/production").getByRole("button", {
+              name: ROW_ACTIONS,
+            }),
+          ).toHaveCount(0);
+        },
+      );
+
+      await step(ctx, "a new environment named qa builds env/qa", async () => {
+        await page.getByRole("button", { name: "New environment" }).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("textbox", { name: "Name" }).fill("qa");
+        await dialog
+          .getByRole("button", { name: "Create environment" })
+          .click();
+        await expect(dialog).toBeHidden();
+        await expect(environmentRow(page, "env/qa")).toContainText("Qa");
+      });
+
+      await step(
+        ctx,
+        "Delete asks for the environment's name, then removes it",
+        async () => {
+          await environmentRow(page, "env/qa")
+            .getByRole("button", { name: ROW_ACTIONS })
+            .click();
+          await page.getByRole("menuitem", { name: "Delete" }).click();
+          const dialog = page.getByRole("dialog");
+          await expect(dialog.getByText("Delete Qa?")).toBeVisible();
+          await dialog.getByRole("textbox").fill("qa");
+          await dialog
+            .getByRole("button", { name: "Delete environment" })
+            .click();
+          await expect(dialog).toBeHidden();
+          await expect(environmentRow(page, "env/qa")).toHaveCount(0);
+          await expect(environmentRow(page, "env/production")).toBeVisible();
         },
       );
     },

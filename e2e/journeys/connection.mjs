@@ -185,4 +185,74 @@ export const journeys = [
       );
     },
   },
+  {
+    id: "refused-and-expired-codes",
+    title:
+      "a code refused in AntelopeJS Cloud, then one that expires, each says why and offers a new code, and the next approved code connects",
+    entryPoint: "/modules/antelope-cloud/connection, POST /__mock/device",
+    async run(ctx) {
+      const tab = await ownerTab(ctx);
+      const { page } = tab;
+
+      await step(ctx, "reset the mock cloud and open Connection", async () => {
+        await mock("reset");
+        await signIn(tab);
+        await sidebarLink(page, "Connection").click();
+        await page.getByRole("button", { name: "Connect" }).click();
+        await expect(page.getByText("MOCK-CODE")).toBeVisible();
+      });
+
+      await step(
+        ctx,
+        "a refused code says so without a reload, and offers to connect again",
+        async () => {
+          await mock("device", { decision: "deny" });
+          await expect(page.getByText("The sign-in was refused")).toBeVisible();
+          await expect(
+            page.getByText(
+              "The code was declined in AntelopeJS Cloud. Connect again to get a new one.",
+            ),
+          ).toBeVisible();
+          await expect(page.getByText("MOCK-CODE")).toBeHidden();
+          await expect(valueOf(page, "Connected by")).toBeHidden();
+        },
+      );
+
+      await step(
+        ctx,
+        "a new code that expires before its approval says so",
+        async () => {
+          await page.getByRole("button", { name: "Connect again" }).click();
+          await expect(page.getByText("Waiting for approval")).toBeVisible();
+          await expect(page.getByText("MOCK-CODE")).toBeVisible();
+          await mock("device", { decision: "expire" });
+          await expect(
+            page.getByText("The code expired before it was approved"),
+          ).toBeVisible();
+          await expect(
+            page.getByText("Connect again to get a new code."),
+          ).toBeVisible();
+        },
+      );
+
+      await step(
+        ctx,
+        "the next code, approved, connects the workspace",
+        async () => {
+          await page.getByRole("button", { name: "Connect again" }).click();
+          await expect(page.getByText("MOCK-CODE")).toBeVisible();
+          await mock("device", { decision: "approve" });
+          await expect(
+            page.getByText("Choose the project this DMS publishes"),
+          ).toBeVisible();
+          await expect(valueOf(page, "Connected by")).toHaveText(
+            ownerName(ctx),
+          );
+          await expect(
+            page.getByText("The code expired before it was approved"),
+          ).toBeHidden();
+        },
+      );
+    },
+  },
 ];
