@@ -209,7 +209,7 @@ To run the playground against the mock cloud API instead of the production API, 
 
 Before the first `pnpm e2e`, install Chromium with `pnpm exec playwright install chromium`. The run takes free ports of its own, so it runs beside `pnpm dev` and `pnpm frontend:dev`; only its mock cloud API listens on the fixed port 4010, so stop a mock you started there. The first run builds the dashboard, which takes a few minutes; a later run reuses that build from `~/.cache/dms-control/frontend` while its inputs are unchanged. Each journey records its checks and a screenshot of each step under `evidence/<feature>/<journey>/` of the run's folder, in `DMS_CONTROL_RUNS` (the system temp folder's `dms-control/` by default), along with the run's logs.
 
-CI picks the journeys by event. A pull request runs the `@smoke` journeys, or all of them with the `ci:full` label from its next push; a manual dispatch and a push to `next` run all of them, as a `merge_group` run will once the shared CI template triggers on it; the nightly run shards them and merges the shards' reports.
+CI picks the journeys by event. A pull request runs the `@smoke` journeys, or all of them once it carries the `ci:full` label; the merge queue, a manual dispatch and a push to `main` run all of them; the nightly run shards them and merges the shards' reports.
 
 The journeys build their repositories with a bare repository as origin. A journey that needs a GitHub remote names origin `https://github.com/acme/acme-shop.git` and maps that URL to the bare repository with `url.<bare>.insteadOf`, so the pages read a GitHub remote while every push stays on the machine. The mock cannot see a push, so a journey delivers one with `POST /__mock/push`.
 
@@ -378,7 +378,7 @@ static live = CustomComponent("AntelopeCloudDashboardEnvironments").options({
 
 ## Package release
 
-The package is published to npm as `@antelopejs/dms-antelope-cloud`, public and with provenance, by `.github/workflows/release.yml`: a run by hand from `main` publishes a stable version, exact or the automatic increment, and a push to `next` publishes a preview under the `next` dist-tag. It runs the organisation's public release workflow, which publishes through npm trusted publishing (OIDC): the repository holds no npm token. `release-it` bumps the version, writes `CHANGELOG.md` from the commits since the last `v*` tag, tags the release and creates the GitHub release.
+The package is published to npm as `@antelopejs/dms-antelope-cloud`, public and with provenance, by `.github/workflows/release.yml`: a run by hand from `main` publishes a stable version, exact or the automatic increment, a push to `main` publishes a preview, and a pull request that carries the `preview` label publishes a `pr-<n>` preview on each push. It runs the organisation's public release workflow, which publishes through npm trusted publishing (OIDC): the repository holds no npm token. `release-it` bumps the version, writes `CHANGELOG.md` from the commits since the last `v*` tag, tags the release and creates the GitHub release.
 
 The first version cannot go through the workflow: npm configures a trusted publisher on a package that exists. An owner of the `@antelopejs` scope does these once:
 

@@ -53,7 +53,7 @@ function exitCodeOf(child: ChildProcess): Promise<number | null> {
   return new Promise((resolve) => child.once("exit", resolve));
 }
 
-describe("the mock cloud CLI the e2e run and the live run start", () => {
+describe("the mock cloud CLI `pnpm e2e` starts", () => {
   let cli: ChildProcess | undefined;
   let origin = "";
 

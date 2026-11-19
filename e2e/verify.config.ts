@@ -2,8 +2,8 @@
  * The e2e suite's config, read by the `@antelopejs/dms/e2e` kit from the
  * folder `e2eConfig({ skill })` names: the playground a run serves, the
  * commands that prepare it, and where the journeys live. The kit's decoder
- * also requires `userFacing`, `smokeJourney`, `doors` and `formal`, which the
- * suite leaves empty or descriptive.
+ * also requires `userFacing`, `smoke`, `smokeJourney`, `doors` and `formal`,
+ * which the suite does not read.
  */
 interface SuiteConfig {
   playground: string;

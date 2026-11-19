@@ -1,6 +1,6 @@
 # AntelopeJS Cloud DMS module
 
-`@antelopejs/dms-antelope-cloud` is the DMS module `antelope-cloud`, shown as "AntelopeJS Cloud" in the sidebar. It connects a DMS project to AntelopeJS Cloud and publishes it. Its frontend package is `@antelopejs/dms-antelope-cloud-frontend-vue`, with the component prefix `AntelopeCloud`. The package is published to npm by `.github/workflows/release.yml`, which a maintainer runs by hand (README, "Package release"). An agent never publishes, dispatches that workflow or pushes a `v*` tag.
+`@antelopejs/dms-antelope-cloud` is the DMS module `antelope-cloud`, shown as "AntelopeJS Cloud" in the sidebar. It connects a DMS project to AntelopeJS Cloud and publishes it. Its frontend package is `@antelopejs/dms-antelope-cloud-frontend-vue`, with the component prefix `AntelopeCloud`. The package is published to npm by `.github/workflows/release.yml`, which a maintainer dispatches for a stable version (README, "Package release"). An agent never publishes, dispatches that workflow, adds the `preview` label or pushes a `v*` tag.
 
 ## Layout
 

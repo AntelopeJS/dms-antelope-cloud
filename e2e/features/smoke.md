@@ -1,6 +1,6 @@
 # Smoke
 
-The fixed journey every verdict runs: the module starts next to the DMS, the owner signs in, and the sidebar and the Connection page answer.
+The journey every pull request runs: the module starts next to the DMS, the owner signs in, and the sidebar and the Connection page answer.
 
 ## Journeys
 
