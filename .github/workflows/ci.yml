@@ -2,7 +2,8 @@ name: ci
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  merge_group:
   push:
     branches: [next]
   schedule:
@@ -40,7 +41,7 @@ jobs:
 
   backend:
     needs: tier
-    if: contains(fromJSON('["fast","full","nightly"]'), needs.tier.outputs.tier)
+    if: contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -64,13 +65,18 @@ jobs:
 
   e2e:
     needs: tier
-    if: contains(fromJSON('["full","nightly"]'), needs.tier.outputs.tier)
+    if: contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: echo "DMS_CONTROL_RUNS=${RUNNER_TEMP}/dms-runs" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -82,40 +88,86 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: |
-            playground/.antelope/cache
-            ~/.antelopejs/dms-frontend
             ~/.cache/mongodb-binaries
             ~/.cache/ms-playwright
-          key: e2e-${{ runner.os }}-${{ hashFiles('playground/antelope.config.ts', 'playground/antelope-lock/**', 'src/test/stack.ts', 'pnpm-lock.yaml', 'frontend-vue/pnpm-lock.yaml') }}
+            ~/.cache/dms-control/npm
+          key: e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'frontend-vue/pnpm-lock.yaml', 'playground/antelope.config.ts', 'playground/antelope-lock/**') }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/dms-control/frontend
+          key: dms-control-frontend-${{ github.sha }}
+          restore-keys: dms-control-frontend-
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium and its system packages
         run: |
-          if timeout 240 pnpm exec playwright install --with-deps chromium; then
+          if timeout 240 pnpm exec playwright install --with-deps --only-shell chromium; then
             exit 0
           fi
           echo "::warning::Chromium's system packages did not install (the package mirrors of the runner did not answer): installing the browser alone"
-          pnpm exec playwright install chromium
-      - name: Run the browser smoke set, or the whole suite in the nightly tier
+          pnpm exec playwright install --only-shell chromium
+      - name: Run the @smoke journeys of a pull request without the ci:full label
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
+        run: pnpm e2e --grep @smoke
+      - name: Run every journey for ci:full, the merge queue, a dispatch or a push
+        if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
+        run: pnpm e2e
+      - name: Run the nightly shard of every journey
+        if: github.event_name == 'schedule'
+        run: pnpm e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=blob
         env:
-          ANTELOPEJS_CI_TIER: ${{ needs.tier.outputs.tier }}
-        run: |
-          if [[ "$ANTELOPEJS_CI_TIER" == nightly ]]; then
-            pnpm e2e
-          else
-            pnpm e2e antelope-cloud.spec.ts
-          fi
+          PLAYWRIGHT_BLOB_OUTPUT_DIR: e2e/blob-report
+      - if: always() && github.event_name == 'schedule'
+        uses: actions/upload-artifact@v4
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: e2e/blob-report
+          retention-days: 3
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: e2e-evidence-${{ matrix.shard }}
           path: |
             e2e/playwright-report
             e2e/test-results
+            ${{ runner.temp }}/dms-runs/*/evidence
+            ${{ runner.temp }}/dms-runs/*/logs
           retention-days: 7
+
+  e2e-report:
+    needs: e2e
+    if: always() && github.event_name == 'schedule' && needs.e2e.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: blob-report-*
+          path: e2e/blob-reports
+          merge-multiple: true
+      - run: pnpm exec playwright merge-reports --reporter html,json e2e/blob-reports
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: e2e/playwright-report
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e/playwright-report/results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 14
 
   leaks:
     needs: tier
-    if: contains(fromJSON('["fast","full","nightly"]'), needs.tier.outputs.tier)
+    if: contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -136,11 +188,11 @@ jobs:
 
   ubuntu:
     if: always()
-    needs: [tier, ci, backend, e2e, leaks]
+    needs: [tier, ci, backend, e2e, e2e-report, leaks]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - if: needs.tier.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped'
+      - if: needs.tier.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped' || (contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier) && needs.e2e.result == 'skipped')
         run: exit 1
       - if: needs.tier.outputs.tier == 'draft'
         run: |
