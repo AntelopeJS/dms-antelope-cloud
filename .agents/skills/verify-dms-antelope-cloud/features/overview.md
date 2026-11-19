@@ -4,8 +4,6 @@ covers:
   - src/pages/overview.ts
 docs:
   - README.md
-specs:
-  - environments-setup.spec.ts -g "Overview says"
 ---
 
 # Overview
@@ -14,7 +12,7 @@ The Overview shows the workspace, the project, its region and repository, what e
 
 ## Journeys
 
-- `the Overview says what runs where, a failed build, and a project with one environment`: a workspace not connected is asked to put the project online; a failed build of a Production that tracks no branch shows beside the version that kept the traffic; a project with one environment is told to add Staging.
+- `overview-states`, "the Overview says what runs where, a failed build, and a project with one environment": a workspace not connected is asked to put the project online; a failed build of a Production that tracks no branch shows beside the version that kept the traffic; a project with one environment is told to add Staging.
 
 ## How to get to it (owner POV)
 
@@ -23,5 +21,5 @@ The Overview shows the workspace, the project, its region and repository, what e
 ## Driving it
 
 ```bash
-pnpm e2e environments-setup.spec.ts -g "Overview says"
+pnpm e2e --grep overview-states
 ```

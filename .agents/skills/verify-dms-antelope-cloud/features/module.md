@@ -11,7 +11,6 @@ covers:
   - playground/**
 docs:
   - README.md
-specs: []
 ---
 
 # Module
@@ -20,7 +19,15 @@ The lifecycle: the module parses its options, and runs only where a `secretKey` 
 
 ## Journeys
 
-None in `e2e/`: the playground always sets a `secretKey`. The backend tests (`src/test/unit/not-configured.test.ts`, `src/test/unit/config.test.ts`, `src/test/integration/navigation.test.ts`, `src/test/integration/pages-access.test.ts`) and the live run cover it.
+None: `e2e/journeys/module.mjs` exports an empty list. The run's playground always sets a `secretKey`, so every journey, `smoke` first, drives the module with one. The backend tests cover what the live run below shows:
+
+| Live run check | Backend test |
+| --- | --- |
+| With the key, the sidebar has the AntelopeJS Cloud entry and its pages | `src/test/integration/navigation.test.ts` |
+| Without one (no option, `undefined`, or an empty variable), the module loads no page and no table, so its routes answer 404, gives the dashboard no frontend, and logs one line on the `antelope-cloud` channel | `src/test/unit/not-configured.test.ts` |
+| A key under 32 characters, or an `apiUrl` that is not one, stops the start and names the option | `src/test/unit/config.test.ts` |
+| Every page route refuses an anonymous caller and a member | `src/test/integration/pages-access.test.ts` |
+| The mock cloud the live run starts listens on the port it is given, records the backend's requests, takes its controls over HTTP, and stops on SIGTERM | `src/test/unit/mock-cloud-cli.test.ts` |
 
 ## How to get to it (owner POV)
 

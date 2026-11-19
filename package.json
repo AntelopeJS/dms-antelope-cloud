@@ -39,7 +39,7 @@
     "frontend:build": "pnpm build && cd playground && ajs dms build",
     "frontend:verify": "ajs dms verify-source",
     "build": "rimraf dist && tsc",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/test && tsc -p e2e && tsc -p scripts && tsc -p playground",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/test && tsc -p e2e && tsc -p .agents/skills/verify-dms-antelope-cloud && tsc -p scripts && tsc -p playground",
     "lint": "oxlint && pnpm --dir frontend-vue lint && pnpm run product-name",
     "product-name": "node scripts/check-product-name.mts",
     "product-name:test": "node --test scripts/check-product-name.test.mts",
@@ -57,7 +57,7 @@
     "suppressions:update": "antelopejs-suppressions --update",
     "build:test": "rimraf dist-test && tsc -p src/test",
     "test:backend": "pnpm build && pnpm build:test && ajs module test .",
-    "e2e": "pnpm build && pnpm build:test && playwright test -c e2e",
+    "e2e": "pnpm build:test && playwright test -c e2e",
     "leaks": "node scripts/check-leaks.mts",
     "leaks:test": "node --test scripts/check-leaks.test.mts"
   },

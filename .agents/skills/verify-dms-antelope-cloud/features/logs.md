@@ -8,8 +8,6 @@ covers:
   - frontend-vue/app/utils/log-stream.ts
 docs:
   - README.md
-specs:
-  - deployments.spec.ts
 ---
 
 # Logs
@@ -18,7 +16,7 @@ What a service of an environment prints, streamed live through the module's own 
 
 ## Journeys
 
-- `the owner follows a deployment live, rolls production back and reads its logs` (`deployments.spec.ts`), from the step "Logs streams the lines production prints": the first lines, a new line arriving, "Reconnecting…" after a dropped stream with a missed line replayed once, and a search no line matches with **Clear filters** bringing the lines back.
+- `follow-rollback-and-logs` of [deployments](deployments.md), from the step "Logs streams the lines production prints": the first lines, a new line arriving, "Reconnecting…" after a dropped stream with a missed line replayed once, and a search no line matches with **Clear filters** bringing the lines back.
 
 ## How to get to it (owner POV)
 
@@ -27,10 +25,9 @@ What a service of an environment prints, streamed live through the module's own 
 ## Driving it
 
 ```bash
-pnpm e2e deployments.spec.ts
+pnpm e2e --grep follow-rollback-and-logs
 ```
 
 ## Gotchas
 
-- The spec's logs steps follow its deployment steps in one test: a failure above them leaves the logs unjudged.
-- A sleeping environment and a log outage with 429 (`/__mock/deployments/sleep`, `/__mock/deployments/busy`) are driven by `src/test/integration/logs.test.ts`, not by a spec.
+- The logs steps of `follow-rollback-and-logs` follow its deployment steps in one journey: a failure above them leaves them unjudged.

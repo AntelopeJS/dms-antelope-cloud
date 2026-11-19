@@ -7,8 +7,6 @@ covers:
   - src/web-url.ts
 docs:
   - README.md
-specs:
-  - antelope-cloud.spec.ts -g "connects the workspace"
 ---
 
 # Connection
@@ -17,7 +15,7 @@ The owner signs the DMS workspace in to AntelopeJS Cloud with a device code, cho
 
 ## Journeys
 
-- `the owner connects the workspace to AntelopeJS Cloud, chooses its project, then disconnects`: not connected, then the code and its link, then the approval showing the workspace without a reload, then the project choice, Disconnect keeping the sign-in, a revoked sign-in refused with a way to sign in again, and Sign out.
+- `connect-choose-disconnect`, "the owner connects the workspace to AntelopeJS Cloud, chooses its project, then disconnects": not connected, then the code and its link, then the approval showing the workspace without a reload, then the project choice, Disconnect keeping the sign-in, a revoked sign-in refused with a way to sign in again, and Sign out.
 
 ## How to get to it (owner POV)
 
@@ -26,10 +24,10 @@ The owner signs the DMS workspace in to AntelopeJS Cloud with a device code, cho
 ## Driving it
 
 ```bash
-pnpm e2e antelope-cloud.spec.ts -g "connects the workspace"
+pnpm e2e --grep connect-choose-disconnect
 ```
 
-Driving a denied, expired or slowed code (`/__mock/device` with `deny` or `expire`, `/__mock/slow-down`) is covered by `src/test/integration/connection-*.test.ts`, not by a spec.
+Driving a denied, expired or slowed code (`/__mock/device` with `deny` or `expire`, `/__mock/slow-down`) is covered by `src/test/integration/connection-*.test.ts`, not by a journey.
 
 ## Gotchas
 
