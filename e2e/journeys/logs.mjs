@@ -56,6 +56,7 @@ function openProductionLogs(ctx, page) {
 export const journeys = [
   {
     id: "level-filter-and-search",
+    tag: "@smoke",
     title:
       "the owner narrows the lines to warnings and errors, then errors, then back to all, and searches them",
     entryPoint: PRODUCTION_LOGS,

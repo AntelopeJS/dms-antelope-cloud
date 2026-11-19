@@ -167,6 +167,7 @@ export const targetJourneys = [
   },
   {
     id: "publish-to-only-production",
+    tag: "@smoke",
     title:
       "the owner publishes straight to Production when it is the project's only environment",
     entryPoint: "/modules/antelope-cloud/changes",

@@ -28,6 +28,7 @@ const PROMOTION_REQUEST = `POST /api/cloud/projects/${PROJECT}/environments/env-
 export const journeys = [
   {
     id: "overview-states",
+    tag: "@smoke",
     title:
       "the Overview says what runs where, a failed build, and a project with one environment",
     entryPoint: "/modules/antelope-cloud/overview",

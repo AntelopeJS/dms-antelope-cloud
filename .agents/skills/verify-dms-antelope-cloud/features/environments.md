@@ -16,7 +16,7 @@ The page lists the release pipeline first (Preview, Staging, Production) with wh
 ## Journeys
 
 - `promote-staging-and-plan-limit`, "the owner promotes Staging to Production by a push of env/production, and a plan with no room refuses a new environment": the pipeline in order with each stage's deployment and commit; a promotion that moves `env/production` on origin and asks the cloud for no build; the open page showing Production serving Staging's version once the cloud deploys the push, without a reload; a plan with no room refusing a new environment and naming the plans that have it.
-- `create-and-delete-environment`, "the owner creates an environment that builds env/<name>, then deletes it once its name is typed, and Production offers no Delete": the protected Production row has no row actions; **New environment** named `qa` adds the Qa row on `env/qa`; its **Delete**, in the row's actions, asks for the name, and the row goes.
+- `create-and-delete-environment` (`@smoke`), "the owner creates an environment that builds env/<name>, then deletes it once its name is typed, and Production offers no Delete": the protected Production row has no row actions; **New environment** named `qa` adds the Qa row on `env/qa`; its **Delete**, in the row's actions, asks for the name, and the row goes.
 
 ## How to get to it (owner POV)
 

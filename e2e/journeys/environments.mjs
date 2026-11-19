@@ -117,6 +117,7 @@ export const journeys = [
   },
   {
     id: "create-and-delete-environment",
+    tag: "@smoke",
     title:
       "the owner creates an environment that builds env/<name>, then deletes it once its name is typed, and Production offers no Delete",
     entryPoint: "/modules/antelope-cloud/environments",
