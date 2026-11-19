@@ -1,14 +1,3 @@
----
-covers:
-  - src/connection/**
-  - src/cloud-status.ts
-  - src/pages/connection.ts
-  - src/pages/project-guard.ts
-  - src/web-url.ts
-docs:
-  - README.md
----
-
 # Connection
 
 The owner signs the DMS workspace in to AntelopeJS Cloud with a device code, chooses the cloud project the module publishes, and disconnects or signs out.

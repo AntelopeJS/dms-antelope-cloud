@@ -1,12 +1,3 @@
----
-covers:
-  - src/variables/**
-  - src/pages/variables.ts
-  - src/dashboard/variables.ts
-docs:
-  - README.md
----
-
 # Variables
 
 The owner lists each environment's variables and the ones its services lack, replaces a secret that is never shown again, and has the cloud set the values it can decide.

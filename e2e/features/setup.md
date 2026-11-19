@@ -1,13 +1,3 @@
----
-covers:
-  - src/setup/**
-  - src/pages/setup.ts
-  - src/slug.ts
-  - src/dashboard/**
-docs:
-  - README.md
----
-
 # First-run setup
 
 Six steps put a project online: connect, project, repository, plan, apply, done. Nothing is created on the cloud before the plan is applied.

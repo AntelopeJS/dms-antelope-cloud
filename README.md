@@ -90,7 +90,7 @@ src/
 └── test/                    # backend tests, the mock cloud API, the test harness
 frontend-vue/                # the module's Vue frontend package: the Publishing components, the navbar chip, the log viewer, the English texts
 playground/                  # the development project that runs the module
-e2e/                         # the verify skill's journeys, one module per feature, and the e2e kit's Playwright config
+e2e/                         # the e2e suite: its config, one feature file and one journeys module per feature, and the e2e kit's Playwright config
 scripts/check-leaks.mts      # the leak check
 scripts/check-product-name.mts # the product-name check
 ```
@@ -199,7 +199,7 @@ To run the playground against the mock cloud API instead of the production API, 
 | `pnpm run checks` | Typecheck, lint, format, knip, `pnpm test`, size, suppression and sync checks |
 | `pnpm test` | The Vitest suite of `frontend-vue/` |
 | `pnpm test:backend` | Builds the module and `src/test/`, then `ajs module test` boots the module with the playground's providers on an in-memory MongoDB |
-| `pnpm e2e` | Builds the mock cloud API, then runs `playwright test -c e2e` through the `@antelopejs/dms/e2e` kit: Playwright starts the mock cloud API, the kit starts one run of the playground with its own MongoDB, ports and built dashboard, and each journey of the verify skill drives the dashboard in Chromium on a fresh database. `pnpm e2e --grep @smoke` runs the set a pull request runs |
+| `pnpm e2e` | Builds the mock cloud API, then runs `playwright test -c e2e` through the `@antelopejs/dms/e2e` kit: Playwright starts the mock cloud API, the kit starts one run of the playground with its own MongoDB, ports and built dashboard, and each journey of `e2e/journeys/` drives the dashboard in Chromium on a fresh database. `pnpm e2e --grep @smoke` runs the set a pull request runs |
 | `pnpm leaks` | The leak check |
 | `pnpm leaks:test` | The `node:test` suite of the leak check |
 | `pnpm product-name` | Fails on any tracked text that names the product other than "AntelopeJS Cloud". `pnpm lint` runs it |

@@ -1,14 +1,3 @@
----
-covers:
-  - src/deployments/**
-  - src/pages/deployments.ts
-  - src/pages/deployment.ts
-  - frontend-vue/app/components/BuildLog.vue
-  - frontend-vue/app/utils/build-log.ts
-docs:
-  - README.md
----
-
 # Deployments
 
 Every deployment AntelopeJS Cloud ran for the project, newest first, with In progress, Failed and Rollbacks tabs. Opening one shows its route from Queued to Live, where a failed one stopped and why, what its environment still serves, and the offer to roll the environment back to it.

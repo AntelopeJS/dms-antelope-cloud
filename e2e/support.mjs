@@ -18,9 +18,8 @@ const requestsSchema = z.object({ requests: z.array(z.string()) });
 const connectionStateSchema = z.object({ connected: z.boolean() });
 
 /**
- * The backend tests' repository helpers, loaded on first use: Playwright
- * compiles their TypeScript, and `dms-control map` loads the journeys
- * modules without calling them.
+ * The backend tests' repository helpers, loaded on first use, from the
+ * TypeScript source Playwright compiles.
  *
  * @returns {Promise<typeof import("../src/test/helpers/repository.ts")>} The helpers
  */

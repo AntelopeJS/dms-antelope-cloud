@@ -1,15 +1,3 @@
----
-covers:
-  - src/logs/**
-  - src/pages/logs.ts
-  - frontend-vue/app/components/LogViewer.vue
-  - frontend-vue/app/components/LogLine.vue
-  - frontend-vue/app/utils/log-line.ts
-  - frontend-vue/app/utils/log-stream.ts
-docs:
-  - README.md
----
-
 # Logs
 
 What a service of an environment prints, streamed live through the module's own relay, with a search and a level filter. The page says when the environment sleeps and when the stream dropped and is resuming.

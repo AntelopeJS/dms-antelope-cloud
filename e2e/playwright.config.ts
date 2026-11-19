@@ -12,7 +12,7 @@ Object.assign(process.env, BACKEND_ENV);
  * playwright-core's 30 s timeouts back, which Playwright Test turns off, so
  * a missing control fails its step instead of the 15 min test timeout.
  */
-export default defineConfig(e2eConfig(), {
+export default defineConfig(e2eConfig({ skill: "e2e" }), {
   use: { actionTimeout: 30_000, navigationTimeout: 30_000 },
   webServer: {
     cwd: resolve(import.meta.dirname, ".."),

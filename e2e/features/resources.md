@@ -1,11 +1,3 @@
----
-covers:
-  - src/resources/**
-  - src/pages/resources.ts
-docs:
-  - README.md
----
-
 # Resources
 
 The owner sees what AntelopeJS Cloud runs for each environment, derived from the modules in the running project's `antelope.config.ts`, reviews the plan with its cost and refusals, and applies it with the stored token.

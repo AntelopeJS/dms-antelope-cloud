@@ -1,9 +1,3 @@
----
-covers: []
-docs:
-  - README.md
----
-
 # Smoke
 
 The fixed journey every verdict runs: the module starts next to the DMS, the owner signs in, and the sidebar and the Connection page answer.

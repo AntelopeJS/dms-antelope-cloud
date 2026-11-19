@@ -1,14 +1,3 @@
----
-covers:
-  - src/environments/**
-  - src/pages/environments.ts
-  - src/git/promotion.ts
-  - src/dashboard/**
-  - frontend-vue/app/components/DashboardEnvironments.vue
-docs:
-  - README.md
----
-
 # Environments
 
 The page lists the release pipeline first (Preview, Staging, Production) with what each serves, then the other environments. The owner promotes a version to the next stage, creates an environment and deletes one that is not protected.

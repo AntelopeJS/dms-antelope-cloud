@@ -1,6 +1,6 @@
 # Feature map
 
-One file per feature. `covers:` lists the source globs it owns and `docs:` the pages a verdict judges. Its **Journeys** list names each journey of `e2e/journeys/<feature>.mjs` by id, the id `pnpm e2e --grep` selects. A changed file no `covers:` glob matches fails the verdict (see Plan in [SKILL.md](../SKILL.md)).
+One file per feature: the e2e kit runs the journeys of `e2e/journeys/<feature>.mjs` for each file here. Its **Journeys** list names each journey by id, the id `pnpm e2e --grep` selects.
 
 | Feature | What the owner does | Journeys |
 | --- | --- | --- |
@@ -14,10 +14,9 @@ One file per feature. `covers:` lists the source globs it owns and `docs:` the p
 | [variables](variables.md) | Reads each environment's variables and replaces a secret. | `variables-and-secret` |
 | [deployments](deployments.md) | Follows a deployment live, reads why it failed, rolls an environment back. | `follow-rollback-and-logs`, `whats-live`, `rollback-with-database` |
 | [logs](logs.md) | Streams an environment's logs, filters them by level, searches them, and reads why they pause. | `level-filter-and-search`, `sleeping-environment`, `busy-log-reads`, and the logs steps of `follow-rollback-and-logs` |
-| [module](module.md) | Starts the module with and without a `secretKey`. | none: backend tests and the live run |
+| [module](module.md) | Starts the module with and without a `secretKey`. | none: backend tests |
 
 ## Gotchas
 
-- `covers:` lists every source file a feature's pages read. A file two features read is listed in both.
 - `follow-rollback-and-logs` drives deployments, then logs, in one journey. `--grep` selects a journey, never a step.
-- A journeys module belongs to its feature alone. The mock (`src/test/mock-cloud*.ts`), the e2e helpers (`e2e/*.mjs`) and the configuration are shared: `verify.config.ts` lists them under `shared`, and a change to one runs every feature.
+- A journeys module belongs to its feature alone. The mock (`src/test/mock-cloud*.ts`) and the e2e helpers (`e2e/*.mjs`) are shared by every feature.

@@ -1,11 +1,3 @@
----
-covers:
-  - src/overview/**
-  - src/pages/overview.ts
-docs:
-  - README.md
----
-
 # Overview
 
 The Overview shows the workspace, the project, its region and repository, what each stage serves, a failed build beside the version that kept the traffic, and the git commands that add a GitHub remote.

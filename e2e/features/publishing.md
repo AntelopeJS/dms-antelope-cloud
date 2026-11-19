@@ -1,20 +1,3 @@
----
-covers:
-  - src/git/**
-  - src/pages/changes.ts
-  - src/pages/versions.ts
-  - src/pages/version.ts
-  - src/environments/publish-targets.ts
-  - src/deployments/cloud-steps.ts
-  - src/deployments/publish-read.ts
-  - src/deployments/follow.ts
-  - frontend-vue/app/**
-  - frontend-vue/dms.frontend.ts
-  - frontend-vue/i18n/**
-docs:
-  - README.md
----
-
 # Publishing
 
 Unpublished changes lists the working copy's files and publishes them as the next version: a commit, a `release/v<N>` tag and a push of the environment branch. Versions lists every published version. The publish form offers the environments of the project, and a deployment the push starts is followed live.

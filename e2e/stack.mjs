@@ -11,7 +11,7 @@ export const MOCK_CLOUD_ORIGIN = "http://127.0.0.1:4010";
 export const E2E_PROJECT = join(tmpdir(), "antelope-cloud-e2e", "project");
 
 /**
- * What the run's backend reads beside what `dms-control` sets: the mock cloud
+ * What the run's backend reads beside what the e2e kit sets: the mock cloud
  * API, the project repository, and git without the machine's configuration.
  */
 export const BACKEND_ENV = {
