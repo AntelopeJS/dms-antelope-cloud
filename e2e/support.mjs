@@ -1,4 +1,3 @@
-import { createRequire } from "node:module";
 import { stripVTControlCharacters } from "node:util";
 import { expect } from "@playwright/test";
 import { z } from "zod";
@@ -12,26 +11,21 @@ import { MOCK_CLOUD_ORIGIN } from "./stack.mjs";
  * @typedef {import("@playwright/test").Locator} Locator
  */
 
-const require = createRequire(import.meta.url);
 const POLL_MS = 200;
 const CONNECT_TIMEOUT_MS = 10_000;
 const MODULE_PAGES = "/dms/pages/modules/antelope-cloud";
-const BUILT_REPOSITORY_HELPERS = "../dist-test/test/helpers/repository.js";
 const requestsSchema = z.object({ requests: z.array(z.string()) });
 const connectionStateSchema = z.object({ connected: z.boolean() });
 
 /**
- * The backend tests' repository helpers, from the build `pnpm e2e` makes
- * before it starts. Loaded on first use, so the journeys modules load
- * without that build, as `dms-control map` loads them.
+ * The backend tests' repository helpers, loaded on first use: Playwright
+ * compiles their TypeScript, and `dms-control map` loads the journeys
+ * modules without calling them.
  *
- * @returns {typeof import("../src/test/helpers/repository.js")} The helpers
+ * @returns {Promise<typeof import("../src/test/helpers/repository.ts")>} The helpers
  */
 export function repository() {
-  // SAFETY: dist-test/test/helpers/repository.js is src/test/helpers/repository.ts compiled by `pnpm build:test`.
-  return /** @type {typeof import("../src/test/helpers/repository.js")} */ (
-    require(BUILT_REPOSITORY_HELPERS)
-  );
+  return import("../src/test/helpers/repository.ts");
 }
 
 /**

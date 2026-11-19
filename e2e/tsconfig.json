@@ -5,6 +5,7 @@
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "allowJs": true,
+    "allowImportingTsExtensions": true,
     "checkJs": true,
     "lib": ["esnext", "dom", "dom.iterable"],
     "types": ["node"],

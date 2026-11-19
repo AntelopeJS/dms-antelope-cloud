@@ -33,7 +33,7 @@ export const journeys = [
       const { page } = tab;
 
       await step(ctx, "reset the mock cloud", async () => {
-        await repository().newGitHubRepository(E2E_PROJECT);
+        await (await repository()).newGitHubRepository(E2E_PROJECT);
         await mock("reset");
       });
 

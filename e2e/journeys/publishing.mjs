@@ -53,7 +53,8 @@ function newOrigin() {
  * @returns {Promise<void>}
  */
 async function preparePublishedProject(paths) {
-  const { commitAll, git, removeFile, tagRelease, writeFiles } = repository();
+  const { commitAll, git, removeFile, tagRelease, writeFiles } =
+    await repository();
   await rm(paths.root, { recursive: true, force: true });
   await mkdir(E2E_PROJECT, { recursive: true });
   await git(E2E_PROJECT, "init", "--quiet", `--initial-branch=${WORK_BRANCH}`);
@@ -91,7 +92,7 @@ async function preparePublishedProject(paths) {
  * @returns {Promise<void>}
  */
 async function advanceOrigin(paths) {
-  const { commitAll, git, writeFiles } = repository();
+  const { commitAll, git, writeFiles } = await repository();
   await git(
     paths.root,
     "clone",
@@ -166,7 +167,7 @@ async function expectLogContained(scope) {
  * @returns {Promise<void>}
  */
 async function publishRefusedByOrigin(page, paths) {
-  const { refObject, writeFiles } = repository();
+  const { refObject, writeFiles } = await repository();
   await advanceOrigin(paths);
   await writeFiles(E2E_PROJECT, {
     "pages/quotes/detail.ts": "export const quote = 2;\n",
@@ -238,7 +239,7 @@ async function expectRefusedChangeUnpublished(page) {
  * @returns {Promise<void>}
  */
 async function publishAfterPull(page, paths) {
-  const { git, refObject } = repository();
+  const { git, refObject } = await repository();
   await git(
     E2E_PROJECT,
     "pull",
@@ -277,7 +278,7 @@ export const journeys = [
     async run(ctx) {
       const tab = await ownerTab(ctx);
       const { page } = tab;
-      const { git, refObject } = repository();
+      const { git, refObject } = await repository();
       const paths = newOrigin();
 
       await step(
@@ -413,7 +414,9 @@ export const journeys = [
       const tab = await ownerTab(ctx);
       const { page } = tab;
       await startConnectedWithAProject(tab);
-      await repository().writeFiles(E2E_PROJECT, {
+      await (
+        await repository()
+      ).writeFiles(E2E_PROJECT, {
         "pages/quotes.ts": "quotes\n",
       });
 
@@ -475,7 +478,7 @@ export const journeys = [
     async run(ctx) {
       const tab = await ownerTab(ctx);
       const { page } = tab;
-      const { writeFiles } = repository();
+      const { writeFiles } = await repository();
       await startConnectedWithAProject(tab);
       await writeFiles(E2E_PROJECT, { "pages/quotes.ts": "quotes\n" });
       const first = await publishToPreview(page, "Add the quote page");

@@ -32,7 +32,7 @@ const deploymentSchema = z.object({ deploymentId: z.string() });
  * @returns {Promise<void>}
  */
 async function prepareProject() {
-  const { commitAll, git, writeFiles } = repository();
+  const { commitAll, git, writeFiles } = await repository();
   const root = dirname(E2E_PROJECT);
   const origin = join(root, `origin-${randomUUID()}.git`);
   await rm(root, { recursive: true, force: true });
@@ -69,7 +69,9 @@ export async function startConnectedWithAProject(tab) {
  * @returns {Promise<string>} The deployment's id
  */
 export async function deployHead(buildFailure) {
-  const commit = await repository().git(E2E_PROJECT, "rev-parse", "HEAD");
+  const commit = await (
+    await repository()
+  ).git(E2E_PROJECT, "rev-parse", "HEAD");
   const answer = await mock("deployments/commit", {
     environmentId: "env-preview",
     commit,

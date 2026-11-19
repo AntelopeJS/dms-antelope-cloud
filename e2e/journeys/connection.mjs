@@ -25,7 +25,7 @@ const MOCK_HOST = new URL(MOCK_CLOUD_ORIGIN).host;
  * @returns {Promise<void>}
  */
 async function chooseProject(page) {
-  const { GITHUB_REPOSITORY } = repository();
+  const { GITHUB_REPOSITORY } = await repository();
   await page.getByRole("button", { name: "Choose project" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Choose the project")).toBeVisible();
@@ -82,7 +82,7 @@ export const journeys = [
     async run(ctx) {
       const tab = await ownerTab(ctx);
       const { page } = tab;
-      const { newGitHubRepository } = repository();
+      const { newGitHubRepository } = await repository();
 
       await step(ctx, "reset the mock cloud and sign in", async () => {
         await newGitHubRepository(E2E_PROJECT);

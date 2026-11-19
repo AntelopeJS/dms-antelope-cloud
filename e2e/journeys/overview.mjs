@@ -36,7 +36,7 @@ export const journeys = [
       const tab = await ownerTab(ctx);
       const { page } = tab;
       await page.setViewportSize(TALL_VIEWPORT);
-      await repository().newGitHubRepository(E2E_PROJECT);
+      await (await repository()).newGitHubRepository(E2E_PROJECT);
       await mock("reset");
 
       await step(

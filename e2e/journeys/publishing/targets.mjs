@@ -25,7 +25,8 @@ import {
  * @returns {Promise<void>}
  */
 async function prepareGitHubProject() {
-  const { commitAll, git, newGitHubRepository, writeFiles } = repository();
+  const { commitAll, git, newGitHubRepository, writeFiles } =
+    await repository();
   await newGitHubRepository(E2E_PROJECT);
   await writeFiles(E2E_PROJECT, { "pages/orders.ts": "orders\n" });
   await commitAll(E2E_PROJECT, "Start the project");
@@ -72,7 +73,7 @@ async function setUpWithStaging(page) {
  * @returns {Promise<void>}
  */
 async function publishTo(page, stage, branch) {
-  const { git, originBranch } = repository();
+  const { git, originBranch } = await repository();
   await page
     .getByRole("textbox", { name: "Commit message" })
     .fill("Add quotes");
@@ -120,7 +121,7 @@ export const targetJourneys = [
       const tab = await ownerTab(ctx);
       const { page } = tab;
       await page.setViewportSize(TALL_VIEWPORT);
-      const { originBranch } = repository();
+      const { originBranch } = await repository();
 
       await step(
         ctx,

@@ -38,7 +38,8 @@ export const journeys = [
       const tab = await ownerTab(ctx);
       const { page } = tab;
       await page.setViewportSize(TALL_VIEWPORT);
-      const { newGitHubRepository, originBranch, pushPipeline } = repository();
+      const { newGitHubRepository, originBranch, pushPipeline } =
+        await repository();
       await mock("reset");
       await connectThroughApi(ctx, PROJECT);
       await newGitHubRepository(E2E_PROJECT);
@@ -125,7 +126,7 @@ export const journeys = [
       const tab = await ownerTab(ctx);
       const { page } = tab;
       await page.setViewportSize(TALL_VIEWPORT);
-      await repository().newGitHubRepository(E2E_PROJECT);
+      await (await repository()).newGitHubRepository(E2E_PROJECT);
       await mock("reset");
       await connectThroughApi(ctx, PROJECT);
 
