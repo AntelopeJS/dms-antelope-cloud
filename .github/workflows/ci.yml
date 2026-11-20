@@ -34,7 +34,9 @@ jobs:
       NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
 
   tier:
-    runs-on: ubuntu-latest
+    # Our runners when the repository variable RUNNER_CI names their scale set (antelope-ci);
+    # GitHub's when it is empty or unset.
+    runs-on: ${{ vars.RUNNER_CI || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       tier: ${{ steps.tier.outputs.tier }}
@@ -46,7 +48,7 @@ jobs:
   backend:
     needs: tier
     if: contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_CI || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -70,7 +72,7 @@ jobs:
   e2e:
     needs: tier
     if: contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_CI || 'ubuntu-latest' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -110,7 +112,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium and its system packages
         run: |
-          if timeout 240 pnpm exec playwright install --with-deps --only-shell chromium; then
+          if timeout 240 pnpm exec playwright install ${{ vars.RUNNER_CI == '' && '--with-deps' || '' }} --only-shell chromium; then
             exit 0
           fi
           echo "::warning::Chromium's system packages did not install (the package mirrors of the runner did not answer): installing the browser alone"
@@ -146,7 +148,7 @@ jobs:
   e2e-report:
     needs: e2e
     if: always() && github.event_name == 'schedule' && needs.e2e.result != 'skipped'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_CI || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -178,7 +180,7 @@ jobs:
   leaks:
     needs: tier
     if: contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_CI || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -199,7 +201,7 @@ jobs:
   ubuntu:
     if: always()
     needs: [tier, ci, backend, e2e, e2e-report, leaks]
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_CI || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - if: needs.tier.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped' || (contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier) && needs.e2e.result == 'skipped')
