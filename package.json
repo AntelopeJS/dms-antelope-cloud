@@ -67,15 +67,15 @@
     "@antelopejs/interface-core": ">=0.5.1 <0.6.0",
     "@antelopejs/interface-database": ">=0.4.0 <0.5.0",
     "@antelopejs/interface-database-decorators": ">=0.5.2 <0.6.0",
-    "@antelopejs/interface-dms": ">=0.14.0 <0.15.0",
+    "@antelopejs/interface-dms": ">=0.15.0 <0.16.0",
     "zod": "^3.25.0"
   },
   "devDependencies": {
     "@antelopejs/core": "~1.24.5",
-    "@antelopejs/dms": ">=0.21.3 <0.22.0",
+    "@antelopejs/dms": ">=0.22.0 <0.23.0",
     "@antelopejs/dms-frontend": ">=0.11.8 <0.12.0",
     "@antelopejs/tooling-configs": ">=0.8.9 <0.9.0",
-    "@playwright/test": "~1.65.0",
+    "@playwright/test": "~1.65.1",
     "@types/mocha": "^10",
     "@types/node": "^24.0.0",
     "@types/semver": "^7.7.1",

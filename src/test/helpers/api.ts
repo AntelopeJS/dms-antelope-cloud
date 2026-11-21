@@ -105,6 +105,7 @@ export async function memberToken(): Promise<string> {
     roleIds: [],
     asTenantOwner: false,
   });
+  if (invite.token === undefined) throw new Error("The invite has no token");
   const signup = await callApi("/api/auth/signup", undefined, {
     name: "Test Member",
     email,
