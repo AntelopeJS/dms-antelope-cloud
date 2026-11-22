@@ -402,7 +402,7 @@ What a release ships is the `files` list of `package.json`: `dist/` and the sour
 | `@antelopejs/cloud-sdk`                     | `>=0.1.5 <0.2.0`   | `0.1.5`     |
 | `@antelopejs/core`                          | `~1.24.0`          | `1.24.6`    |
 | `@antelopejs/interface-api`                 | `>=0.3.3 <0.4.0`   | `0.3.3`     |
-| `@antelopejs/interface-core`                | `>=0.5.1 <0.6.0`   | `0.5.1`     |
+| `@antelopejs/interface-core`                | `>=0.5.1 <0.6.0`   | `0.5.2`     |
 | `@antelopejs/interface-database`            | `>=0.4.0 <0.5.0`   | `0.4.0`     |
 | `@antelopejs/interface-database-decorators` | `>=0.5.2 <0.6.0`   | `0.5.2`     |
 | `@antelopejs/interface-dms`                 | `>=0.15.0 <0.16.0` | `0.15.0`    |
