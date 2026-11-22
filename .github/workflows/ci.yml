@@ -28,10 +28,10 @@ jobs:
       renovate-sync: false
       test-job: true
       affected-tests: true
+      docs-files: |
+        README.md
     permissions:
       contents: read
-    secrets:
-      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
 
   tier:
     # Our runners when the repository variable RUNNER_CI names their scale set (antelope-ci);
