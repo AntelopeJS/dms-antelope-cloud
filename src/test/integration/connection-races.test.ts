@@ -13,9 +13,10 @@ import {
   readState,
   signIn,
   titleOf,
+  mockCloudOrigin,
   withMockCloud,
 } from "../helpers/connection";
-import { MOCK_CLOUD_PORT, TEST_SECRET_KEY } from "../stack";
+import { TEST_SECRET_KEY } from "../stack";
 
 const TOKEN_LATENCY_MS = 1_500;
 const SETTLE_MS = 1_000;
@@ -24,7 +25,7 @@ const CONCURRENT_DEVICE_LATENCY_MS = 500;
 
 async function startSecondReplicaPoller(): Promise<void> {
   configureCloudModule({
-    apiUrl: `http://127.0.0.1:${MOCK_CLOUD_PORT}`,
+    apiUrl: mockCloudOrigin().origin,
     secretKey: TEST_SECRET_KEY,
   });
   await resumeDeviceFlows();

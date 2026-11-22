@@ -98,7 +98,7 @@ export type {
  * {@link MockCloud.reset}. Those calls are not recorded.
  */
 export interface MockCloud {
-  /** Its base URL, such as `http://127.0.0.1:5198`. */
+  /** Its base URL, such as `http://127.0.0.1:41234`. */
   readonly origin: string;
   /** Every request it received, in order, as `"METHOD /path"`. */
   readonly requests: readonly string[];

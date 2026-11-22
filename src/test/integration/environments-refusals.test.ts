@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { z } from "zod";
-import { postRoute, signIn, withMockCloud } from "../helpers/connection";
+import {
+  mockCloudOrigin,
+  postRoute,
+  signIn,
+  withMockCloud,
+} from "../helpers/connection";
 import { deployed, environment } from "../helpers/environments";
 import { englishText } from "../helpers/locale";
 import { postTo } from "../helpers/pages";
 import type { MockCloud, MockEnvironmentInput } from "../mock-cloud";
-import { MOCK_CLOUD_PORT } from "../stack";
 
 const PROJECT = "prj-acme-shop";
 const STAGING_COMMIT = "5e1f0c2d3b4a59687766554433221100ffeeddcc";
@@ -227,7 +231,7 @@ describe("Environments page refusals", () => {
         response.end(JSON.stringify(listing ? { environments } : code));
       });
       await new Promise<void>((resolve) =>
-        standIn.listen(MOCK_CLOUD_PORT, "127.0.0.1", resolve),
+        standIn.listen(Number(mockCloudOrigin().port), "127.0.0.1", resolve),
       );
       try {
         const response = await postTo(

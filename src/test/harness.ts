@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { defineConfig } from "@antelopejs/interface-core/config";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { TEST_MODULE_SOURCES } from "./antelope-modules";
+import { startMockCloud } from "./mock-cloud";
 import {
   API_ORIGIN,
-  MOCK_CLOUD_PORT,
+  MOCK_CLOUD_ORIGIN_VARIABLE,
   MONGO_BINARY_VERSION,
   MONGO_URL_VARIABLE,
   SETUP_TOKEN,
@@ -39,7 +40,6 @@ export default defineConfig({
     local: {
       source: { type: "local", path: ".", installCommand: [] },
       config: {
-        apiUrl: `http://127.0.0.1:${MOCK_CLOUD_PORT}`,
         secretKey: TEST_SECRET_KEY,
         promotionFollow: {
           intervalMs: TEST_FOLLOW_INTERVAL_MS,
@@ -99,9 +99,12 @@ export default defineConfig({
       process.env[TEST_REPOSITORY_VARIABLE] = repositoryPath;
       process.env.GIT_CONFIG_GLOBAL = gitConfig;
       process.env.GIT_CONFIG_NOSYSTEM = "1";
+      const probe = await startMockCloud();
+      await probe.close();
+      process.env[MOCK_CLOUD_ORIGIN_VARIABLE] = probe.origin;
       return {
         modules: {
-          local: { config: { repositoryPath } },
+          local: { config: { apiUrl: probe.origin, repositoryPath } },
           mongodb: {
             config: { url: mongod.getUri(), database: TEST_DATABASE },
           },

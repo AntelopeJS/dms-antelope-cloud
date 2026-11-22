@@ -2,14 +2,13 @@ import assert from "node:assert/strict";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { z } from "zod";
 import { callApi, memberToken, ownerToken, readJson } from "../helpers/api";
-import { type MockCloud, startMockCloud } from "../mock-cloud";
-import { MOCK_CLOUD_PORT } from "../stack";
+import { mockCloudOrigin, startModuleMockCloud } from "../helpers/connection";
+import type { MockCloud } from "../mock-cloud";
 
 const STATUS_PATH = pageRoutePath(
   "/modules/antelope-cloud/connection",
   "/api-status",
 );
-const MOCK_HOST = `127.0.0.1:${MOCK_CLOUD_PORT}`;
 const REVISION = "4be81a2c9d0e";
 
 const itemsSchema = z.object({
@@ -36,7 +35,7 @@ describe("Connection page status", () => {
   let mock: MockCloud;
 
   beforeEach(async () => {
-    mock = await startMockCloud({ port: MOCK_CLOUD_PORT });
+    mock = await startModuleMockCloud();
   });
 
   afterEach(() => mock.close());
@@ -47,7 +46,7 @@ describe("Connection page status", () => {
     const items = await readStatus();
 
     assert.deepEqual(items, [
-      { label: "API host", value: MOCK_HOST },
+      { label: "API host", value: mockCloudOrigin().host },
       { label: "Status", value: "Online", tone: "success" },
       { label: "Revision", value: REVISION },
     ]);
@@ -117,8 +116,7 @@ describe("Connection page status", () => {
     ]);
   });
 
-  it("reports the API unreachable when it never answers", async function () {
-    this.timeout(10_000);
+  it("reports the API unreachable when it never answers", async () => {
     mock.setHealth({ kind: "silent" });
 
     const items = await readStatus();

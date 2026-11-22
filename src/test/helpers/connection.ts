@@ -1,13 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { type MockCloud, startMockCloud } from "../mock-cloud";
-import { MOCK_CLOUD_PORT } from "../stack";
+import { MOCK_CLOUD_ORIGIN_VARIABLE } from "../stack";
 import type { PostBody } from "./api";
 import { postTo, readRoute, routePath } from "./pages";
 
 const POLL_MS = 100;
 const WAIT_MS = 8_000;
-const SLOW_TEST_MS = 10_000;
 
 /** The routes the Connection page's blocks read. */
 export const READ_ROUTES = [
@@ -160,6 +159,20 @@ export async function signIn(mock: MockCloud): Promise<void> {
   if (!state.connected) throw new Error("The sign-in was not approved in time");
 }
 
+/** Where the module under test calls AntelopeJS Cloud, as the harness chose it. */
+export function mockCloudOrigin(): URL {
+  const origin = process.env[MOCK_CLOUD_ORIGIN_VARIABLE];
+  if (!origin) {
+    throw new Error(`The harness did not set ${MOCK_CLOUD_ORIGIN_VARIABLE}`);
+  }
+  return new URL(origin);
+}
+
+/** Starts a mock cloud at the address the module under test calls. */
+export function startModuleMockCloud(): Promise<MockCloud> {
+  return startMockCloud({ port: Number(mockCloudOrigin().port) });
+}
+
 /**
  * Runs a mock cloud for each test of the suite, at the address the module
  * under test calls, and signs the workspace out after each test. Gives the
@@ -167,13 +180,15 @@ export async function signIn(mock: MockCloud): Promise<void> {
  */
 export function withMockCloud(): () => MockCloud {
   let mock: MockCloud | undefined;
-  beforeEach(async function () {
-    this.currentTest?.timeout(SLOW_TEST_MS);
-    mock = await startMockCloud({ port: MOCK_CLOUD_PORT });
+  beforeEach(async () => {
+    mock = await startModuleMockCloud();
   });
   afterEach(async () => {
-    await postRoute("/sign-out");
-    await mock?.close();
+    try {
+      await postRoute("/sign-out");
+    } finally {
+      await mock?.close();
+    }
   });
   return () => {
     if (!mock) throw new Error("The mock cloud is not running");

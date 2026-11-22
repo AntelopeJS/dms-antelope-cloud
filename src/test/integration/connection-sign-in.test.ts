@@ -11,12 +11,11 @@ import {
   readState,
   signIn,
   titleOf,
+  mockCloudOrigin,
   withMockCloud,
 } from "../helpers/connection";
 import { moduleDocuments } from "../helpers/mongo";
-import { MOCK_CLOUD_PORT } from "../stack";
 
-const MOCK_ORIGIN = `http://127.0.0.1:${MOCK_CLOUD_PORT}`;
 const ONE_POLL_AND_MORE_MS = 2_500;
 const ONE_MINUTE_MS = 60_000;
 const SLOW_DOWN_TEST_MS = 20_000;
@@ -41,8 +40,8 @@ describe("Connection page sign-in", () => {
       code: { content: "MOCK-CODE" },
       actions: [
         {
-          label: "Open 127.0.0.1:5198/cloud/device",
-          to: `${MOCK_ORIGIN}/cloud/device?user_code=MOCK-CODE`,
+          label: `Open ${mockCloudOrigin().host}/cloud/device`,
+          to: `${mockCloudOrigin().origin}/cloud/device?user_code=MOCK-CODE`,
         },
       ],
     });

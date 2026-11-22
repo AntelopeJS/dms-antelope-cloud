@@ -56,7 +56,7 @@
     "suppressions": "antelopejs-suppressions",
     "suppressions:update": "antelopejs-suppressions --update",
     "build:test": "rimraf dist-test && tsc -p src/test",
-    "test:backend": "pnpm build && pnpm build:test && ajs module test .",
+    "test:backend": "pnpm build && pnpm build:test && ajs module test . --timeout 10000",
     "e2e": "pnpm build:test && playwright test -c e2e",
     "leaks": "node scripts/check-leaks.mts",
     "leaks:test": "node --test scripts/check-leaks.test.mts"
