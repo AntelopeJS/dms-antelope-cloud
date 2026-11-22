@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@antelopejs/interface-core/config";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
+import { TEST_MODULE_SOURCES } from "./antelope-modules";
 import {
   API_ORIGIN,
   MOCK_CLOUD_PORT,
@@ -47,11 +48,7 @@ export default defineConfig({
       },
     },
     dms: {
-      source: {
-        type: "package",
-        package: "@antelopejs/dms",
-        version: ">=0.22.0 <0.23.0",
-      },
+      source: TEST_MODULE_SOURCES.dms,
       config: {
         clientBaseUrl: API_ORIGIN,
         auth: { jwtSecret: JWT_SECRET },
@@ -59,44 +56,24 @@ export default defineConfig({
       },
     },
     mongodb: {
-      source: {
-        type: "package",
-        package: "@antelopejs/mongodb",
-        version: "~1.8.4",
-      },
+      source: TEST_MODULE_SOURCES.mongodb,
     },
     "auth-jwt": {
-      source: {
-        type: "package",
-        package: "@antelopejs/auth-jwt",
-        version: "^1.1.2",
-      },
+      source: TEST_MODULE_SOURCES["auth-jwt"],
       config: { secret: JWT_SECRET },
     },
     api: {
-      source: {
-        type: "package",
-        package: "@antelopejs/api",
-        version: "~1.7.5",
-      },
+      source: TEST_MODULE_SOURCES.api,
       config: {
         servers: [{ protocol: "http", host: "127.0.0.1", port: API_PORT }],
         publicBaseUrl: API_ORIGIN,
       },
     },
     "file-storage-local": {
-      source: {
-        type: "package",
-        package: "@antelopejs/file-storage-local",
-        version: "^0.2.1",
-      },
+      source: TEST_MODULE_SOURCES["file-storage-local"],
     },
     nodemailer: {
-      source: {
-        type: "package",
-        package: "@antelopejs/nodemailer",
-        version: "^0.0.12",
-      },
+      source: TEST_MODULE_SOURCES.nodemailer,
       config: {
         host: "127.0.0.1",
         port: UNUSED_SMTP_PORT,
