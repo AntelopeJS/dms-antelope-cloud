@@ -2,3 +2,5 @@ packages:
   - frontend-vue
 minimumReleaseAgeExclude:
   - "@antelopejs/interface-*"
+allowBuilds:
+  lefthook: false

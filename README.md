@@ -392,3 +392,19 @@ What a release ships is the `files` list of `package.json`: `dist/` and the sour
 ## License
 
 [Apache-2.0](./LICENSE)
+
+## Compatibility
+
+<!-- antelopejs-docs-compat:start -->
+
+| Package                                     | Supported          | Tested with |
+| ------------------------------------------- | ------------------ | ----------- |
+| `@antelopejs/cloud-sdk`                     | `>=0.1.5 <0.2.0`   | `0.1.5`     |
+| `@antelopejs/core`                          | `~1.24.0`          | `1.24.5`    |
+| `@antelopejs/interface-api`                 | `>=0.3.3 <0.4.0`   | `0.3.3`     |
+| `@antelopejs/interface-core`                | `>=0.5.1 <0.6.0`   | `0.5.1`     |
+| `@antelopejs/interface-database`            | `>=0.4.0 <0.5.0`   | `0.4.0`     |
+| `@antelopejs/interface-database-decorators` | `>=0.5.2 <0.6.0`   | `0.5.2`     |
+| `@antelopejs/interface-dms`                 | `>=0.15.0 <0.16.0` | `0.15.0`    |
+
+<!-- antelopejs-docs-compat:end -->
