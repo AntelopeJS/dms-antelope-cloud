@@ -385,7 +385,7 @@ The first version cannot go through the workflow: npm configures a trusted publi
 1. Publish the first version by hand from a clean checkout of `main`: `pnpm install --frozen-lockfile`, then `npm publish --access public --provenance=false`. A provenance statement can only be produced in CI, so that one publish goes without, and the flag is what overrides `publishConfig`.
 2. Tag that commit `v<version>` and push the tag: the workflow reads the changelog from the last `v*` tag.
 3. In the package's settings on npm, add the trusted publisher: repository `AntelopeJS/dms-antelope-cloud`, workflow `release.yml`, environment `npm-publish`.
-4. Give the repository the `RELEASE_GITHUB_TOKEN` secret the release workflow pushes its commit and tag with.
+4. Give the repository the `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY` secrets the release workflow pushes its commit and tag with.
 
 What a release ships is the `files` list of `package.json`: `dist/` and the sources of the Vue frontend. `pnpm leaks` unpacks the `pnpm pack` tarball and fails on a non-production host in it, on every pull request.
 
