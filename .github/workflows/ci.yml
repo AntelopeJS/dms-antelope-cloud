@@ -26,6 +26,7 @@ jobs:
         pnpm build
         pnpm frontend:verify
       renovate-sync: false
+      module-locks: true
       test-job: true
       affected-tests: true
       docs-files: |
@@ -65,9 +66,11 @@ jobs:
           path: |
             .antelope/cache
             ~/.cache/mongodb-binaries
-          key: backend-${{ runner.os }}-${{ hashFiles('src/test/harness.ts', 'src/test/stack.ts', 'antelope-lock/**', 'pnpm-lock.yaml') }}
+          key: backend-${{ runner.os }}-${{ hashFiles('src/test/harness.ts', 'src/test/antelope-modules.ts', 'src/test/stack.ts', 'antelope-lock/**', 'pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:backend
+      - if: ${{ !cancelled() }}
+        uses: AntelopeJS/.github/.github/actions/module-locks-committed@v2
 
   e2e:
     needs: tier
@@ -124,6 +127,8 @@ jobs:
         run: pnpm e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=blob
         env:
           PLAYWRIGHT_BLOB_OUTPUT_DIR: e2e/blob-report
+      - if: ${{ !cancelled() }}
+        uses: AntelopeJS/.github/.github/actions/module-locks-committed@v2
       - if: always() && github.event_name == 'schedule'
         uses: actions/upload-artifact@v4
         with:
@@ -194,9 +199,20 @@ jobs:
       - run: pnpm leaks
       - run: pnpm product-name:test
 
+  module-locks:
+    needs: [ci, backend, e2e]
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      actions: read
+    uses: AntelopeJS/.github/.github/workflows/module-locks-renovate.yml@v2
+    secrets:
+      RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
   ubuntu:
     if: always()
-    needs: [tier, ci, backend, e2e, e2e-report, leaks]
+    needs: [tier, ci, backend, e2e, e2e-report, leaks, module-locks]
     runs-on: ${{ vars.RUNNER_CI || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
