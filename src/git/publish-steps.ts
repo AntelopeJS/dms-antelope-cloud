@@ -1,3 +1,4 @@
+import type { NullPrototype } from "../null-prototype";
 import {
   type GitOptions,
   type GitOutput,
@@ -87,7 +88,8 @@ const REFUSAL_REASON = /\(([^)]*)\)\s*$/u;
 const BEHIND_ORIGIN = new Set(["fetch first", "non-fast-forward"]);
 
 /** How a failure message names each step. */
-const STEP_NAMES: Readonly<Record<StepId, string>> = {
+const STEP_NAMES: NullPrototype<Readonly<Record<StepId, string>>> = {
+  __proto__: null,
   commit: "The commit",
   tag: "The tag",
   move: "Moving the environment branch",

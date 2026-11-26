@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { z } from "zod";
 import { callApi, ownerToken, readJson } from "../helpers/api";
+import { englishText } from "../helpers/locale";
 import { PUBLISH_REQUEST, publishAndWait } from "../helpers/publishing";
 import {
   commitAll,
@@ -236,13 +237,20 @@ describe("Version details", function () {
 
   it("answers 404 for a version that has no annotated tag, or that is not a number", async () => {
     const token = await ownerToken();
-    const statuses = await Promise.all(
+    const answers = await Promise.all(
       [versionRoute(9, "/details"), versionRoute("abc", "/facts")].map(
-        async (path) => (await callApi(path, token)).status,
+        async (path) => {
+          const response = await callApi(path, token);
+          const { message } = z
+            .object({ message: z.string() })
+            .parse(await response.json());
+          return [response.status, englishText(message)];
+        },
       ),
     );
 
-    assert.deepEqual(statuses, [404, 404]);
+    const refused = [404, "This repository has published no such version."];
+    assert.deepEqual(answers, [refused, refused]);
   });
 });
 

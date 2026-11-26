@@ -1,3 +1,4 @@
+import type { NullPrototype } from "../null-prototype";
 import { webUrl } from "../web-url";
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import {
@@ -44,23 +45,25 @@ const LIVE_STATES: ReadonlyMap<string, LiveState> = new Map([
   ["waiting", "waiting"],
 ]);
 
-const UNAVAILABLE: Readonly<Record<CloudGap, EnvironmentsLive>> = {
-  not_connected: {
-    state: "unavailable",
-    message:
-      "Connect this DMS to an AntelopeJS Cloud project to see what each environment serves.",
-  },
-  no_project: {
-    state: "unavailable",
-    message:
-      "The AntelopeJS Cloud project this DMS publishes no longer exists. Choose another project on the Connection page.",
-  },
-  unreachable: {
-    state: "unavailable",
-    message:
-      "AntelopeJS Cloud did not answer. What each environment serves shows again once it does.",
-  },
-};
+const UNAVAILABLE: NullPrototype<Readonly<Record<CloudGap, EnvironmentsLive>>> =
+  {
+    __proto__: null,
+    not_connected: {
+      state: "unavailable",
+      message:
+        "Connect this DMS to an AntelopeJS Cloud project to see what each environment serves.",
+    },
+    no_project: {
+      state: "unavailable",
+      message:
+        "The AntelopeJS Cloud project this DMS publishes no longer exists. Choose another project on the Connection page.",
+    },
+    unreachable: {
+      state: "unavailable",
+      message:
+        "AntelopeJS Cloud did not answer. What each environment serves shows again once it does.",
+    },
+  };
 
 /** Why the widget has no environment to show. */
 export function environmentsUnavailable(reason: CloudGap): EnvironmentsLive {

@@ -44,9 +44,9 @@ function versionPage(number: number): string {
   return `${detailPageSlug("version")}/${number}`;
 }
 
-function notFound(raw: string): HTTPResult {
+function notFound(): HTTPResult {
   return new HTTPResult(404, {
-    message: `This repository has published no version ${raw}.`,
+    message: "$dms_antelope_cloud.errors.version_not_found",
   });
 }
 
@@ -195,13 +195,13 @@ export class VersionPage extends PageController("version", {
   async details(
     @Parameter(NUMBER_PARAMETER) raw: string,
   ): Promise<VersionDetail | HTTPResult> {
-    if (!VERSION_NUMBER.test(raw)) return notFound(raw);
+    if (!VERSION_NUMBER.test(raw)) return notFound();
     const read = await readRepository(cloudSettings().repositoryPath, "recent");
     const detail =
       read.kind === "read"
         ? await readVersion(read.snapshot, Number(raw))
         : null;
-    return detail ?? notFound(raw);
+    return detail ?? notFound();
   }
 
   @Get(FACTS_ROUTE)
@@ -209,7 +209,7 @@ export class VersionPage extends PageController("version", {
     @Parameter(NUMBER_PARAMETER) raw: string,
   ): Promise<{ items: KeyValueListItem[] } | HTTPResult> {
     const found = await readVersionAt(raw);
-    return found ? { items: factItems(found) } : notFound(raw);
+    return found ? { items: factItems(found) } : notFound();
   }
 
   @Get(NOTES_ROUTE)
@@ -217,9 +217,7 @@ export class VersionPage extends PageController("version", {
     @Parameter(NUMBER_PARAMETER) raw: string,
   ): Promise<CodeBlockResponse | HTTPResult> {
     const found = await readVersionAt(raw);
-    return found
-      ? { code: found.release.notes, language: "text" }
-      : notFound(raw);
+    return found ? { code: found.release.notes, language: "text" } : notFound();
   }
 
   @Get(ENVIRONMENTS_ROUTE)
@@ -227,6 +225,6 @@ export class VersionPage extends PageController("version", {
     @Parameter(NUMBER_PARAMETER) raw: string,
   ): Promise<{ items: KeyValueListItem[] } | HTTPResult> {
     const found = await readVersionAt(raw);
-    return found ? { items: environmentItems(found) } : notFound(raw);
+    return found ? { items: environmentItems(found) } : notFound();
   }
 }

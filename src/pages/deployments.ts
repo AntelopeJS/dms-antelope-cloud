@@ -101,7 +101,7 @@ async function readReleaseLookup(): Promise<ReleaseLookup> {
 
 function missingParameters(): HTTPResult {
   return new HTTPResult(400, {
-    message: "Name the environment and the commit of the publish.",
+    message: "$dms_antelope_cloud.errors.publish_parameters_missing",
   });
 }
 

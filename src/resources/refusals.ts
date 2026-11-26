@@ -1,3 +1,4 @@
+import type { NullPrototype } from "../null-prototype";
 import type { ResourcePlanRefusal } from "@antelopejs/cloud-sdk";
 
 /**
@@ -6,10 +7,10 @@ import type { ResourcePlanRefusal } from "@antelopejs/cloud-sdk";
  * `dms_antelope_cloud.errors.resources.<key>`, and of the error key the
  * Cloud apply answers it with, `cloud.errors.resources.<key>`.
  */
-export const PLAN_REFUSALS: Record<
-  ResourcePlanRefusal,
-  { readonly key: string }
+export const PLAN_REFUSALS: NullPrototype<
+  Record<ResourcePlanRefusal, { readonly key: string }>
 > = {
+  __proto__: null,
   preview_environment: { key: "preview_environment" },
   services_per_environment: { key: "over_service_limit" },
   databases_per_environment: { key: "over_database_limit" },

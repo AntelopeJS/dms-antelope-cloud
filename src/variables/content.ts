@@ -1,3 +1,4 @@
+import type { NullPrototype } from "../null-prototype";
 import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import type { BlockLinkAction } from "@antelopejs/interface-dms/base/display";
 import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
@@ -101,7 +102,8 @@ const held = (row: RowMap["wired" | "secret" | "plain"]): string =>
 
 type StateTable = { [S in RowState]: StateDisplay<RowMap[S]> };
 
-const STATES: StateTable = {
+const STATES: NullPrototype<StateTable> = {
+  __proto__: null,
   wired: {
     location: held,
     value: (row) => `Follows ${followed(row)}`,
@@ -135,7 +137,7 @@ function cellsOf<S extends RowState>(
   row: RowMap[S],
   rows: readonly VariableRow[],
 ): TableRow {
-  const display = STATES[state];
+  const display: StateTable[S] = STATES[state];
   return {
     ref: row.ref,
     state,

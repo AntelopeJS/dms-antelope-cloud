@@ -1,3 +1,4 @@
+import type { NullPrototype } from "../null-prototype";
 import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-list";
 import type {
@@ -229,7 +230,8 @@ export function stepItems(detail: DeploymentDetail): KeyValueListItem[] {
 }
 
 /** How a failure names the step a deployment stopped at. */
-const FAILED_STEPS: Readonly<Record<StepId, string>> = {
+const FAILED_STEPS: NullPrototype<Readonly<Record<StepId, string>>> = {
+  __proto__: null,
   queued: "the queue",
   build: "the build",
   check: "the health check",

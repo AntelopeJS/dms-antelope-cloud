@@ -32,9 +32,9 @@ const CONFIGURED_ONLY = ["../../lifecycle", "../../pages/navigation"].map(
 );
 
 function loadedOfTheConfiguredModule(): string[] {
-  return CONFIGURED_ONLY.filter((path) => path in require.cache).map((path) =>
-    basename(path),
-  );
+  return CONFIGURED_ONLY.filter((path) =>
+    Object.prototype.hasOwnProperty.call(require.cache, path),
+  ).map((path) => basename(path));
 }
 
 async function logsOf(run: () => Promise<void>): Promise<Log[]> {

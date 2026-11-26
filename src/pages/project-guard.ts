@@ -1,3 +1,4 @@
+import type { NullPrototype } from "../null-prototype";
 import { HTTPResult } from "@antelopejs/interface-api";
 import {
   Guard,
@@ -65,9 +66,10 @@ const NO_PROJECT: ProjectGate = {
   },
 };
 
-const READ_REFUSALS: Readonly<
-  Record<Exclude<CloudRead<unknown>["kind"], "ok">, RefusalKey>
+const READ_REFUSALS: NullPrototype<
+  Readonly<Record<Exclude<CloudRead<unknown>["kind"], "ok">, RefusalKey>>
 > = {
+  __proto__: null,
   revoked: "sign_in_revoked",
   missing: "unknown_project",
   unreachable: "cloud_unreachable",

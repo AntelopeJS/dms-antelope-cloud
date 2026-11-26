@@ -1,3 +1,4 @@
+import type { NullPrototype } from "../null-prototype";
 import type { GuardFallback } from "@antelopejs/interface-dms/base/guard";
 import { modulePageSlug } from "../pages/slugs";
 import type { ResourcesRead } from "./read";
@@ -18,6 +19,7 @@ interface GuardText {
 }
 
 const GUARD_TEXTS = {
+  __proto__: null,
   not_connected: {
     title: "Not connected to AntelopeJS Cloud",
     description:
@@ -46,7 +48,7 @@ const GUARD_TEXTS = {
       "AntelopeJS Cloud lists no environment for the chosen project, or the project is gone. Choose a project again.",
     icon: "i-ph-magnifying-glass",
   },
-} as const satisfies Record<Unavailable, GuardText>;
+} as const satisfies NullPrototype<Record<Unavailable, GuardText>>;
 
 /** The title and the description of why a read has nothing to show. */
 export function guardTexts(kind: Unavailable): GuardText {

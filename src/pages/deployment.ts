@@ -90,7 +90,7 @@ function deploymentRoute(id: string, path: string): string {
 
 function notFound(): HTTPResult {
   return new HTTPResult(HTTP_NOT_FOUND, {
-    message: "This project ran no such deployment.",
+    message: "$dms_antelope_cloud.errors.deployment_not_found",
   });
 }
 
