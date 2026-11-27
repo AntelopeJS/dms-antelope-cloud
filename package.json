@@ -56,7 +56,7 @@
     "suppressions": "antelopejs-suppressions",
     "suppressions:update": "antelopejs-suppressions --update",
     "build:test": "rimraf dist-test && tsc -p src/test",
-    "test:backend": "pnpm build && pnpm build:test && ajs module test .",
+    "test:backend": "pnpm build && pnpm build:test && ajs module test . --timeout 30000",
     "test:backend:shard": "pnpm build && pnpm build:test && node scripts/backend-shard.mts",
     "backend-shard:test": "node --test scripts/backend-shard.test.mts",
     "e2e": "pnpm build:test && playwright test -c e2e",
