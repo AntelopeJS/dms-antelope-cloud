@@ -4,8 +4,10 @@ import { withMockCloud } from "../helpers/connection";
 import {
   connectProject,
   deploymentsPath,
+  read,
   readAs,
 } from "../helpers/deployments";
+import { englishText } from "../helpers/locale";
 import { PUBLISH_REQUEST, publishAndWait } from "../helpers/publishing";
 import {
   git,
@@ -87,6 +89,20 @@ async function failedOnPreview(mock: MockCloud, file: string): Promise<Answer> {
 describe("A publish's Cloud steps it cannot follow", function () {
   this.timeout(TIMEOUT_MS);
   const cloud = withMockCloud();
+
+  it("refuses a request that names no commit with a text the dashboard can show", async () => {
+    const { status, body } = await read(
+      deploymentsPath("/publish-steps", "?environment=preview"),
+    );
+
+    assert.deepEqual(
+      [
+        status,
+        englishText(z.object({ message: z.string() }).parse(body).message),
+      ],
+      [400, "Name the environment and the commit of the publish."],
+    );
+  });
 
   it("says nothing deploys while the DMS is not connected to AntelopeJS Cloud", async () => {
     const answer = await readSteps("preview", "c".repeat(40));

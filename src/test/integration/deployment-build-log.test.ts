@@ -7,6 +7,9 @@ import {
   read,
   readAs,
 } from "../helpers/deployments";
+import { englishText } from "../helpers/locale";
+
+const messageSchema = z.object({ message: z.string() });
 
 /** The failed build of the default story: `dep-preview-3` stopped at its build. */
 const FAILED = "dep-preview-3";
@@ -118,9 +121,14 @@ describe("Deployment page, the log of a failed build", () => {
   it("answers 404 for a deployment the project never ran, without a Cloud log read", async () => {
     await connectProject(cloud());
 
-    const { status } = await read(deploymentPath("dep-nope", "/build-log"));
+    const { status, body } = await read(
+      deploymentPath("dep-nope", "/build-log"),
+    );
 
-    assert.equal(status, 404);
+    assert.deepEqual(
+      [status, englishText(messageSchema.parse(body).message)],
+      [404, "This project ran no such deployment."],
+    );
     assert.deepEqual(cloud().deployments.buildLogs.reads, []);
   });
 });

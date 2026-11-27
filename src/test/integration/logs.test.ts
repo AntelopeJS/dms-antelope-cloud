@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { eventually, withMockCloud } from "../helpers/connection";
 import { connectProject, logsPath, read } from "../helpers/deployments";
+import { englishText } from "../helpers/locale";
 import { leaveAfter, openStream, type SseFrame } from "../helpers/sse";
 
 const WEB = "svc-production-web";
@@ -162,7 +163,15 @@ describe("Logs page stream", () => {
       logsPath("/stream", "?environment=env-production&service=svc-elsewhere"),
     );
 
-    assert.equal(answer.status, 404);
+    assert.deepEqual(
+      [
+        answer.status,
+        englishText(
+          z.object({ message: z.string() }).parse(answer.body).message,
+        ),
+      ],
+      [404, "This project runs no such service."],
+    );
     assert.deepEqual(cloud().deployments.logReads, []);
   });
 });

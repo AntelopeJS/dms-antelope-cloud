@@ -138,7 +138,7 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
     }
     if (!environment || !service) {
       throw new HTTPResult(HTTP_NOT_FOUND, {
-        message: "This project runs no such service.",
+        message: "$dms_antelope_cloud.errors.service_not_found",
       });
     }
     context.response.addHeader("Cache-Control", "no-cache");

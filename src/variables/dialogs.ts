@@ -1,3 +1,4 @@
+import type { NullPrototype } from "../null-prototype";
 import { serializeConfirmDialog } from "@antelopejs/interface-dms/base/confirm-dialog";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import type { FormField } from "@antelopejs/interface-dms/base/form-types";
@@ -29,7 +30,10 @@ interface DialogText {
   readonly description: string;
 }
 
-const UNAVAILABLE: Record<Exclude<VariablesRead["kind"], "ok">, DialogText> = {
+const UNAVAILABLE: NullPrototype<
+  Record<Exclude<VariablesRead["kind"], "ok">, DialogText>
+> = {
+  __proto__: null,
   disconnected: {
     title: "Not connected to AntelopeJS Cloud",
     description: "Connect this DMS on the Connection page first.",

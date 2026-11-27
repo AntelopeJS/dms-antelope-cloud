@@ -22,6 +22,7 @@
 			"dashboard_port_refused": "AntelopeJS Cloud refused the dashboard's port: it runs services on ports 1024 to 65535. Change the EXPOSE of frontend.Dockerfile.",
 			"dashboard_repository_not_visible": "AntelopeJS Cloud can't see this repository yet, so it cannot build the dashboard from it: install the AntelopeJS Cloud GitHub App on it, then try again.",
 			"dashboard_service_limit": "The plan of the workspace includes no more services in this environment, so the dashboard was not created.",
+			"deployment_not_found": "This project ran no such deployment.",
 			"environment_limit": "Your plan includes no more environments. Free runs Production only; Hobby adds Staging.",
 			"environment_name_required": "Name the environment.",
 			"environment_name_taken": "This project already has an environment with that name.",
@@ -52,6 +53,7 @@
 			"project_published": "This DMS already publishes a project: disconnect it on the Connection page first.",
 			"project_required": "Choose a project.",
 			"project_slug_taken": "This workspace already has a project with that name: link it instead, or choose another name.",
+			"publish_parameters_missing": "Name the environment and the commit of the publish.",
 			"publish_running": "A publish is running. Wait for it to finish, then promote again.",
 			"push_refused": "Origin refused to move the next environment's branch: it moved since this server read it, or this server cannot push there. Promote again.",
 			"repository_not_visible": "AntelopeJS Cloud can't see this repository yet: install the AntelopeJS Cloud GitHub App on it, then apply the plan again.",
@@ -68,6 +70,7 @@
 			"rollback_not_found": "This project ran no such deployment.",
 			"rollback_partial": "Some services went back and others did not. Roll back again to finish.",
 			"rollback_serving": "This environment already runs this deployment.",
+			"service_not_found": "This project runs no such service.",
 			"shared_environment_branch": "Another environment of this project tracks the next environment's branch too, so the push would deploy it as well. Point each environment at its own env/ branch to promote to it.",
 			"sign_in_revoked": "AntelopeJS Cloud refused the stored sign-in. Sign in again.",
 			"unknown_environment": "AntelopeJS Cloud has no such environment in this project.",
@@ -75,7 +78,8 @@
 			"unknown_region": "AntelopeJS Cloud does not run projects in that region.",
 			"unknown_variable": "AntelopeJS Cloud has no such variable on this project any more.",
 			"variable_exists": "This service already holds a variable with this name.",
-			"variable_refused": "AntelopeJS Cloud refused this change to the variable."
+			"variable_refused": "AntelopeJS Cloud refused this change to the variable.",
+			"version_not_found": "This repository has published no such version."
 		},
 		"changed_files": {
 			"name": "Changed files",
