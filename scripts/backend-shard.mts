@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
+import { testTimeouts } from "@antelopejs/tooling-configs/vitest";
 import { z } from "zod";
 
 /** The folder `antelopeJs.test` runs, as `src/test/tsconfig.json` compiles it. */
@@ -124,6 +125,8 @@ function main(argv: readonly string[]): number {
       "module",
       "test",
       ".",
+      "--timeout",
+      String(testTimeouts.testTimeout),
       ...files.flatMap((file) => ["-f", file]),
     ],
     {
