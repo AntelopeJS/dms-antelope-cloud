@@ -57,6 +57,10 @@ jobs:
     if: contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier)
     runs-on: ${{ vars.RUNNER_CI || 'ubuntu-latest' }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -74,7 +78,7 @@ jobs:
             ~/.cache/mongodb-binaries
           key: backend-${{ runner.os }}-${{ hashFiles('src/test/harness.ts', 'src/test/antelope-modules.ts', 'src/test/stack.ts', 'antelope-lock/**', 'pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:backend
+      - run: pnpm test:backend:shard ${{ matrix.shard }} ${{ strategy.job-total }}
       - if: ${{ !cancelled() }}
         uses: AntelopeJS/.github/.github/actions/module-locks-committed@v2
 
@@ -204,6 +208,7 @@ jobs:
       - run: pnpm leaks:test
       - run: pnpm leaks
       - run: pnpm product-name:test
+      - run: pnpm backend-shard:test
 
   module-locks:
     needs: [ci, backend, e2e]
