@@ -400,7 +400,7 @@ What a release ships is the `files` list of `package.json`: `dist/` and the sour
 | Package                                     | Supported          | Tested with |
 | ------------------------------------------- | ------------------ | ----------- |
 | `@antelopejs/cloud-sdk`                     | `>=0.1.5 <0.2.0`   | `0.1.5`     |
-| `@antelopejs/core`                          | `~1.24.0`          | `1.24.8`    |
+| `@antelopejs/core`                          | `~1.24.0`          | `1.24.9`    |
 | `@antelopejs/interface-api`                 | `>=0.3.4 <0.4.0`   | `0.3.5`     |
 | `@antelopejs/interface-core`                | `>=0.5.3 <0.6.0`   | `0.5.3`     |
 | `@antelopejs/interface-database`            | `>=0.4.3 <0.5.0`   | `0.4.4`     |
