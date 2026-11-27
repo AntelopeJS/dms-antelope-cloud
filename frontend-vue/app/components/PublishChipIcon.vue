@@ -18,7 +18,7 @@ const { state, count } = usePublishSummary()
 		<UIcon name="i-ph-rocket-launch-light" class="size-full" />
 		<span
 			v-if="state === 'pending'"
-			class="bg-warning text-inverted absolute -right-2 -top-1.5 grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 font-mono text-[9px] font-bold leading-none"
+			class="bg-warning text-inverted absolute -top-1.5 -right-2 grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 font-mono text-[9px] leading-none font-bold"
 			data-testid="chip-count"
 		>
 			{{ count }}
@@ -26,12 +26,12 @@ const { state, count } = usePublishSummary()
 		<UIcon
 			v-else-if="state === 'publishing'"
 			name="i-ph-circle-notch"
-			class="text-primary absolute -right-1.5 -top-1 size-3 animate-spin"
+			class="text-primary absolute -top-1 -right-1.5 size-3 animate-spin"
 			data-testid="chip-spinner"
 		/>
 		<span
 			v-else
-			class="ring-default absolute -right-0.5 -top-0.5 size-2 rounded-full ring-2"
+			class="ring-default absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2"
 			:class="state === 'failed' ? 'bg-error' : 'bg-success'"
 			:data-testid="`chip-dot-${state}`"
 		/>
