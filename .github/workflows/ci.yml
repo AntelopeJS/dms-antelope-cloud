@@ -35,9 +35,9 @@ jobs:
       contents: read
 
   tier:
-    # Our runners when the repository variable RUNNER_CI names their scale set (antelope-ci);
-    # GitHub's when it is empty or unset.
-    runs-on: ${{ vars.RUNNER_CI || 'ubuntu-latest' }}
+    # A few seconds of shell: the small lane when RUNNER_CI_SMALL names one, else our runners when the
+    # repository variable RUNNER_CI names their scale set (antelope-ci), else GitHub's.
+    runs-on: ${{ vars.RUNNER_CI_SMALL || vars.RUNNER_CI || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       tier: ${{ steps.tier.outputs.tier }}
@@ -214,7 +214,7 @@ jobs:
     # !cancelled(), not always(): a cancelled run ends this gate cancelled without waiting for a runner of the pool.
     if: ${{ !cancelled() }}
     needs: [tier, ci, backend, e2e, e2e-report, leaks, module-locks]
-    runs-on: ${{ vars.RUNNER_CI || 'ubuntu-latest' }}
+    runs-on: ${{ vars.RUNNER_CI_SMALL || vars.RUNNER_CI || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - if: needs.tier.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped' || (contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier) && needs.e2e.result == 'skipped')
