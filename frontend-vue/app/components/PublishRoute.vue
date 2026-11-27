@@ -174,7 +174,7 @@ const MARK_TONES: Record<StepState, string> = {
 				<DmsLink
 					v-if="cloudFailure.buildLogUrl"
 					:to="cloudFailure.buildLogUrl"
-					class="text-primary ml-4 mt-1 inline-flex items-center gap-1 text-[12.5px] font-medium"
+					class="text-primary mt-1 ml-4 inline-flex items-center gap-1 text-[12.5px] font-medium"
 					data-testid="route-cloud-build-log"
 				>
 					Build log
@@ -214,7 +214,7 @@ const MARK_TONES: Record<StepState, string> = {
 
 		<pre
 			v-if="log && log.log"
-			class="border-default bg-elevated text-toned m-0 max-h-60 min-w-0 max-w-full overflow-auto whitespace-pre rounded-md border px-3 py-2.5 font-mono text-[11.5px] leading-relaxed"
+			class="border-default bg-elevated text-toned m-0 max-h-60 max-w-full min-w-0 overflow-auto rounded-md border px-3 py-2.5 font-mono text-[11.5px] leading-relaxed whitespace-pre"
 			:class="{ 'border-error/40 text-error': isFailed }"
 			data-testid="route-log"
 			>{{ log.log }}</pre>
