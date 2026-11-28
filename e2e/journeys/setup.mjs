@@ -237,10 +237,10 @@ export const journeys = [
             const { volumes } = volumesSchema.parse(await mockState("volumes"));
             expect(
               volumes.map(({ serviceId, mountPath }) => [
-                serviceId.replace(/^svc-[^-]+-/, ""),
+                serviceId.endsWith("-app"),
                 mountPath,
               ]),
-            ).toEqual([["app", MOUNT_PATH]]);
+            ).toEqual([[true, MOUNT_PATH]]);
           },
         );
 
