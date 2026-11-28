@@ -87,15 +87,23 @@ function groupOf({ planned }: Sent): string | null {
  */
 function inSendOrder(values: readonly Sent[]): Sent[] {
   const members = new Map<string, number>();
-  for (const sent of values) {
+  const firsts = new Map<string, number>();
+  values.forEach((sent, index) => {
     const group = groupOf(sent);
-    if (group !== null) members.set(group, (members.get(group) ?? 0) + 1);
-  }
+    if (group === null) return;
+    members.set(group, (members.get(group) ?? 0) + 1);
+    if (!firsts.has(group)) firsts.set(group, index);
+  });
   const rank = (sent: Sent): number => {
     if (sent.planned.content.kind === "setup_token") return 2;
     return (members.get(groupOf(sent) ?? "") ?? 0) > 1 ? 1 : 0;
   };
-  return [...values].sort((left, right) => rank(left) - rank(right));
+  const together = (sent: Sent): number =>
+    rank(sent) === 1 ? (firsts.get(groupOf(sent) ?? "") ?? 0) : 0;
+  return [...values].sort(
+    (left, right) =>
+      rank(left) - rank(right) || together(left) - together(right),
+  );
 }
 
 /**

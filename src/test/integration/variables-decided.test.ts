@@ -48,6 +48,7 @@ const OVERRIDES = {
   DMS_CLIENT_BASE_URL: "modules.dms.config.clientBaseUrl",
   JWT_SECRET: "modules.dms.config.auth.jwtSecret",
   BOOTSTRAP_SECRET: "modules.dms.config.frontend.bootstrapSecret",
+  HTML_RENDER_SECRET: "modules.dms.config.htmlRender.serviceSecret",
   SMTP_PASSWORD: "modules.mail.config.password",
   STORAGE_PATH: "modules.dms.config.storage.path",
   DATABASE_NAME: "modules.dms.config.database.name",
@@ -158,6 +159,7 @@ describe("Variables page sets what AntelopeJS Cloud can decide", () => {
         "production · api · not set: BOOTSTRAP_SECRET",
         "production · api · not set: DATABASE_NAME",
         "production · api · not set: DMS_CLIENT_BASE_URL",
+        "production · api · not set: HTML_RENDER_SECRET",
         "production · api · not set: JWT_SECRET",
         "production · api · not set: PUBLIC_BASE_URL",
         "production · api · not set: SMTP_PASSWORD",
@@ -165,13 +167,14 @@ describe("Variables page sets what AntelopeJS Cloud can decide", () => {
         "production · dashboard · not set: DMS_API_BASE_URL",
         "production · dashboard · not set: DMS_BOOTSTRAP_SECRET",
         "production · dashboard · not set: DMS_CLIENT_BASE_URL",
+        "production · dashboard · not set: DMS_HTML_RENDER_SECRET",
         "production · dashboard · not set: DMS_SESSION_SECRET",
       ],
     );
-    assert.equal(banner?.title, "11 variables have no value on production");
+    assert.equal(banner?.title, "13 variables have no value on production");
     assert.deepEqual(
       banner?.actions?.map(({ label }) => label),
-      ["Set 10 values on production"],
+      ["Set 12 values on production"],
     );
   });
 
@@ -180,7 +183,7 @@ describe("Variables page sets what AntelopeJS Cloud can decide", () => {
 
     const dialog = await readRoute(DIALOG, dialogSchema);
 
-    assert.equal(dialog.title, "Set 10 values on production?");
+    assert.equal(dialog.title, "Set 12 values on production?");
     assert.notEqual(dialog.blocked, true);
     assert.match(
       dialog.description ?? "",
@@ -193,10 +196,12 @@ describe("Variables page sets what AntelopeJS Cloud can decide", () => {
         `api · DMS_CLIENT_BASE_URL: ${DASHBOARD_ADDRESS}`,
         "api · JWT_SECRET: a secret generated now",
         "api · BOOTSTRAP_SECRET: a secret generated now, the same on api and dashboard",
+        "api · HTML_RENDER_SECRET: a secret generated now, the same on api and dashboard",
         `dashboard · DMS_API_BASE_URL: ${APP_ADDRESS}`,
         `dashboard · DMS_CLIENT_BASE_URL: ${DASHBOARD_ADDRESS}`,
         "dashboard · DMS_SESSION_SECRET: a secret generated now",
         "dashboard · DMS_BOOTSTRAP_SECRET: a secret generated now, the same on api and dashboard",
+        "dashboard · DMS_HTML_RENDER_SECRET: a secret generated now, the same on api and dashboard",
         "dashboard · DMS_CLIENT_IP_HEADER: X-Client-IP",
         "api · DMS_SETUP_TOKEN: the setup token, generated now and copied to your clipboard, once",
         "api · SMTP_PASSWORD: yours to set, on its row",
@@ -233,6 +238,8 @@ describe("Variables page generates the secrets a project owns", () => {
         "dashboard DMS_CLIENT_IP_HEADER",
         "api BOOTSTRAP_SECRET",
         "dashboard DMS_BOOTSTRAP_SECRET",
+        "api HTML_RENDER_SECRET",
+        "dashboard DMS_HTML_RENDER_SECRET",
         "api DMS_SETUP_TOKEN",
       ],
     );
@@ -256,21 +263,26 @@ describe("Variables page generates the secrets a project owns", () => {
       app.get("JWT_SECRET"),
       front.get("DMS_SESSION_SECRET"),
       app.get("BOOTSTRAP_SECRET"),
+      app.get("HTML_RENDER_SECRET"),
       app.get("DMS_SETUP_TOKEN"),
     ];
     assert.deepEqual(
       generated.map((value) => GENERATED.test(value ?? "")),
-      [true, true, true, true],
+      [true, true, true, true, true],
     );
-    assert.equal(new Set(generated).size, 4);
-    assert.equal(
-      front.get("DMS_BOOTSTRAP_SECRET"),
-      app.get("BOOTSTRAP_SECRET"),
+    assert.equal(new Set(generated).size, 5);
+    assert.deepEqual(
+      [front.get("DMS_BOOTSTRAP_SECRET"), front.get("DMS_HTML_RENDER_SECRET")],
+      [app.get("BOOTSTRAP_SECRET"), app.get("HTML_RENDER_SECRET")],
     );
     assert.equal(answer.setupToken, app.get("DMS_SETUP_TOKEN"));
     assert.deepEqual(
       new Set(secrets(cloud(), [APP, dashboard])),
-      new Set([...generated, front.get("DMS_BOOTSTRAP_SECRET")]),
+      new Set([
+        ...generated,
+        front.get("DMS_BOOTSTRAP_SECRET"),
+        front.get("DMS_HTML_RENDER_SECRET"),
+      ]),
     );
   });
 
@@ -289,6 +301,7 @@ describe("Variables page generates the secrets a project owns", () => {
       [
         "api · DMS_CLIENT_BASE_URL: yours to set, on its row",
         "api · BOOTSTRAP_SECRET: yours to set, on its row",
+        "api · HTML_RENDER_SECRET: yours to set, on its row",
         "api · SMTP_PASSWORD: yours to set, on its row",
         "api · STORAGE_PATH: yours to set, on its row",
         "api · DATABASE_NAME: yours to set, on its row",
@@ -451,7 +464,7 @@ describe("Variables page keeps generated secrets to AntelopeJS Cloud", () => {
     const { answers, generated, token } = result;
     const others = generated.filter((value) => value !== token);
 
-    assert.equal(generated.length, 5);
+    assert.equal(generated.length, 7);
     assert.match(token, GENERATED);
     assert.deepEqual(
       answers.map((answer) => answer.includes(token)),

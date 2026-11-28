@@ -11,6 +11,8 @@ export const DASHBOARD_VARIABLES = {
   sessionSecret: "DMS_SESSION_SECRET",
   /** What it proves itself to the API with: the API holds the same value. */
   bootstrapSecret: "DMS_BOOTSTRAP_SECRET",
+  /** What it proves itself to the API with when it renders an e-mail: the API holds the same value. */
+  htmlRenderSecret: "DMS_HTML_RENDER_SECRET",
 } as const;
 
 /** The names of {@link DASHBOARD_VARIABLES}, in the order pages list them. */
