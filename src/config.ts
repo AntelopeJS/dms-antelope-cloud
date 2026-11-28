@@ -28,6 +28,16 @@ export interface AntelopeCloudConfig {
    * seconds for 10 minutes.
    */
   promotionFollow?: { intervalMs?: number; limitMs?: number };
+  /**
+   * The connection a Cloud development environment gives this instance: a
+   * token limited to one project (deploy and observe), and that project's id.
+   * Both set, the module is connected from its first start without a device
+   * sign-in, to that project: the token is never stored and never sent to the
+   * browser. Both left out, or empty as unset environment variables often
+   * read, the module signs in with a device code as usual. One alone is a
+   * mistake, and the options parser refuses it.
+   */
+  managed?: { token?: string; projectId?: string };
 }
 
 /** The module's options, parsed once at startup. */
@@ -43,6 +53,11 @@ export interface AntelopeCloudSettings {
     readonly intervalMs: number;
     readonly limitMs: number;
   };
+  /** The token and the project of a Cloud development environment, `null` outside one. */
+  readonly managed: {
+    readonly token: string;
+    readonly projectId: string;
+  } | null;
 }
 
 const DEFAULT_API_URL = "https://api.antelopejs.cloud";
@@ -94,12 +109,37 @@ function parsePromotionFollow(
   return parsed.data;
 }
 
+const managedSchema = z
+  .object({ token: z.string().optional(), projectId: z.string().optional() })
+  .nullish();
+
+function parseManaged(
+  managed: AntelopeCloudConfig["managed"],
+): AntelopeCloudSettings["managed"] {
+  const parsed = managedSchema.safeParse(managed);
+  if (!parsed.success) {
+    throw new Error(
+      "antelope-cloud: the managed option takes a token and a projectId, both strings",
+    );
+  }
+  const token = parsed.data?.token ?? "";
+  const projectId = parsed.data?.projectId ?? "";
+  if (token === "" && projectId === "") return null;
+  if (token === "" || projectId === "") {
+    throw new Error(
+      "antelope-cloud: the managed option needs both a token and a projectId, or neither",
+    );
+  }
+  return { token, projectId };
+}
+
 /**
  * Parses the module's options.
  *
  * @throws When `apiUrl` is not an absolute http or https URL, or `secretKey`
  * is missing or shorter than 32 characters, or `promotionFollow` holds
- * other than positive whole numbers.
+ * other than positive whole numbers, or `managed` gives only one of its
+ * token and its projectId.
  */
 export function parseConfig(
   config: AntelopeCloudConfig,
@@ -109,6 +149,7 @@ export function parseConfig(
     sealingKey: parseSecretKey(config.secretKey),
     repositoryPath: resolve(config.repositoryPath ?? "."),
     promotionFollow: parsePromotionFollow(config.promotionFollow),
+    managed: parseManaged(config.managed),
   };
 }
 
