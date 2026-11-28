@@ -13,12 +13,18 @@ import { appOf, serviceRolesOf } from "../environments/roles";
 /** The volume the plan gives the app, for the files it keeps on its disk. */
 export const FILES_VOLUME = { name: "files", mountPath: "/data/files" };
 
-const LIMITS = "cloud.errors.limits.";
+/** The refusals of a volume the workspace's plan holds no room for: its limits, and what its tier lets a service hold. */
+const NOT_ON_PLAN = ["cloud.errors.limits.", "cloud.errors.settings.tier."];
+
+function isNotOnPlan({ code }: CloudApiError): boolean {
+  return NOT_ON_PLAN.some((prefix) => code.startsWith(prefix));
+}
 
 /**
  * What giving an environment's app its volume did: it was attached at
  * `mountPath` (`attached`), the app had one there already (`existing`), the
- * workspace's plan holds no more volume or none that size (`not_on_plan`),
+ * workspace's plan or its tier holds no more volume or none that size
+ * (`not_on_plan`),
  * or the environment runs no app service or several (`not_one_app`).
  */
 export type VolumeOutcome =
@@ -57,7 +63,7 @@ export async function giveAppVolume(
       sizeGb: volumeLimits.minGb,
     });
   } catch (error) {
-    if (error instanceof CloudApiError && error.code.startsWith(LIMITS)) {
+    if (error instanceof CloudApiError && isNotOnPlan(error)) {
       return { kind: "not_on_plan" };
     }
     throw error;

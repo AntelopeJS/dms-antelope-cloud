@@ -25,6 +25,7 @@ const STORAGE_OVERRIDES = {
   FILE_STORAGE_PATH: "modules.file-storage-local.config.storagePath",
 };
 const VOLUME_LIMIT = "cloud.errors.limits.volumes_per_workspace";
+const TIER_REFUSAL = "cloud.errors.settings.tier.storage";
 
 const itemsSchema = z.object({
   items: z.array(
@@ -154,28 +155,30 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
     );
   });
 
-  it("goes on when the workspace's plan holds no more volume, and says the app can't start without one", async () => {
-    await writeProjectConfig(STARTER_MODULES, STORAGE_OVERRIDES);
-    await signIn(cloud());
-    cloud().refuseVolumes(VOLUME_LIMIT);
-    await planNewProject(false);
+  for (const refusal of [VOLUME_LIMIT, TIER_REFUSAL]) {
+    it(`goes on when the workspace's plan refuses the volume with ${refusal}, and says the app can't start without one`, async () => {
+      await writeProjectConfig(STARTER_MODULES, STORAGE_OVERRIDES);
+      await signIn(cloud());
+      cloud().refuseVolumes(refusal);
+      await planNewProject(false);
 
-    const { checklist, warning } = await apply();
+      const { checklist, warning } = await apply();
 
-    assert.deepEqual(storageSteps(checklist), [
-      {
-        step: "storage",
-        name: "production",
-        outcome: "not_on_plan",
-        key: "FILE_STORAGE_PATH",
-      },
-    ]);
-    assert.match(
-      warning ?? "",
-      /The app of Production has no volume for its files: your plan includes no more\. It can't start until FILE_STORAGE_PATH names a folder on a persistent volume/,
-    );
-    assert.deepEqual(volumes(cloud()), [["production", "app", null]]);
-  });
+      assert.deepEqual(storageSteps(checklist), [
+        {
+          step: "storage",
+          name: "production",
+          outcome: "not_on_plan",
+          key: "FILE_STORAGE_PATH",
+        },
+      ]);
+      assert.match(
+        warning ?? "",
+        /The app of Production has no volume for its files: your plan includes no more\. It can't start until FILE_STORAGE_PATH names a folder on a persistent volume/,
+      );
+      assert.deepEqual(volumes(cloud()), [["production", "app", null]]);
+    });
+  }
 
   it("warns, before and after the apply, of a project no variable of which points its files at the volume", async () => {
     await writeProjectConfig(STARTER_MODULES, {});

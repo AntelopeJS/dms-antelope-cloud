@@ -29,6 +29,7 @@ const MOUNT_PATH = "/data/files";
 const heldSchema = z.object({
   variables: z.array(
     z.object({
+      kind: z.string(),
       serviceId: z.string(),
       key: z.string(),
       value: z.string().optional(),
@@ -74,6 +75,61 @@ async function planAcmeBlog(page) {
   await dialog.getByRole("textbox", { name: "Project name" }).fill("acme-blog");
   await dialog.getByRole("button", { name: "Plan this project" }).click();
   await expect(page.getByText("Review the plan, then apply it")).toBeVisible();
+}
+
+/**
+ * Creates the MongoDB Resources plans on production, and expects the app's
+ * `MONGODB_URL` to follow what it publishes.
+ *
+ * @param {Page} page The owner's page
+ * @returns {Promise<void>}
+ */
+async function createMongoDb(page) {
+  await openPage(page, "Resources");
+  await page.getByRole("link", { name: /^production/ }).click();
+  await page.getByRole("button", { name: "Review plan" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Create on production" })
+    .click();
+  await expect(page.getByRole("link", { name: /MongoDB/ })).toContainText(
+    "Running",
+  );
+  const { variables } = heldSchema.parse(await mockState("variables"));
+  expect(
+    variables.some(
+      ({ kind, serviceId, key }) =>
+        kind === "wired" && serviceId.endsWith("-app") && key === "MONGODB_URL",
+    ),
+  ).toBe(true);
+}
+
+/**
+ * Runs the Variables action on production after reading, in its dialog, the
+ * values it shares and the folder it points the app's files at.
+ *
+ * @param {Page} page The owner's page
+ * @returns {Promise<void>}
+ */
+async function setDecidedValues(page) {
+  await openPage(page, "Variables");
+  await page.getByRole("link", { name: /^production · \d+ missing$/ }).click();
+  await page
+    .getByRole("button", { name: /^Set \d+ values on production$/ })
+    .click();
+  const dialog = page.getByRole("dialog");
+  for (const line of [
+    "app · DMS_HTML_RENDER_SECRET: a secret generated now, the same on app and dashboard",
+    "dashboard · DMS_HTML_RENDER_SECRET: a secret generated now, the same on app and dashboard",
+    "app · AUTH_JWT_SECRET: a secret generated now",
+    `app · FILE_STORAGE_PATH: ${MOUNT_PATH}`,
+  ]) {
+    await expect(dialog.getByText(line, { exact: true })).toBeVisible();
+  }
+  await dialog.getByRole("button", { name: "Set on production" }).click();
+  await expect(
+    page.getByText(/^Values set\. The setup token is in your clipboard/),
+  ).toBeVisible();
 }
 
 /** @type {Journey[]} */
@@ -246,20 +302,9 @@ export const journeys = [
 
         await step(
           ctx,
-          "Resources creates the MongoDB and connects the app's MONGODB_URL",
+          "Resources creates the MongoDB, and the app's MONGODB_URL follows it",
           async () => {
-            await openPage(page, "Resources");
-            await page.getByRole("link", { name: /^production/ }).click();
-            await page.getByRole("button", { name: "Review plan" }).click();
-            await page
-              .getByRole("dialog")
-              .getByRole("button", { name: "Create on production" })
-              .click();
-            await expect(
-              page.getByRole("link", { name: /MongoDB/ }),
-            ).toContainText("Running");
-            await page.getByRole("button", { name: "Connect" }).click();
-            await expect(page.getByText("Database connected")).toBeVisible();
+            await createMongoDb(page);
           },
         );
 
@@ -267,32 +312,7 @@ export const journeys = [
           ctx,
           "Variables shares the htmlRender and bootstrap secrets between the app and the dashboard, and points FILE_STORAGE_PATH at the volume",
           async () => {
-            await openPage(page, "Variables");
-            await page
-              .getByRole("link", { name: "production", exact: true })
-              .click();
-            await page
-              .getByRole("button", { name: /^Set \d+ values on production$/ })
-              .click();
-            const dialog = page.getByRole("dialog");
-            for (const line of [
-              "app · DMS_HTML_RENDER_SECRET: a secret generated now, the same on app and dashboard",
-              "dashboard · DMS_HTML_RENDER_SECRET: a secret generated now, the same on app and dashboard",
-              "app · AUTH_JWT_SECRET: a secret generated now",
-              `app · FILE_STORAGE_PATH: ${MOUNT_PATH}`,
-            ]) {
-              await expect(
-                dialog.getByText(line, { exact: true }),
-              ).toBeVisible();
-            }
-            await dialog
-              .getByRole("button", { name: "Set on production" })
-              .click();
-            await expect(
-              page.getByText(
-                /^Values set\. The setup token is in your clipboard/,
-              ),
-            ).toBeVisible();
+            await setDecidedValues(page);
           },
         );
 
@@ -308,7 +328,9 @@ export const journeys = [
               STARTER_NEEDS.dashboard.filter((key) => !held.dashboard.has(key)),
             ).toEqual([]);
             expect(held.app.get("FILE_STORAGE_PATH")).toBe(MOUNT_PATH);
-            await expect(page.getByText(/not set:/)).toHaveCount(0);
+            await expect(
+              page.getByRole("link", { name: "production", exact: true }),
+            ).toBeVisible();
           },
         );
       });

@@ -24,6 +24,7 @@ import {
 } from "./project-config";
 
 const HTTP_UNAUTHORIZED = 401;
+const HTTP_SERVER_ERROR = 500;
 
 /** What AntelopeJS Cloud can decide for an environment of the project. */
 export interface EnvironmentDecided {
@@ -71,7 +72,8 @@ interface Listed extends EnvironmentVariables {
  * Where the app mounts its volume: `null` for no app, no volume, or settings
  * AntelopeJS Cloud refuses to read, so the folder is left to the person.
  *
- * @throws The `CloudApiError` of a read answered with a refused token
+ * @throws The `CloudApiError` of a read answered with a refused token or a
+ * server error
  */
 async function volumeOf(
   api: CloudApi,
@@ -82,9 +84,11 @@ async function volumeOf(
     const [volume] = (await api.serviceSettings(serviceId)).volumes;
     return volume?.mountPath ?? null;
   } catch (error) {
-    const isUnreadable =
-      error instanceof CloudApiError && error.status !== HTTP_UNAUTHORIZED;
-    if (!isUnreadable) throw error;
+    const isRefused =
+      error instanceof CloudApiError &&
+      error.status !== HTTP_UNAUTHORIZED &&
+      error.status < HTTP_SERVER_ERROR;
+    if (!isRefused) throw error;
     return null;
   }
 }
