@@ -1,0 +1,112 @@
+# Changelog
+
+## v0.1.0
+
+### 🚀 Enhancements
+
+- Scaffold the Antelope Cloud DMS module and its test harness ([#1](https://github.com/AntelopeJS/dms-antelope-cloud/pull/1))
+- **connection:** Connect the DMS to Antelope Cloud through the device flow ([#2](https://github.com/AntelopeJS/dms-antelope-cloud/pull/2))
+- Publish the project's unpublished changes as versions through git ([#3](https://github.com/AntelopeJS/dms-antelope-cloud/pull/3))
+- **resources:** Show what Antelope Cloud runs for each environment and its plan ([#5](https://github.com/AntelopeJS/dms-antelope-cloud/pull/5))
+- **variables:** List and edit each environment's variables and secrets ([#6](https://github.com/AntelopeJS/dms-antelope-cloud/pull/6))
+- **deployments:** List, follow and roll back deployments, and stream app logs ([#8](https://github.com/AntelopeJS/dms-antelope-cloud/pull/8))
+- **environments:** Manage environments, promote versions and set up a project ([#4](https://github.com/AntelopeJS/dms-antelope-cloud/pull/4))
+- **publish:** Show the resource note, follow the AntelopeJS Cloud steps live, and add the What's live widget ([#11](https://github.com/AntelopeJS/dms-antelope-cloud/pull/11))
+- **setup:** Keep saying how to make the repository visible after a refused apply ([#16](https://github.com/AntelopeJS/dms-antelope-cloud/pull/16))
+- **setup:** Give the app of a new project its port and its address ([#22](https://github.com/AntelopeJS/dms-antelope-cloud/pull/22))
+- **resources:** Connect the app to the databases its environment runs ([#23](https://github.com/AntelopeJS/dms-antelope-cloud/pull/23))
+- **module:** Stay out of an instance that sets no secretKey ([#25](https://github.com/AntelopeJS/dms-antelope-cloud/pull/25))
+- **deployments:** Show the log of a failed build ([#27](https://github.com/AntelopeJS/dms-antelope-cloud/pull/27))
+- **dashboard:** Put the dashboard online as a second service of the repository ([#28](https://github.com/AntelopeJS/dms-antelope-cloud/pull/28))
+- **variables:** Set the values AntelopeJS Cloud can decide, per service ([#29](https://github.com/AntelopeJS/dms-antelope-cloud/pull/29))
+- Promote next to main ([#40](https://github.com/AntelopeJS/dms-antelope-cloud/pull/40))
+- **connection:** Connect a Cloud development environment through the managed option ([#86](https://github.com/AntelopeJS/dms-antelope-cloud/pull/86))
+
+### 🔥 Performance
+
+- **ci:** Run the backend tests as two shards balanced by recorded time (Wbbb30833-25) ([#75](https://github.com/AntelopeJS/dms-antelope-cloud/pull/75))
+- **ci:** Run the e2e journeys as two Playwright shards (Wbbb30833-25) ([#81](https://github.com/AntelopeJS/dms-antelope-cloud/pull/81))
+- **ci:** Run the backend tests as three shards (Wbbb30833-25) ([#82](https://github.com/AntelopeJS/dms-antelope-cloud/pull/82))
+
+### 🩹 Fixes
+
+- **deps:** Run on dms 0.19 and interface-dms 0.13 ([#7](https://github.com/AntelopeJS/dms-antelope-cloud/pull/7))
+- Show the product as AntelopeJS Cloud ([#9](https://github.com/AntelopeJS/dms-antelope-cloud/pull/9))
+- **deployments:** Wait for Deployments and Logs to load in e2e, and open one log stream per page load ([#12](https://github.com/AntelopeJS/dms-antelope-cloud/pull/12))
+- Open only http and https addresses from AntelopeJS Cloud, and bound the busy wait ([#13](https://github.com/AntelopeJS/dms-antelope-cloud/pull/13))
+- **deps:** Share interface-database-decorators 0.3, which dms 0.19.2 requires ([#15](https://github.com/AntelopeJS/dms-antelope-cloud/pull/15))
+- **setup:** Create the planned project under one stored Idempotency-Key ([#18](https://github.com/AntelopeJS/dms-antelope-cloud/pull/18))
+- **deployments:** Roll back an environment that also runs a database ([#19](https://github.com/AntelopeJS/dms-antelope-cloud/pull/19))
+- **publish:** Offer the environments of the project, not only the repository's branches ([#20](https://github.com/AntelopeJS/dms-antelope-cloud/pull/20))
+- **deployments:** Say why AntelopeJS Cloud did not deploy a built image ([#21](https://github.com/AntelopeJS/dms-antelope-cloud/pull/21))
+- **deployments:** Word the rollback of one service in the singular ([#24](https://github.com/AntelopeJS/dms-antelope-cloud/pull/24))
+- **store:** Run each query with run(), so the stores work on interface-database 0.4 ([#30](https://github.com/AntelopeJS/dms-antelope-cloud/pull/30))
+- **deps:** Run on dms 0.20 and interface-dms 0.14, the released line ([#31](https://github.com/AntelopeJS/dms-antelope-cloud/pull/31))
+- **deps:** Take zod ^3.25.0, the range interface-dms 0.14.2 requires ([#33](https://github.com/AntelopeJS/dms-antelope-cloud/pull/33))
+- **deps:** Move to the batch drivers and the 15 November releases ([#34](https://github.com/AntelopeJS/dms-antelope-cloud/pull/34))
+- **deps:** Take @antelopejs/tooling-configs 0.7.4, whose sync runs on Windows ([#35](https://github.com/AntelopeJS/dms-antelope-cloud/pull/35))
+- **deps:** Move to the interface-dms 0.17 and dms 0.24 line ([#63](https://github.com/AntelopeJS/dms-antelope-cloud/pull/63))
+- **deps:** Require interface-dms 0.17.2 and commit the dms 0.24.3 lock ([#74](https://github.com/AntelopeJS/dms-antelope-cloud/pull/74))
+- **setup:** Give the starter what it needs to start in production ([#87](https://github.com/AntelopeJS/dms-antelope-cloud/pull/87))
+- **release:** Leave the generated changelog out of the product-name check ([#89](https://github.com/AntelopeJS/dms-antelope-cloud/pull/89))
+- **deps:** Depend on the stable @antelopejs/cloud-sdk
+
+### 📦 Build
+
+- Move to @antelopejs/tooling-configs 0.8 and the three-tier CI ([#36](https://github.com/AntelopeJS/dms-antelope-cloud/pull/36))
+- **deps:** Update tooling-configs to 0.10.11 and gate ci on the hand-written jobs ([#78](https://github.com/AntelopeJS/dms-antelope-cloud/pull/78))
+- **deps:** Update the AntelopeJS module locks ([#83](https://github.com/AntelopeJS/dms-antelope-cloud/pull/83))
+- **deps:** Move to @antelopejs/dms 0.25.0 and tooling-configs 0.10.13 ([#84](https://github.com/AntelopeJS/dms-antelope-cloud/pull/84))
+- **deps:** Move to @antelopejs/tooling-configs 0.10.15 (Wbbb30833-261) ([#85](https://github.com/AntelopeJS/dms-antelope-cloud/pull/85))
+
+### 🏡 Chore
+
+- **deps:** Bump tooling-configs to 0.5.2 ([#10](https://github.com/AntelopeJS/dms-antelope-cloud/pull/10))
+- **deps:** Update dependency rimraf to v6.1.4 ([#55](https://github.com/AntelopeJS/dms-antelope-cloud/pull/55))
+- **deps:** Update axllent/mailpit docker tag to v1.34 ([#60](https://github.com/AntelopeJS/dms-antelope-cloud/pull/60))
+- **deps:** Update dependency vue to v3.5.46 ([#56](https://github.com/AntelopeJS/dms-antelope-cloud/pull/56))
+- **deps:** Update dependency knip to v6.48.0 ([#65](https://github.com/AntelopeJS/dms-antelope-cloud/pull/65))
+- **deps:** Update dependency @vitejs/plugin-vue to v6.0.11 ([#53](https://github.com/AntelopeJS/dms-antelope-cloud/pull/53))
+- **deps:** Update dependency oxlint-tsgolint to v7.0.2008 ([#54](https://github.com/AntelopeJS/dms-antelope-cloud/pull/54))
+- **deps:** Update dependency @vue/test-utils to v2.6.0 ([#62](https://github.com/AntelopeJS/dms-antelope-cloud/pull/62))
+- **deps:** Update dependency @antelopejs/nodemailer to ^0.0.15 ([#52](https://github.com/AntelopeJS/dms-antelope-cloud/pull/52))
+- **deps:** Land the stuck bot updates and tooling-configs 0.10.7 ([#68](https://github.com/AntelopeJS/dms-antelope-cloud/pull/68))
+- **deps:** Update dependency prettier to v3.10.1 ([#69](https://github.com/AntelopeJS/dms-antelope-cloud/pull/69))
+- **deps:** Update antelopejs tooling configs ([#59](https://github.com/AntelopeJS/dms-antelope-cloud/pull/59))
+- **deps:** Update dependency mongodb-memory-server-core to v11.4.0 ([#67](https://github.com/AntelopeJS/dms-antelope-cloud/pull/67))
+- **deps:** Update dependency mongodb to v7.9.1 ([#66](https://github.com/AntelopeJS/dms-antelope-cloud/pull/66))
+- **deps:** Update dependency eslint-plugin-vue to v10.12.1 ([#64](https://github.com/AntelopeJS/dms-antelope-cloud/pull/64))
+- **deps:** Update prettier-plugin-tailwindcss to ^0.8.0 (ANT-3686) ([#72](https://github.com/AntelopeJS/dms-antelope-cloud/pull/72))
+- **deps:** Bump dms to 0.24.3 and dms-frontend to 0.11.12 (Wbbb30833-15) ([#73](https://github.com/AntelopeJS/dms-antelope-cloud/pull/73))
+- **deps:** Update dependency @antelopejs/core to v1.24.9 ([#76](https://github.com/AntelopeJS/dms-antelope-cloud/pull/76))
+- **deps:** Update non-major dependencies ([#80](https://github.com/AntelopeJS/dms-antelope-cloud/pull/80))
+- Set up the public repository (SECURITY.md, package metadata, README header) ([#88](https://github.com/AntelopeJS/dms-antelope-cloud/pull/88))
+
+### ✅ Tests
+
+- **verify:** Drive the e2e suite from a repo-owned verify skill, and add the rollback and publish journeys ([#37](https://github.com/AntelopeJS/dms-antelope-cloud/pull/37))
+- **e2e:** Keep the suite's config in e2e/, drop the verify skill, take tooling-configs 0.8.9 ([#42](https://github.com/AntelopeJS/dms-antelope-cloud/pull/42))
+
+### 🤖 CI
+
+- **e2e:** Install Chromium alone when its system packages cannot be fetched ([#14](https://github.com/AntelopeJS/dms-antelope-cloud/pull/14))
+- Run the check jobs on Windows ([#32](https://github.com/AntelopeJS/dms-antelope-cloud/pull/32))
+- Add the next-sync caller workflow ([#38](https://github.com/AntelopeJS/dms-antelope-cloud/pull/38))
+- **e2e:** Export and cache both the dms-control and dms-e2e names ([#43](https://github.com/AntelopeJS/dms-antelope-cloud/pull/43))
+- Run on our runners when RUNNER_CI names them, GitHub's otherwise ([#44](https://github.com/AntelopeJS/dms-antelope-cloud/pull/44))
+- Move to journeys.config.ts and drop the dms-control names ([#45](https://github.com/AntelopeJS/dms-antelope-cloud/pull/45))
+- Re-sync the AntelopeJS pack for the release app ([#47](https://github.com/AntelopeJS/dms-antelope-cloud/pull/47))
+- Adopt the shared module lock refresh and checks ([#48](https://github.com/AntelopeJS/dms-antelope-cloud/pull/48))
+- Stop forwarding the retired RELEASE_GITHUB_TOKEN ([#49](https://github.com/AntelopeJS/dms-antelope-cloud/pull/49))
+- End the ubuntu and e2e-report gates cancelled in a cancelled run ([#71](https://github.com/AntelopeJS/dms-antelope-cloud/pull/71))
+
+#### ⚠️ Breaking Changes
+
+- **deps:** Run on dms 0.20 and interface-dms 0.14, the released line ([#31](https://github.com/AntelopeJS/dms-antelope-cloud/pull/31))
+- Promote next to main ([#40](https://github.com/AntelopeJS/dms-antelope-cloud/pull/40))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+- dada-sudo
+

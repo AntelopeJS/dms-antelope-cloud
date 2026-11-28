@@ -1,6 +1,6 @@
 {
   "name": "@antelopejs/dms-antelope-cloud",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "AntelopeJS Cloud for the AntelopeJS DMS: connect a DMS project to AntelopeJS Cloud and publish it.",
   "keywords": [
     "antelopejs",
@@ -75,7 +75,7 @@
     "leaks:test": "node --test scripts/check-leaks.test.mts"
   },
   "dependencies": {
-    "@antelopejs/cloud-sdk": "0.1.9-next.60.g607ed07",
+    "@antelopejs/cloud-sdk": ">=0.1.9 <0.2.0",
     "@antelopejs/interface-api": ">=0.3.4 <0.4.0",
     "@antelopejs/interface-core": ">=0.5.3 <0.6.0",
     "@antelopejs/interface-database": ">=0.4.5 <0.5.0",
