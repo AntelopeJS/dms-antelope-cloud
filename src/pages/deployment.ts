@@ -293,7 +293,9 @@ export class DeploymentPage extends PageController("deployment", {
       readBuildLog(api, buildId),
     );
     if (log.kind === "ok") return { state: "lines", ...log.value };
-    if (log.kind === "revoked") throw refuseRead(log.kind);
+    if (log.kind === "revoked" || log.kind === "forbidden") {
+      throw refuseRead(log.kind);
+    }
     return { state: log.kind === "missing" ? "gone" : "unreachable" };
   }
 

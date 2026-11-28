@@ -30,6 +30,11 @@ const projectDraftSchema = z.discriminatedUnion("kind", [
  */
 export type ProjectDraft = z.infer<typeof projectDraftSchema>;
 
+/** The plan to publish the project the workspace has, whose id is `projectId`. */
+export function existingDraft(projectId: string): ProjectDraft {
+  return { kind: "existing", projectId };
+}
+
 /** A planned project that the first apply creates. */
 export type NewProjectDraft = Extract<ProjectDraft, { kind: "new" }>;
 

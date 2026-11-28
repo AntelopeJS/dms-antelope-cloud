@@ -1,5 +1,6 @@
 import { RegisterSchema } from "@antelopejs/interface-database-decorators";
 import { AddFrontendModule } from "@antelopejs/interface-dms/page";
+import { cloudSettings } from "./config";
 import { resumeDeviceFlows, stopDeviceFlows } from "./connection/device-flow";
 import { SCHEMA_NAME } from "./connection/store";
 import { stopFollowing } from "./deployments/follow";
@@ -29,7 +30,7 @@ export async function registerPages(): Promise<void> {
 
 export async function startModule(): Promise<void> {
   await RegisterSchema(SCHEMA_NAME);
-  await resumeDeviceFlows();
+  if (!cloudSettings().managed) await resumeDeviceFlows();
   await AddFrontendModule(frontendRegistration());
 }
 

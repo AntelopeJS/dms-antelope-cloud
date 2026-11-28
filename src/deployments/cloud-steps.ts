@@ -20,9 +20,14 @@ type PublishOutcome = "running" | "live" | "failed";
 /**
  * Why the Cloud has nothing to show for the project this DMS publishes: the
  * DMS is not connected or its sign-in was revoked, the project no longer
- * exists on the Cloud, or the Cloud did not answer.
+ * exists on the Cloud, its token is not allowed to read it, or the Cloud did
+ * not answer.
  */
-export type CloudGap = "not_connected" | "no_project" | "unreachable";
+export type CloudGap =
+  | "not_connected"
+  | "no_project"
+  | "forbidden"
+  | "unreachable";
 
 /** Why the Cloud steps of a publish cannot be followed. */
 type UnavailableReason = CloudGap | "untracked";
@@ -111,6 +116,8 @@ const UNAVAILABLE_MESSAGES: Readonly<Record<CloudGap, string>> = {
     "Connect this DMS to an AntelopeJS Cloud project to follow its deployment.",
   no_project:
     "The AntelopeJS Cloud project this DMS publishes no longer exists, so nothing deploys this version. Choose another project on the Connection page.",
+  forbidden:
+    "AntelopeJS Cloud does not allow this token to follow the deployment of this project, so it cannot be followed here.",
   unreachable:
     "AntelopeJS Cloud did not answer, so its deployment cannot be followed here. Open Deployments to see it.",
 };

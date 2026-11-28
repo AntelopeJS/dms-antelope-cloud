@@ -18,14 +18,19 @@ import { readCloud } from "../connection/cloud";
 import {
   type GuardAnswer,
   guardAnswer,
+  managedProjectDialog,
   NO_GITHUB_REMOTE,
   projectDialog,
   type RemoteAnswer,
   remoteAnswer,
   repositoryItems,
 } from "../connection/content";
+import {
+  type CurrentConnection,
+  isManaged,
+  readConnection,
+} from "../connection/current";
 import { readPublishedRepository } from "../connection/repository";
-import { connections, type StoredConnection } from "../connection/store";
 import { toView } from "../connection/view";
 import * as actions from "../setup/actions";
 import { applySetup } from "../setup/apply";
@@ -40,7 +45,6 @@ import {
   stepBanner,
   stepItems,
 } from "../setup/content";
-import { setups } from "../setup/store";
 import { slugify } from "../slug";
 import { navigationEntry } from "./navigation";
 import { OverviewPage } from "./overview";
@@ -130,8 +134,8 @@ export class SetupPage extends PageController("setup", {
   /** The DMS workspace of the request, bound by the page's registration. */
   declare tenantId: string;
 
-  private stored(): Promise<StoredConnection | undefined> {
-    return connections().read(this.tenantId);
+  private stored(): Promise<CurrentConnection | undefined> {
+    return readConnection(this.tenantId);
   }
 
   @Get(SETUP_ROUTES.steps)
@@ -168,6 +172,9 @@ export class SetupPage extends PageController("setup", {
   @Get(SETUP_ROUTES.newProjectDialog)
   async readNewProjectDialog(): Promise<ConfirmDialogSerialized> {
     const stored = await this.stored();
+    if (stored?.state === "connected" && isManaged(stored)) {
+      return managedProjectDialog();
+    }
     return newProjectDialog(
       stored?.state === "connected"
         ? await readCloud(stored, (api) => api.onboardingState())
@@ -179,6 +186,9 @@ export class SetupPage extends PageController("setup", {
   @Get(SETUP_ROUTES.existingProjectDialog)
   async readExistingProjectDialog(): Promise<ConfirmDialogSerialized> {
     const stored = await this.stored();
+    if (stored?.state === "connected" && isManaged(stored)) {
+      return managedProjectDialog();
+    }
     return projectDialog(
       stored?.state === "connected"
         ? await readCloud(stored, (api) => api.listProjects())
@@ -188,7 +198,7 @@ export class SetupPage extends PageController("setup", {
 
   @Get(SETUP_ROUTES.stagesDialog)
   async readStagesDialog(): Promise<ConfirmDialogSerialized> {
-    return stagesDialog(await setups().read(this.tenantId));
+    return stagesDialog(await actions.readSetup(this.tenantId));
   }
 
   @Post(SETUP_ROUTES.planNewProject)

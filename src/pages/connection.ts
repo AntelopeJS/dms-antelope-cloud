@@ -1,3 +1,4 @@
+import type { CloudApi } from "@antelopejs/cloud-sdk";
 import { Get, JSONBody, Post } from "@antelopejs/interface-api";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import {
@@ -24,8 +25,13 @@ import {
   connectionRoute,
   type GuardAnswer,
 } from "../connection/content";
+import {
+  type ActiveConnection,
+  type CurrentConnection,
+  isManaged,
+  readConnection,
+} from "../connection/current";
 import { readPublishedRepository } from "../connection/repository";
-import { connections, type StoredConnection } from "../connection/store";
 import { type ConnectionView, toView } from "../connection/view";
 import { navigationEntry } from "./navigation";
 import { SETUP_PAGE_SLUG } from "./slugs";
@@ -48,6 +54,20 @@ function fetchedBanner(route: ConnectionRoute) {
 
 interface Items {
   items: KeyValueListItem[];
+}
+
+/**
+ * Asks the cloud what the connection's token reaches: the workspace's
+ * projects, or only the project of a connection the cloud manages, whose
+ * token the workspace endpoints refuse.
+ */
+function probeAccess(
+  api: CloudApi,
+  stored: ActiveConnection,
+): Promise<content.CloudProject | content.CloudProjects> {
+  return isManaged(stored)
+    ? api.readProject(stored.projectId)
+    : api.listProjects();
 }
 
 /**
@@ -117,8 +137,8 @@ export class ConnectionPage extends PageController(
 
   declare user: User;
 
-  private stored(): Promise<StoredConnection | undefined> {
-    return connections().read(this.tenantId);
+  private stored(): Promise<CurrentConnection | undefined> {
+    return readConnection(this.tenantId);
   }
 
   private async view(): Promise<ConnectionView> {
@@ -131,7 +151,7 @@ export class ConnectionPage extends PageController(
     const view = toView(stored, new Date());
     const access =
       stored?.state === "connected"
-        ? await readCloud(stored, (api) => api.listProjects())
+        ? await readCloud(stored, (api) => probeAccess(api, stored))
         : undefined;
     return content.connectionBanner(view, access?.kind);
   }
@@ -180,6 +200,9 @@ export class ConnectionPage extends PageController(
   @Get(CONNECTION_ROUTES.projectDialog)
   async readProjectDialog(): Promise<ConfirmDialogSerialized> {
     const stored = await this.stored();
+    if (stored?.state === "connected" && isManaged(stored)) {
+      return content.managedProjectDialog();
+    }
     return content.projectDialog(
       stored?.state === "connected"
         ? await readCloud(stored, (api) => api.listProjects())

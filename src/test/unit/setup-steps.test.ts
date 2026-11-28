@@ -11,6 +11,7 @@ import {
 function connected(projectId: string | null): ConnectionView {
   return {
     state: "connected",
+    managed: false,
     workspace: { id: "ws-acme", name: "Acme" },
     projectId,
     connectedBy: "Camille Laurent",

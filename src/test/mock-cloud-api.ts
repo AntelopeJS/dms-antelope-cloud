@@ -22,6 +22,11 @@ import {
 import { BUILD_LOG_ROUTES } from "./mock-cloud-build-logs";
 import { PROJECT_ROUTES } from "./mock-cloud-projects";
 import {
+  MANAGED_FORBIDDEN,
+  MOCK_MANAGED_TOKEN,
+  managedReaches,
+} from "./mock-cloud-managed";
+import {
   SERVICE_CREATION_ROUTES,
   serviceHost,
   SETTINGS_ROUTES,
@@ -135,6 +140,8 @@ export interface MockState {
   grantedRepositories: string[];
   /** The port of each service, and the ones open to the internet. */
   network: NetworkState;
+  /** The one project the managed token reaches. */
+  managedProjectId: string;
 }
 
 /** A project creation sent with an `Idempotency-Key`. */
@@ -313,6 +320,12 @@ function signedIn(
     ? request.authorization.slice(BEARER.length)
     : undefined;
   if (!token || !state.acceptedTokens.has(token)) return UNAUTHORIZED;
+  if (
+    token === MOCK_MANAGED_TOKEN &&
+    !managedReaches(state.managedProjectId, request.path)
+  ) {
+    return MANAGED_FORBIDDEN;
+  }
   return answer();
 }
 

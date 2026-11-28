@@ -51,6 +51,7 @@ interface StepDefinition {
 
 function connectSummary({ connection }: SetupFacts): string {
   if (connection.state === "connected") {
+    if (connection.managed) return "Managed by AntelopeJS Cloud";
     const { id, name } = connection.workspace;
     return `${name ?? id} · ${connection.connectedBy}`;
   }

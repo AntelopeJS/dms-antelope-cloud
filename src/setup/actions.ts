@@ -3,14 +3,19 @@ import { PROJECT_REFUSALS } from "../connection/actions";
 import { announceProject } from "../connection/announce";
 import { readCloud } from "../connection/cloud";
 import {
+  type CurrentConnection,
+  isManaged,
+  readConnection,
+} from "../connection/current";
+import {
   badRequest,
   callOrRefuse,
   conflict,
+  MANAGED_CONNECTION,
   NOT_CONNECTED,
   refuse,
 } from "../connection/refusals";
 import { readPublishedRepository } from "../connection/repository";
-import { connections, type StoredConnection } from "../connection/store";
 import { toView } from "../connection/view";
 import { readDashboardBuild } from "../dashboard/dockerfile";
 import { appAddressOf } from "../environments/address";
@@ -22,7 +27,7 @@ import {
   type SetupState,
   setupSteps,
 } from "./steps";
-import { EXTRA_STAGES, setups, type StoredSetup } from "./store";
+import { EXTRA_STAGES, existingDraft, setups, type StoredSetup } from "./store";
 
 const PROJECT_NAME_REQUIRED = badRequest("project_name_required");
 const PROJECT_REQUIRED = conflict("project_required");
@@ -73,8 +78,9 @@ export function parseStages(
 }
 
 async function requirePlannable(tenantId: string, projectId?: string) {
-  const stored = await connections().read(tenantId);
+  const stored = await readConnection(tenantId);
   if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
+  if (isManaged(stored)) throw refuse(MANAGED_CONNECTION);
   if (stored.projectId !== null && stored.projectId !== projectId) {
     throw refuse(PROJECT_PUBLISHED);
   }
@@ -145,14 +151,51 @@ export async function planStages(
 ): Promise<void> {
   if (!ticked) throw refuse(INVALID_STAGES);
   const stages = EXTRA_STAGES.filter((stage) => ticked[stage] === true);
+  await keepManagedProject(tenantId);
   if (!(await setups().chooseEnvironments(tenantId, stages))) {
     throw refuse(PROJECT_REQUIRED);
   }
   await announceProject(tenantId);
 }
 
+/**
+ * Stores the plan of a connection AntelopeJS Cloud manages when it has none:
+ * to publish the one project the connection reaches, which no one chooses.
+ */
+async function keepManagedProject(tenantId: string): Promise<void> {
+  const stored = await readConnection(tenantId);
+  if (!stored || !isManaged(stored) || (await setups().read(tenantId))) return;
+  await setups().chooseProject(tenantId, existingDraft(stored.projectId));
+}
+
+/**
+ * The tenant's stored setup. A connection AntelopeJS Cloud manages always
+ * plans the project it reaches, whatever was stored, and has the setup of a
+ * tenant that chose nothing yet.
+ */
+export async function readSetup(
+  tenantId: string,
+  connection?: CurrentConnection,
+): Promise<StoredSetup | undefined> {
+  const [stored, current] = await Promise.all([
+    setups().read(tenantId),
+    connection ?? readConnection(tenantId),
+  ]);
+  if (!current || !isManaged(current)) return stored;
+  return {
+    environments: [],
+    applied: null,
+    notOnPlan: [],
+    creationKey: null,
+    repositoryNotVisible: false,
+    ...stored,
+    _id: tenantId,
+    project: existingDraft(current.projectId),
+  };
+}
+
 async function resolveProject(
-  stored: StoredConnection | undefined,
+  stored: CurrentConnection | undefined,
   setup: StoredSetup | undefined,
 ): Promise<SetupProject | null> {
   const draft = setup?.project;
@@ -174,9 +217,9 @@ async function resolveProject(
  * steps they give.
  */
 export async function readSetupState(tenantId: string): Promise<SetupState> {
-  const [stored, setup, repository, config, dashboard] = await Promise.all([
-    connections().read(tenantId),
-    setups().read(tenantId),
+  const stored = await readConnection(tenantId);
+  const [setup, repository, config, dashboard] = await Promise.all([
+    readSetup(tenantId, stored),
     readPublishedRepository(),
     readProjectConfig(),
     readDashboardBuild(),

@@ -74,6 +74,22 @@ export async function holdCreation(
   return undefined;
 }
 
+/**
+ * Holds each project creation the mock receives, unacted on, until the
+ * function it returns releases them all.
+ */
+export function holdProjectCreations(state: MockState): () => void {
+  let release = (): void => {};
+  state.heldCreations = new Promise((resolve) => {
+    release = resolve;
+  });
+  return () => {
+    state.heldCreations = undefined;
+    state.heldSlugs = [];
+    release();
+  };
+}
+
 function createProject(state: MockState, created: MockRequest): Reply {
   const request = newProjectSchema.parse(JSON.parse(created.body));
   if (created.idempotencyKey === undefined) return createNew(state, request);

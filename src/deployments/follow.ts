@@ -3,7 +3,7 @@ import type { SseEvent } from "@antelopejs/cloud-sdk";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { z } from "zod";
 import { readCloud } from "../connection/cloud";
-import type { ConnectedConnection } from "../connection/store";
+import type { ActiveConnection } from "../connection/current";
 import { isTerminal, parseStatus } from "./lifecycle";
 
 /** The realtime topic the deployment pages' blocks read their routes again on. */
@@ -76,7 +76,7 @@ async function readProgress(
 
 async function followOne(
   tenantId: string,
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   deploymentId: string,
   signal: AbortSignal,
 ): Promise<void> {
@@ -88,7 +88,13 @@ async function followOne(
         readProgress(tenantId, api.progress(deploymentId, signal), published),
       { signal },
     );
-    if (read.kind === "revoked" || read.kind === "missing") return;
+    if (
+      read.kind === "revoked" ||
+      read.kind === "missing" ||
+      read.kind === "forbidden"
+    ) {
+      return;
+    }
     if (read.kind === "ok" && read.value === "terminal") return;
     const delay =
       RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)];
@@ -101,14 +107,14 @@ async function followOne(
  * yet: holds its Cloud progress stream and publishes {@link DEPLOYMENTS_TOPIC}
  * to the tenant when its status or queue position changes. Idempotent, so
  * every read of a route calls it with the deployments it saw still running.
- * A follower stops once its deployment ended, the sign-in is refused or the
- * deployment is gone, after 2 hours, or on {@link stopFollowing}; a dropped
- * stream is opened again. At most 10 deployments per tenant are followed;
+ * A follower stops once its deployment ended, the sign-in is refused or not
+ * allowed to read it, or the deployment is gone, after 2 hours, or on
+ * {@link stopFollowing}; a dropped stream is opened again. At most 10 deployments per tenant are followed;
  * the others wait for a later read.
  */
 export function follow(
   tenantId: string,
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   deploymentIds: readonly string[],
 ): void {
   for (const deploymentId of deploymentIds) {

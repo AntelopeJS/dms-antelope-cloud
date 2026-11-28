@@ -22,7 +22,7 @@ import type {
 } from "@antelopejs/interface-dms/base/types/row-action";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { CONNECTION_TOPIC } from "../connection/announce";
-import { connections } from "../connection/store";
+import { readConnection } from "../connection/current";
 import * as actions from "../variables/actions";
 import * as content from "../variables/content";
 import { type DecidedAnswer, setDecided } from "../variables/decide";
@@ -185,7 +185,7 @@ export class VariablesPage extends PageController(
   declare tenantId: string;
 
   private async read(): Promise<VariablesRead> {
-    return readVariables(await connections().read(this.tenantId));
+    return readVariables(await readConnection(this.tenantId));
   }
 
   @Get(VARIABLES_ROUTES.status)

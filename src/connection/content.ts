@@ -91,11 +91,42 @@ function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
+const MANAGED_ACCESS_BANNERS = {
+  revoked: {
+    title: "AntelopeJS Cloud no longer accepts this environment's token",
+    description:
+      "Restart the development environment from AntelopeJS Cloud to get a new one. Publishing still pushes to GitHub, but can't show build status or manage environments.",
+  },
+  forbidden: {
+    title: "AntelopeJS Cloud does not allow this token here",
+    description:
+      "The token of a development environment reaches its own project only.",
+  },
+  missing: {
+    title: "AntelopeJS Cloud has no such project any more",
+    description:
+      "The project this development environment was made for is gone.",
+  },
+} as const;
+
+/** The banner of a connection AntelopeJS Cloud manages: one only when the cloud refuses what it gave. */
+function managedBanner(
+  access: CloudRead<unknown>["kind"] | undefined,
+): BannerContent | null {
+  if (access !== "revoked" && access !== "forbidden" && access !== "missing") {
+    return null;
+  }
+  return { tone: "warning", ...MANAGED_ACCESS_BANNERS[access] };
+}
+
 /** The call to action at the top of the page, `null` when there is none. */
 export function connectionBanner(
   view: ConnectionView,
   access: CloudRead<unknown>["kind"] | undefined,
 ): BannerContent | null {
+  if (view.state === "connected" && view.managed) {
+    return managedBanner(access);
+  }
   if (view.state === "disconnected") {
     return {
       tone: "primary",
@@ -184,9 +215,31 @@ export function guardAnswer(view: ConnectionView): GuardAnswer {
   };
 }
 
+const MANAGED_BY_CLOUD = "Managed by AntelopeJS Cloud";
+
+const MANAGED_ACCOUNT_ITEMS: KeyValueListItem[] = [
+  {
+    id: "account",
+    label: "Account",
+    value: MANAGED_BY_CLOUD,
+    detail:
+      "This DMS runs in an AntelopeJS Cloud development environment: nobody signs it in.",
+  },
+  {
+    id: "credentials",
+    label: "Credentials",
+    value: MANAGED_BY_CLOUD,
+    type: "status",
+    tone: "success",
+    detail:
+      "A token limited to this project, given by the environment. It is never stored and never sent to the browser.",
+  },
+];
+
 /** Who signed the workspace in, and how its token is kept. */
 export function accountItems(view: ConnectionView): KeyValueListItem[] {
   if (view.state !== "connected") return [];
+  if (view.managed) return MANAGED_ACCOUNT_ITEMS;
   return [
     { id: "connectedBy", label: "Connected by", value: view.connectedBy },
     {
@@ -207,9 +260,13 @@ export function accountItems(view: ConnectionView): KeyValueListItem[] {
   ];
 }
 
+const MANAGED_TOKEN_REFUSED =
+  "AntelopeJS Cloud refused this environment's token";
+
 const PROJECT_UNAVAILABLE = {
   revoked: "AntelopeJS Cloud refused the stored sign-in",
   missing: "AntelopeJS Cloud has no such project any more",
+  forbidden: "AntelopeJS Cloud does not allow this token here",
   unreachable: "AntelopeJS Cloud did not answer",
 } as const;
 
@@ -236,7 +293,10 @@ function projectItems(
         value: "Unavailable",
         type: "status",
         tone: "warning",
-        detail: PROJECT_UNAVAILABLE[project.kind],
+        detail:
+          view.managed && project.kind === "revoked"
+            ? MANAGED_TOKEN_REFUSED
+            : PROJECT_UNAVAILABLE[project.kind],
       },
     ];
   }
@@ -269,6 +329,7 @@ export function workspaceItems(
   project: CloudRead<CloudProject> | undefined,
 ): KeyValueListItem[] {
   if (view.state !== "connected") return [];
+  if (view.managed) return projectItems(view, project);
   const { id, name } = view.workspace;
   const workspace: KeyValueListItem = {
     id: "workspace",
@@ -348,7 +409,8 @@ export const NO_GITHUB_REMOTE: GuardFallback = {
 
 /** The Disconnect row of the danger zone, while a project is chosen. */
 export function disconnectBanner(view: ConnectionView): BannerContent | null {
-  if (view.state !== "connected" || view.projectId === null) return null;
+  if (view.state !== "connected" || view.managed) return null;
+  if (view.projectId === null) return null;
   return {
     tone: "warning",
     size: "sm",
@@ -375,7 +437,7 @@ export function disconnectBanner(view: ConnectionView): BannerContent | null {
 
 /** The Sign out row of the danger zone, while the workspace is signed in. */
 export function signOutBanner(view: ConnectionView): BannerContent | null {
-  if (view.state !== "connected") return null;
+  if (view.state !== "connected" || view.managed) return null;
   return {
     tone: "error",
     size: "sm",
@@ -412,11 +474,25 @@ const BLOCKED_PROJECT_DIALOGS = {
     title: "AntelopeJS Cloud did not list the projects",
     description: "Try again in a moment.",
   },
+  forbidden: {
+    title: "AntelopeJS Cloud does not allow this token here",
+    description: "This sign-in can't list the projects of the workspace.",
+  },
   unreachable: {
     title: "AntelopeJS Cloud did not answer",
     description: "Try again in a moment.",
   },
 } as const;
+
+/** The dialog the Choose project button would open on a connection AntelopeJS Cloud manages. */
+export function managedProjectDialog(): ConfirmDialogSerialized {
+  return serializeConfirmDialog({
+    title: MANAGED_BY_CLOUD,
+    description:
+      "The project of a development environment is the one AntelopeJS Cloud made it for.",
+    blocked: true,
+  });
+}
 
 /** The dialog the Choose project button opens: the workspace's projects. */
 export function projectDialog(

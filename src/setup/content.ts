@@ -27,6 +27,7 @@ import {
   type SetupStep,
   type StepStatus,
 } from "./steps";
+import { servicesPlanOf } from "./rollout";
 import { EXTRA_STAGES, type ExtraStage, type StoredSetup } from "./store";
 
 /** The routes of the First-run setup page, relative to it. */
@@ -292,7 +293,9 @@ function plannedOf({
   facts,
   setup,
 }: Pick<SetupState, "facts" | "setup">): Planned {
-  return setup?.project.kind === "new"
+  const managed =
+    facts.connection.state === "connected" && facts.connection.managed;
+  return servicesPlanOf(setup?.project, managed) === "give"
     ? { address: facts.address, dashboard: facts.dashboard }
     : { address: null, dashboard: null };
 }
@@ -444,6 +447,10 @@ const UNAVAILABLE = {
   missing: {
     title: "AntelopeJS Cloud did not say where projects go",
     description: "Try again in a moment.",
+  },
+  forbidden: {
+    title: "AntelopeJS Cloud does not allow this token here",
+    description: "Its access does not reach where projects go.",
   },
   unreachable: {
     title: "AntelopeJS Cloud did not answer",

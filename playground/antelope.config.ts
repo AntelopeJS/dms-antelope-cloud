@@ -25,6 +25,10 @@ export default defineConfig({
         repositoryPath:
           process.env.ANTELOPE_CLOUD_REPOSITORY ||
           resolve(__dirname, ".antelope/sandbox-repo"),
+        managed: {
+          token: process.env.ANTELOPE_CLOUD_TOKEN,
+          projectId: process.env.ANTELOPE_CLOUD_PROJECT_ID,
+        },
       },
     },
     /**

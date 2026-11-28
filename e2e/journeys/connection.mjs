@@ -1,7 +1,9 @@
 import { expect } from "@playwright/test";
 import { E2E_PROJECT, MOCK_CLOUD_ORIGIN } from "../stack.mjs";
 import {
+  managedMock,
   mock,
+  mockRequests,
   ownerName,
   ownerTab,
   repository,
@@ -9,6 +11,7 @@ import {
   signIn,
   step,
   valueOf,
+  withBackendEnvironment,
 } from "../support.mjs";
 
 /**
@@ -17,6 +20,42 @@ import {
  */
 
 const MOCK_HOST = new URL(MOCK_CLOUD_ORIGIN).host;
+const MANAGED_BY_CLOUD = "Managed by AntelopeJS Cloud";
+
+/**
+ * The cloud requests only the workspace's token may make: a token limited to
+ * one project is refused them, so a managed module never sends them.
+ */
+const WORKSPACE_REQUESTS = new Set([
+  "GET /api/cloud/projects/",
+  "POST /api/cloud/projects/",
+  "GET /api/cloud/onboarding/",
+]);
+
+/**
+ * Expects the Connection page to read as connected and managed: its project,
+ * and none of the actions of a signed-in workspace.
+ *
+ * @param {Page} page The owner's page
+ * @returns {Promise<void>}
+ */
+async function expectManagedConnection(page) {
+  await expect(valueOf(page, "Account")).toContainText(MANAGED_BY_CLOUD);
+  await expect(valueOf(page, "Credentials")).toContainText(MANAGED_BY_CLOUD);
+  await expect(valueOf(page, "Project")).toContainText("acme-shop");
+  await expect(valueOf(page, "Region")).toContainText("eu-central");
+  await expect(valueOf(page, "Workspace")).toBeHidden();
+  await expect(valueOf(page, "Connected by")).toBeHidden();
+  for (const name of [
+    "Connect",
+    "Cancel",
+    "Choose project",
+    "Disconnect",
+    "Sign out",
+  ]) {
+    await expect(page.getByRole("button", { name, exact: true })).toBeHidden();
+  }
+}
 
 /**
  * Chooses acme-shop and expects the project, its region and its GitHub remote.
@@ -251,6 +290,105 @@ export const journeys = [
           await expect(
             page.getByText("The code expired before it was approved"),
           ).toBeHidden();
+        },
+      );
+    },
+  },
+  {
+    id: "managed-development-environment",
+    title:
+      "a DMS in an AntelopeJS Cloud development environment is connected from its first start, and its first-run setup opens at Plan",
+    entryPoint:
+      "/modules/antelope-cloud/connection, ANTELOPE_CLOUD_TOKEN and ANTELOPE_CLOUD_PROJECT_ID",
+    async run(ctx) {
+      const tab = await ownerTab(ctx);
+      const { page } = tab;
+      const { MOCK_MANAGED_PROJECT_ID, MOCK_MANAGED_TOKEN } =
+        await managedMock();
+      const { GITHUB_REPOSITORY, newGitHubRepository } = await repository();
+
+      await withBackendEnvironment(
+        ctx,
+        {
+          ANTELOPE_CLOUD_TOKEN: MOCK_MANAGED_TOKEN,
+          ANTELOPE_CLOUD_PROJECT_ID: MOCK_MANAGED_PROJECT_ID,
+        },
+        async () => {
+          await step(
+            ctx,
+            "Connection reads connected and managed, with no sign-in to start or end",
+            async () => {
+              await newGitHubRepository(E2E_PROJECT);
+              await mock("reset");
+              await signIn(tab);
+              await sidebarLink(page, "Connection").click();
+              await expectManagedConnection(page);
+              await expect(
+                page.getByText("Not connected to AntelopeJS Cloud"),
+              ).toBeHidden();
+              await expect(page.getByText(MOCK_MANAGED_TOKEN)).toBeHidden();
+            },
+          );
+
+          await step(
+            ctx,
+            "the Overview leads to the first-run setup, which opens at Plan with the project and the origin repository chosen",
+            async () => {
+              await sidebarLink(page, "Overview").click();
+              await page
+                .getByRole("link", { name: "Open first-run setup" })
+                .click();
+              await expect(
+                page.getByText("Review the plan, then apply it"),
+              ).toBeVisible();
+              await expect(valueOf(page, "1 · Connect")).toContainText("Done");
+              await expect(valueOf(page, "1 · Connect")).toContainText(
+                MANAGED_BY_CLOUD,
+              );
+              await expect(valueOf(page, "2 · Project")).toContainText("Done");
+              await expect(valueOf(page, "3 · Repository")).toContainText(
+                "Done",
+              );
+              await expect(valueOf(page, "4 · Plan")).toContainText("Now");
+              await expect(valueOf(page, "Project")).toContainText("acme-shop");
+              await expect(valueOf(page, "Repository")).toContainText(
+                GITHUB_REPOSITORY,
+              );
+              await expect(
+                page.getByRole("button", { name: "Create a project" }),
+              ).toBeHidden();
+              expect(
+                (await mockRequests()).filter((request) =>
+                  WORKSPACE_REQUESTS.has(request),
+                ),
+              ).toEqual([]);
+            },
+          );
+
+          await step(
+            ctx,
+            "applying the plan finishes on the managed project and lands on the Overview",
+            async () => {
+              await page.getByRole("button", { name: "Apply plan" }).click();
+              const dialog = page.getByRole("dialog");
+              await expect(dialog.getByText("Apply the plan?")).toBeVisible();
+              await dialog.getByRole("button", { name: "Apply plan" }).click();
+              await expect(page).toHaveURL(
+                /\/modules\/antelope-cloud\/overview$/u,
+              );
+              await expect(valueOf(page, "Project")).toContainText("acme-shop");
+              await expect(
+                page.getByRole("link", { name: "Open first-run setup" }),
+              ).toBeHidden();
+              expect(
+                (await mockRequests()).filter(
+                  (request) =>
+                    WORKSPACE_REQUESTS.has(request) ||
+                    request === "POST /api/cloud/cli/device",
+                ),
+              ).toEqual([]);
+            },
+          );
         },
       );
     },

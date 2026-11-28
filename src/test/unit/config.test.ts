@@ -94,3 +94,51 @@ describe("promotionFollow option", () => {
     });
   }
 });
+
+describe("managed option", () => {
+  const MANAGED = { token: "managed-token", projectId: "prj-acme-shop" };
+
+  it("is not managed without the option, so a device sign-in stays the way in", () => {
+    assert.equal(parseConfig({ secretKey: SECRET_KEY }).managed, null);
+  });
+
+  for (const [label, managed] of [
+    ["an empty object", {}],
+    ["undefined values", { token: undefined, projectId: undefined }],
+    ["empty strings, as unset variables read", { token: "", projectId: "" }],
+    ["blank strings", { token: " ", projectId: "\n" }],
+  ] as const) {
+    it(`is not managed with ${label}, as a starter outside a development environment passes it`, () => {
+      assert.equal(
+        parseConfig({ secretKey: SECRET_KEY, managed }).managed,
+        null,
+      );
+    });
+  }
+
+  it("keeps both the token and the project, as a managed connection needs each", () => {
+    assert.deepEqual(
+      parseConfig({ secretKey: SECRET_KEY, managed: MANAGED }).managed,
+      MANAGED,
+    );
+  });
+
+  for (const managed of [
+    { token: MANAGED.token },
+    { projectId: MANAGED.projectId },
+    { token: MANAGED.token, projectId: "" },
+    { token: "", projectId: MANAGED.projectId },
+    { token: MANAGED.token, projectId: "  " },
+  ]) {
+    it(`rejects ${JSON.stringify(managed)} at startup, naming the option: half a connection would read as none`, () => {
+      assert.throws(
+        () => parseConfig({ secretKey: SECRET_KEY, managed }),
+        /managed/,
+      );
+    });
+  }
+
+  it("still needs a secretKey, so managed alone does not make the module run", () => {
+    assert.throws(() => parseConfig({ managed: MANAGED }), /secretKey/);
+  });
+});

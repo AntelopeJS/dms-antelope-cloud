@@ -1,8 +1,8 @@
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import { PROJECT_REFUSALS } from "../connection/actions";
 import { callCloud } from "../connection/cloud";
+import type { ActiveConnection } from "../connection/current";
 import { callOrRefuse, refuseCloud } from "../connection/refusals";
-import type { ConnectedConnection } from "../connection/store";
 import {
   type DashboardBuild,
   readDashboardBuild,
@@ -74,7 +74,7 @@ type AddressItem =
 type StageOutcome = Extract<RolloutItem, { step: "environment" }>["outcome"];
 
 async function applyStage(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   projectId: string,
   name: ExtraStage,
   existing: readonly EnvironmentDetail[],
@@ -109,7 +109,7 @@ export interface EnvironmentsApplied {
 }
 
 function listEnvironments(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   projectId: string,
 ): Promise<EnvironmentDetail[]> {
   return callOrRefuse(
@@ -125,7 +125,7 @@ function listEnvironments(
  * as it is.
  */
 async function openEnvironments(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   projectId: string,
   port: number,
   environments: readonly EnvironmentDetail[],
@@ -150,7 +150,7 @@ async function openEnvironments(
 }
 
 async function applyEnvironments(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   projectId: string,
   stages: readonly ExtraStage[],
   existing: readonly EnvironmentDetail[],
@@ -175,7 +175,7 @@ async function applyEnvironments(
  * it is otherwise.
  */
 async function applyDashboards(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   source: DashboardSource,
   environments: readonly EnvironmentDetail[],
   names: readonly string[],
@@ -204,7 +204,7 @@ interface Reach {
 
 /** The address of the app, then the dashboard, of each of `names`. */
 async function reachEnvironments(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   projectId: string,
   { port, dashboard }: Reach,
   environments: readonly EnvironmentDetail[],
@@ -234,7 +234,7 @@ async function reachEnvironments(
  * only for a plan that has stages, and writes only what a stage lacks.
  */
 async function reachStages(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   projectId: string,
   reach: Reach,
   { items }: EnvironmentsApplied,
@@ -306,7 +306,7 @@ function leftAsItIs({ address, dashboard }: RolloutPlan): RolloutItem[] {
  * project opens and creates nothing.
  */
 export async function applyRollout(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   projectId: string,
   stages: readonly ExtraStage[],
   plan: RolloutPlan,
@@ -334,15 +334,34 @@ export async function applyRollout(
 }
 
 /**
- * What the plan gives the project beside its environments: for one it
- * creates, the address its config allows and the dashboard its work tree
- * builds; nothing for one it links, which keeps the services it has.
+ * Whether the plan gives Production's services their address and dashboard
+ * (`give`), as for a project it creates or the project AntelopeJS Cloud made
+ * for a development environment, or leaves the services of a project it
+ * links as they are (`keep`).
+ */
+export type ServicesPlan = "give" | "keep";
+
+/**
+ * What the plan does with Production's services: it gives them to a project
+ * it creates and to the managed project, and keeps those of a project it links.
+ */
+export function servicesPlanOf(
+  draft: ProjectDraft | undefined,
+  managed: boolean,
+): ServicesPlan {
+  return draft?.kind === "new" || managed ? "give" : "keep";
+}
+
+/**
+ * What the plan gives the project beside its environments: when it gives
+ * the services, the address its config allows and the dashboard its work
+ * tree builds; nothing when it keeps them.
  */
 export async function rolloutPlan(
-  draft: ProjectDraft,
+  services: ServicesPlan,
   repository: string,
 ): Promise<RolloutPlan> {
-  if (draft.kind !== "new") return { address: null, dashboard: null };
+  if (services === "keep") return { address: null, dashboard: null };
   const [config, build] = await Promise.all([
     readProjectConfig(),
     readDashboardBuild(),

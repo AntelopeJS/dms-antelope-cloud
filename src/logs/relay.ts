@@ -6,7 +6,7 @@ import {
 } from "@antelopejs/cloud-sdk";
 import { z } from "zod";
 import { type CloudRead, readCloud } from "../connection/cloud";
-import type { ConnectedConnection } from "../connection/store";
+import type { ActiveConnection } from "../connection/current";
 
 const logLineSchema = z.object({
   at: z.string(),
@@ -42,7 +42,7 @@ type LogFrame =
 
 /** What one relay serves. The service was checked to be the project's before it opened. */
 export interface LogRelay {
-  readonly connection: ConnectedConnection;
+  readonly connection: ActiveConnection;
   readonly projectId: string;
   readonly environmentId: string;
   readonly serviceId: string;
@@ -170,6 +170,7 @@ const READ_ENDS: Readonly<
 > = {
   revoked: { kind: "status", status: "refused" },
   missing: { kind: "status", status: "not-deployed" },
+  forbidden: { kind: "status", status: "refused" },
   unreachable: null,
 };
 

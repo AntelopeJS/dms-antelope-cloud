@@ -10,7 +10,7 @@ import type {
   UnprovidedResource,
 } from "@antelopejs/cloud-sdk";
 import { z } from "zod";
-import type { Reply } from "./mock-cloud-api";
+import type { MockState, Reply } from "./mock-cloud-api";
 
 const TIERS = ["free", "hobby", "pro"] as const satisfies readonly AppTier[];
 const ENGINES = [
@@ -407,4 +407,49 @@ export const RESOURCE_ROUTES: ResourceRoute[] = [
     path: /^\/api\/cloud\/projects\/([^/]+)\/environments\/([^/]+)\/resource-plan\/apply$/,
     answer: apply,
   },
+];
+
+const NO_CONTENT: Reply = { status: 204 };
+
+/** The routes below `/__mock/` that set what the mock holds about databases: all are `POST`. */
+export const RESOURCE_CONTROL_ROUTES: [
+  string,
+  (state: MockState, body: string) => Reply,
+][] = [
+  [
+    "POST /__mock/resources",
+    (state, body) => {
+      const { environmentId, resources } =
+        resourceControlSchemas.resources.parse(JSON.parse(body));
+      state.resources.resources.set(environmentId, resources);
+      return NO_CONTENT;
+    },
+  ],
+  [
+    "POST /__mock/tier",
+    (state, body) => {
+      state.resources.tier = resourceControlSchemas.tier.parse(
+        JSON.parse(body),
+      ).tier;
+      return NO_CONTENT;
+    },
+  ],
+  [
+    "POST /__mock/catalog",
+    (state, body) => {
+      state.resources.catalog = resourceControlSchemas.catalog.parse(
+        JSON.parse(body),
+      ).entries;
+      return NO_CONTENT;
+    },
+  ],
+  [
+    "POST /__mock/apply-busy",
+    (state, body) => {
+      state.resources.busy = resourceControlSchemas.busy.parse(
+        JSON.parse(body),
+      ).busy;
+      return NO_CONTENT;
+    },
+  ],
 ];

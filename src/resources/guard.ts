@@ -37,6 +37,12 @@ const GUARD_TEXTS = {
     description: "Sign in again to read what runs for each environment.",
     icon: "i-ph-key",
   },
+  forbidden: {
+    title: "AntelopeJS Cloud does not allow this token here",
+    description:
+      "Its access does not cover what runs for this project's environments.",
+    icon: "i-ph-lock-key",
+  },
   unreachable: {
     title: "AntelopeJS Cloud did not answer",
     description: "Try again in a moment.",

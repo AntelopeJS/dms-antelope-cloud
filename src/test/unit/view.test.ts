@@ -59,11 +59,27 @@ describe("connection view", () => {
   it("shows a signed-in workspace and its project, without its token", () => {
     assert.deepEqual(toView(CONNECTED, CONNECTED_AT), {
       state: "connected",
+      managed: false,
       workspace: { id: "ws-acme", name: "Acme" },
       projectId: "prj-acme-shop",
       connectedBy: "Camille Laurent",
       connectedAt: CONNECTED_AT,
     });
+  });
+
+  it("shows a managed connection with its project and nothing a person signed in", () => {
+    assert.deepEqual(
+      toView(
+        {
+          _id: "tenant-a",
+          state: "connected",
+          managed: true,
+          projectId: "prj-acme-shop",
+        },
+        CONNECTED_AT,
+      ),
+      { state: "connected", managed: true, projectId: "prj-acme-shop" },
+    );
   });
 
   it("keeps the reason of a failed sign-in", () => {

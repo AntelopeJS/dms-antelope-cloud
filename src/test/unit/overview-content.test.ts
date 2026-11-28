@@ -8,15 +8,17 @@ import {
   pipelineItems,
   summaryItems,
 } from "../../overview/content";
+import { SETUP_PAGE_SLUG } from "../../pages/slugs";
 import { deployed, environment } from "../helpers/environments";
 
-const CONNECTED: ConnectionView = {
+const CONNECTED = {
   state: "connected",
+  managed: false,
   workspace: { id: "ws-acme", name: "Acme" },
   projectId: "prj-acme-shop",
   connectedBy: "Camille Laurent",
   connectedAt: new Date("2026-11-10T10:00:00Z"),
-};
+} as const satisfies ConnectionView;
 
 const ACME_SHOP: CloudRead<CloudProject> = {
   kind: "ok",
@@ -81,10 +83,10 @@ describe("Overview page content", () => {
   it("asks a signed-in workspace without a project to put it online, and says when AntelopeJS Cloud cannot be read", () => {
     assert.deepEqual(
       [
-        overviewBanner({ ...CONNECTED, projectId: null }, "ok")?.title,
-        overviewBanner(CONNECTED, "revoked")?.title,
-        overviewBanner(CONNECTED, "ok"),
-        overviewBanner({ state: "disconnected" }, "ok"),
+        overviewBanner({ ...CONNECTED, projectId: null }, "ok", false)?.title,
+        overviewBanner(CONNECTED, "revoked", false)?.title,
+        overviewBanner(CONNECTED, "ok", false),
+        overviewBanner({ state: "disconnected" }, "ok", false),
       ],
       [
         "Put this project online with AntelopeJS Cloud",
@@ -150,6 +152,24 @@ describe("Overview page content", () => {
         branch: "main",
       }),
       { remote: true },
+    );
+  });
+});
+
+describe("Overview banner of a managed connection", () => {
+  it("leads a managed connection to the first-run setup until its plan is applied, though its project is always chosen", () => {
+    const managed: ConnectionView = {
+      state: "connected",
+      managed: true,
+      projectId: "prj-acme-shop",
+    };
+
+    assert.deepEqual(
+      [
+        overviewBanner(managed, "ok", false)?.actions,
+        overviewBanner(managed, "ok", true),
+      ],
+      [[{ label: "Open first-run setup", to: SETUP_PAGE_SLUG }], null],
     );
   });
 });

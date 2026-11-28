@@ -2,6 +2,7 @@ import type { CloudApi, EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import { serializeConfirmDialog } from "@antelopejs/interface-dms/base/confirm-dialog";
 import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { announceProject } from "../connection/announce";
+import { readConnection } from "../connection/current";
 import {
   badRequest,
   callOrRefuse,
@@ -12,7 +13,6 @@ import {
   refuse,
   unprocessable,
 } from "../connection/refusals";
-import { connections } from "../connection/store";
 import {
   apiHttpPort,
   type ProjectConfig,
@@ -183,7 +183,7 @@ export async function giveAddress(
   tenantId: string,
   environmentId: string,
 ): Promise<void> {
-  const stored = await connections().read(tenantId);
+  const stored = await readConnection(tenantId);
   if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
   const { projectId } = stored;
   if (projectId === null) throw refuse(NO_PROJECT);

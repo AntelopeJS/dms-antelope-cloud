@@ -22,7 +22,7 @@ import {
 import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { PROJECT_TOPICS } from "../connection/announce";
-import { connections, type StoredConnection } from "../connection/store";
+import { readConnection, type CurrentConnection } from "../connection/current";
 import { toView } from "../connection/view";
 import {
   addDashboard,
@@ -192,7 +192,7 @@ const NEW_ENVIRONMENT: PageHeaderButton = {
   },
   confirm: { from: environmentsRoute(ENVIRONMENTS_ROUTES.newDialog) },
   availability: async ({ tenantId }) => {
-    const view = toView(await connections().read(tenantId), new Date());
+    const view = toView(await readConnection(tenantId), new Date());
     return projectReadiness(view).ready ? undefined : { hidden: true };
   },
 };
@@ -229,8 +229,8 @@ export class EnvironmentsPage extends PageController(
   /** The DMS workspace of the request, bound by the page's registration. */
   declare tenantId: string;
 
-  private stored(): Promise<StoredConnection | undefined> {
-    return connections().read(this.tenantId);
+  private stored(): Promise<CurrentConnection | undefined> {
+    return readConnection(this.tenantId);
   }
 
   @Get(ENVIRONMENTS_ROUTES.state)

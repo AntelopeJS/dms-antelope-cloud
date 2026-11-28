@@ -5,7 +5,7 @@ import type {
 import { cloudSettings } from "../config";
 import { announceProject } from "../connection/announce";
 import { type CloudRead, readCloud } from "../connection/cloud";
-import { connections } from "../connection/store";
+import { readConnection } from "../connection/current";
 
 /** What a follower checks each read of the environment it follows against. */
 export interface FollowedPromotion {
@@ -39,7 +39,13 @@ export function followNext(
   promotion: FollowedPromotion,
   now: number,
 ): "follow" | "stop" {
-  if (read.kind === "revoked" || read.kind === "missing") return "stop";
+  if (
+    read.kind === "revoked" ||
+    read.kind === "missing" ||
+    read.kind === "forbidden"
+  ) {
+    return "stop";
+  }
   if (now >= promotion.deadline) return "stop";
   if (read.kind === "unreachable") return "follow";
   const { serving, target } = read.value;
@@ -67,7 +73,7 @@ function isFollowed(follower: Follower): boolean {
 async function readFollowed(
   follower: Follower,
 ): Promise<CloudRead<EnvironmentDetail>> {
-  const stored = await connections().read(follower.tenantId);
+  const stored = await readConnection(follower.tenantId);
   if (stored?.state !== "connected" || stored.projectId === null) {
     return MISSING;
   }

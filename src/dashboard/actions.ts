@@ -3,6 +3,7 @@ import { serializeConfirmDialog } from "@antelopejs/interface-dms/base/confirm-d
 import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { announceProject } from "../connection/announce";
 import { readCloud } from "../connection/cloud";
+import { readConnection } from "../connection/current";
 import {
   callOrRefuse,
   conflict,
@@ -10,7 +11,6 @@ import {
   refuse,
 } from "../connection/refusals";
 import { readPublishedRepository } from "../connection/repository";
-import { connections } from "../connection/store";
 import { environmentLabel } from "../environments/pipeline";
 import {
   DASHBOARD_DOCKERFILE,
@@ -51,7 +51,7 @@ export async function readDashboards(
   environments: readonly EnvironmentDetail[],
 ): Promise<Dashboards> {
   const [stored, build] = await Promise.all([
-    connections().read(tenantId),
+    readConnection(tenantId),
     readDashboardBuild(),
   ]);
   const projectId = stored?.state === "connected" ? stored.projectId : null;
@@ -122,7 +122,7 @@ export async function addDashboard(
   tenantId: string,
   environmentId: string,
 ): Promise<void> {
-  const stored = await connections().read(tenantId);
+  const stored = await readConnection(tenantId);
   if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
   const { projectId } = stored;
   if (projectId === null) throw refuse(NO_PROJECT);
