@@ -60,6 +60,10 @@ import type {
   MockServiceNetwork,
 } from "./mock-cloud-service-settings";
 import {
+  type MockServiceVolume,
+  VOLUME_CONTROL_ROUTES,
+} from "./mock-cloud-volumes";
+import {
   cloudProjects,
   DEFAULT_GRANTED_REPOSITORIES,
   environmentDetail,
@@ -74,6 +78,7 @@ export type {
   MockProject,
 } from "./mock-cloud-api";
 export type { MockEnvironmentInput } from "./mock-cloud-environment-controls";
+export type { MockServiceVolume } from "./mock-cloud-volumes";
 export type {
   DockerfileAnswers,
   MockService,
@@ -94,7 +99,8 @@ export type {
  * `{ environmentId, resources }`, `POST /__mock/tier` takes `{ tier }`,
  * `POST /__mock/catalog` takes `{ entries }`, `POST /__mock/apply-busy`
  * takes `{ busy }`, `GET /__mock/variables` answers the variables with their
- * values and `POST /__mock/variables` replaces them, `POST /__mock/environments` takes
+ * values and `POST /__mock/variables` replaces them, `GET /__mock/volumes`
+ * answers the volume each service mounts, `POST /__mock/environments` takes
  * `{ projectId, environments }`, `POST /__mock/plan` takes
  * `{ environmentsPerProject }`, `POST /__mock/github` takes
  * `{ repositories }`, `POST /__mock/fail-next-build` calls
@@ -193,6 +199,14 @@ export interface MockCloud {
   servicesOf(projectId: string): MockService[];
   /** How each service of a project's environments is reached, in order. */
   networkOf(projectId: string): MockServiceNetwork[];
+  /** The volume each service of a project's environments mounts, in order: `null` for none. */
+  volumesOf(projectId: string): MockServiceVolume[];
+  /**
+   * Refuses every volume attached to a service with this error code, as
+   * AntelopeJS Cloud does past the plan's volume limits; `null` accepts them
+   * again.
+   */
+  refuseVolumes(code: string | null): void;
   /**
    * Refuses every opening of a service to the internet with this error code,
    * as AntelopeJS Cloud does for an address another service holds; `null`
@@ -313,6 +327,7 @@ const CONTROL_ROUTES = new Map<
     },
   ],
   ...VARIABLE_CONTROL_ROUTES,
+  ...VOLUME_CONTROL_ROUTES,
   ...RESOURCE_CONTROL_ROUTES,
   ...MANAGED_CONTROL_ROUTES,
   [
@@ -428,6 +443,8 @@ function environmentMethods(
   | "networkOf"
   | "refuseExposure"
   | "answerDockerfiles"
+  | "volumesOf"
+  | "refuseVolumes"
 > {
   return {
     setEnvironments(projectId, environments) {
@@ -483,6 +500,19 @@ function environmentMethods(
     },
     refuseExposure(code) {
       state.network.exposureRefusal = code;
+    },
+    volumesOf(projectId) {
+      return (projectOf(state, projectId)?.environments ?? []).flatMap(
+        ({ name, services }) =>
+          services.map((service) => ({
+            environment: name,
+            service: service.name,
+            volume: state.network.volumes.get(service.id) ?? null,
+          })),
+      );
+    },
+    refuseVolumes(code) {
+      state.network.volumeRefusal = code;
     },
     answerDockerfiles(answers) {
       state.network.dockerfileAnswers = answers;

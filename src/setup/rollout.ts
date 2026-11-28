@@ -22,6 +22,8 @@ import {
 } from "../environments/address";
 import { defaultBranch } from "../environments/pipeline";
 import { readProjectConfig } from "../variables/project-config";
+import { type AppStorage, appStorageOf } from "./storage";
+import { giveAppVolume, VOLUME_REFUSALS, type VolumeOutcome } from "./volume";
 import type { ExtraStage, ProjectDraft } from "./store";
 
 const ENVIRONMENT_LIMIT = "cloud.errors.limits.environments_per_project";
@@ -39,7 +41,30 @@ export type RolloutItem =
       outcome: "created" | "existing" | "not_on_plan";
     }
   | AddressItem
-  | DashboardItem;
+  | DashboardItem
+  | StorageItem;
+
+/**
+ * What applying the plan did about the volume the app keeps its files on:
+ * for each environment, that its app got one or had one at `mountPath`, or
+ * why it has none, `key` being the variable to point at one; or, once for
+ * the project, that no `envOverrides` variable feeds the folder the files go
+ * to, so the volume has nothing to point at it.
+ */
+export type StorageItem =
+  | {
+      step: "storage";
+      name: string;
+      outcome: "attached" | "existing";
+      mountPath: string;
+    }
+  | {
+      step: "storage";
+      name: string;
+      outcome: "not_on_plan" | "not_one_app";
+      key: string | null;
+    }
+  | { step: "storage"; outcome: "no_variable" };
 
 /**
  * What applying the plan did about the dashboard of the project: for each
@@ -194,19 +219,65 @@ async function applyDashboards(
   return items;
 }
 
+function storageItem(
+  name: string,
+  outcome: VolumeOutcome,
+  key: string | null,
+): StorageItem {
+  return outcome.kind === "attached" || outcome.kind === "existing"
+    ? {
+        step: "storage",
+        name,
+        outcome: outcome.kind,
+        mountPath: outcome.mountPath,
+      }
+    : { step: "storage", name, outcome: outcome.kind, key };
+}
+
+/**
+ * Gives the app of each of `names` that `environments` lists the volume its
+ * files go to, unless it has one.
+ *
+ * @param key The variable that points the files at a folder of it
+ */
+async function applyVolumes(
+  connection: ActiveConnection,
+  projectId: string,
+  key: string | null,
+  environments: readonly EnvironmentDetail[],
+  names: readonly string[],
+): Promise<StorageItem[]> {
+  const items: StorageItem[] = [];
+  for (const environment of environments) {
+    if (!names.includes(environment.name)) continue;
+    const outcome = await callOrRefuse(
+      connection,
+      (api) => giveAppVolume(api, projectId, environment),
+      VOLUME_REFUSALS,
+    );
+    items.push(storageItem(environment.name, outcome, key));
+  }
+  return items;
+}
+
 /** What a rollout gives the services of each environment it reaches. */
 interface Reach {
   /** The port the app is opened on, `null` to leave the apps as they are. */
   readonly port: number | null;
   /** What the dashboard is created from, `null` to create none. */
   readonly dashboard: DashboardSource | null;
+  /**
+   * The app gets a volume for its files, `key` being the variable that points
+   * them at it; `null` to give none.
+   */
+  readonly volume: { readonly key: string | null } | null;
 }
 
-/** The address of the app, then the dashboard, of each of `names`. */
+/** The address of the app, its volume, then the dashboard, of each of `names`. */
 async function reachEnvironments(
   connection: ActiveConnection,
   projectId: string,
-  { port, dashboard }: Reach,
+  { port, dashboard, volume }: Reach,
   environments: readonly EnvironmentDetail[],
   names: readonly string[],
 ): Promise<RolloutItem[]> {
@@ -220,11 +291,21 @@ async function reachEnvironments(
           environments,
           names,
         );
+  const volumes =
+    volume === null
+      ? []
+      : await applyVolumes(
+          connection,
+          projectId,
+          volume.key,
+          environments,
+          names,
+        );
   const dashboards =
     dashboard === null
       ? []
       : await applyDashboards(connection, dashboard, environments, names);
-  return [...opened, ...dashboards];
+  return [...opened, ...volumes, ...dashboards];
 }
 
 /**
@@ -246,7 +327,8 @@ async function reachStages(
       ? [item.name]
       : [],
   );
-  const reachesNothing = reach.port === null && reach.dashboard === null;
+  const reachesNothing =
+    reach.port === null && reach.dashboard === null && reach.volume === null;
   if (stages.length === 0 || reachesNothing) return [];
   return reachEnvironments(
     connection,
@@ -266,12 +348,15 @@ export interface RolloutPlan {
     readonly build: DashboardBuild;
     readonly repository: string;
   } | null;
+  /** What its app keeps its files on, `null` for a project the plan links. */
+  readonly storage: AppStorage | null;
 }
 
 function reachOf(projectId: string, plan: RolloutPlan): Reach {
-  const { address, dashboard } = plan;
+  const { address, dashboard, storage } = plan;
   return {
     port: address?.kind === "public" ? address.port : null,
+    volume: storage?.kind === "local_disk" ? { key: storage.key } : null,
     dashboard:
       dashboard?.build.kind === "public"
         ? {
@@ -283,8 +368,15 @@ function reachOf(projectId: string, plan: RolloutPlan): Reach {
   };
 }
 
-/** Why the plan gave the app no address or created no dashboard, once for the project. */
-function leftAsItIs({ address, dashboard }: RolloutPlan): RolloutItem[] {
+/**
+ * Why the plan gave the app no address, created no dashboard, or has no
+ * variable to point the app's files at its volume, once for the project.
+ */
+function leftAsItIs({
+  address,
+  dashboard,
+  storage,
+}: RolloutPlan): RolloutItem[] {
   const items: RolloutItem[] = [];
   if (address !== null && address.kind !== "public") {
     items.push({ step: "address", outcome: address.kind });
@@ -293,14 +385,19 @@ function leftAsItIs({ address, dashboard }: RolloutPlan): RolloutItem[] {
     const { kind: outcome, port } = dashboard.build;
     items.push({ step: "dashboard", outcome, port });
   }
+  if (storage?.kind === "local_disk" && storage.key === null) {
+    items.push({ step: "storage", outcome: "no_variable" });
+  }
   return items;
 }
 
 /**
- * The environments of the plan, their addresses and their dashboard:
- * Production's app is opened on the plan's port first, then Production gets
- * the dashboard, then each chosen stage is created with the services of
- * Production, and a stage still without an address or a dashboard gets one.
+ * The environments of the plan, their addresses, the app's volume and their
+ * dashboard: Production's app is opened on the plan's port first, then gets
+ * the volume its files go to when the project keeps them on its disk, then
+ * Production gets the dashboard, then each chosen stage is created with the
+ * services of Production, their volume declared empty, and a stage still
+ * without an address, a volume or a dashboard gets one.
  * With no port to open the apps on, or a dashboard AntelopeJS Cloud cannot
  * run, the rest is done and the reason is reported once; a plan that links a
  * project opens and creates nothing.
@@ -361,7 +458,9 @@ export async function rolloutPlan(
   services: ServicesPlan,
   repository: string,
 ): Promise<RolloutPlan> {
-  if (services === "keep") return { address: null, dashboard: null };
+  if (services === "keep") {
+    return { address: null, dashboard: null, storage: null };
+  }
   const [config, build] = await Promise.all([
     readProjectConfig(),
     readDashboardBuild(),
@@ -369,5 +468,6 @@ export async function rolloutPlan(
   return {
     address: appAddressOf(config),
     dashboard: build === null ? null : { build, repository },
+    storage: appStorageOf(config),
   };
 }

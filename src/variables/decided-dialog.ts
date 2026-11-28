@@ -14,8 +14,10 @@ import { unavailableDialog } from "./dialogs";
 import type { EnvironmentDecided, VariablesRead } from "./read";
 
 const ICONS = {
-  address: "i-ph-globe",
+  app_address: "i-ph-globe",
+  dashboard_address: "i-ph-globe",
   fixed: "i-ph-plus",
+  volume: "i-ph-hard-drives",
   secret: "i-ph-lock-key",
   setupToken: "i-ph-key",
   left: "i-ph-pencil-simple",
@@ -24,6 +26,8 @@ const ICONS = {
 /** Why a variable is left to the person, as the end of its line. */
 const LEFT: Record<LeftReason, string> = {
   yours: "yours to set, on its row",
+  app_needs_volume:
+    "the app can't start until this names a folder on a persistent, writable volume: add a volume to the app in its service settings on AntelopeJS Cloud, then set this to a folder on it",
   resources:
     "a database of the environment publishes it: connect it on the Resources page",
   app_has_no_address:
@@ -65,7 +69,7 @@ function setRow(
   const { content } = planned;
   if (content.kind === "plain") {
     return {
-      icon: content.from === "fixed" ? ICONS.fixed : ICONS.address,
+      icon: ICONS[content.from],
       label: `${line(planned)}: ${content.value}`,
     };
   }

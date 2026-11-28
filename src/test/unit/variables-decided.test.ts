@@ -53,6 +53,7 @@ function facts(over: Partial<DecidedFacts> = {}): DecidedFacts {
     app: API,
     dashboard: DASHBOARD,
     expectsDashboard: true,
+    appVolume: null,
     held: new Set(),
     followable: new Set(),
     ...over,
@@ -93,13 +94,14 @@ describe("the values AntelopeJS Cloud can decide", () => {
       "api DMS_CLIENT_BASE_URL = https://acme-dashboard.example.test",
       "api DMS_CLIENT_IP_HEADER = X-Client-IP",
       "api JWT_SECRET secret of svc-api JWT_SECRET",
-      "api DMS_HTML_RENDER_SECRET secret of svc-api DMS_HTML_RENDER_SECRET",
+      "api DMS_HTML_RENDER_SECRET secret of html_render",
       "api DMS_BOOTSTRAP_SECRET secret of bootstrap",
       "api AUTH_JWT_SECRET secret of svc-api AUTH_JWT_SECRET",
       "dashboard DMS_API_BASE_URL = https://acme.example.test",
       "dashboard DMS_CLIENT_BASE_URL = https://acme-dashboard.example.test",
       "dashboard DMS_SESSION_SECRET secret of svc-dashboard DMS_SESSION_SECRET",
       "dashboard DMS_BOOTSTRAP_SECRET secret of bootstrap",
+      "dashboard DMS_HTML_RENDER_SECRET secret of html_render",
       "dashboard DMS_CLIENT_IP_HEADER = X-Client-IP",
       "api DMS_SETUP_TOKEN setup token",
     ]);
@@ -222,6 +224,26 @@ describe("the values AntelopeJS Cloud leaves to the person", () => {
     );
   });
 
+  it("points the folder of file-storage-local at the app's volume, and leaves it as one the app needs a volume for while it has none", () => {
+    const files = parseProjectConfig({
+      modules: { files: npm("@antelopejs/file-storage-local") },
+      envOverrides: {
+        FILE_STORAGE_PATH: "modules.files.config.storagePath",
+        FILE_STORAGE_URL: "modules.files.config.baseUrl",
+      },
+    });
+    const withVolume = planDecided(facts({ appVolume: "/data/files" }), files);
+    const without = planDecided(facts(), files);
+
+    assert.deepEqual(sets(withVolume).slice(0, 1), [
+      "api FILE_STORAGE_PATH = /data/files",
+    ]);
+    assert.deepEqual(left(without).slice(0, 2), [
+      "api FILE_STORAGE_PATH app_needs_volume",
+      "api FILE_STORAGE_URL yours",
+    ]);
+  });
+
   it("leaves a variable a database of the environment publishes to the Resources page", () => {
     const plan = planDecided(
       facts({
@@ -297,6 +319,27 @@ describe("the secrets AntelopeJS Cloud generates once", () => {
       [],
       ["dashboard DMS_BOOTSTRAP_SECRET yours"],
     ]);
+  });
+
+  it("generates each shared secret apart: one a service holds leaves the other generated for both", () => {
+    const plan = planDecided(
+      facts({ held: new Set(["svc-dashboard DMS_BOOTSTRAP_SECRET"]) }),
+      DMS,
+    );
+
+    assert.deepEqual(
+      [
+        sets(plan).filter((one) => one.includes("DMS_HTML_RENDER_SECRET")),
+        left(plan).filter((one) => one.includes("_SECRET")),
+      ],
+      [
+        [
+          "api DMS_HTML_RENDER_SECRET secret of html_render",
+          "dashboard DMS_HTML_RENDER_SECRET secret of html_render",
+        ],
+        ["api DMS_BOOTSTRAP_SECRET shared_held"],
+      ],
+    );
   });
 
   it("generates the setup token for the app of a DMS that holds none, and for no other project", () => {

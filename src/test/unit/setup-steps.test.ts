@@ -52,6 +52,7 @@ const READY: SetupFacts = {
   appliedTo: null,
   address: { kind: "public", port: 5010 },
   dashboard: null,
+  storage: { kind: "none" },
 };
 
 const APPLIED: SetupFacts = {

@@ -9,6 +9,7 @@ import {
   projectOf,
 } from "./mock-cloud-environments";
 import { openAddress, type ServiceRoute } from "./mock-cloud-services";
+import { settingsVolumes, VOLUME_LIMITS } from "./mock-cloud-volumes";
 
 /**
  * How the mock answers what builds a service: its Dockerfile, as AntelopeJS
@@ -107,7 +108,8 @@ function settings(state: MockState, serviceId: string): Reply {
         replicaLimit: 1,
         pricing: null,
       },
-      volumeLimits: { minGb: 1, maxGb: 10, removedRetentionDays: 7 },
+      volumes: settingsVolumes(state, serviceId),
+      volumeLimits: VOLUME_LIMITS,
     },
   };
 }

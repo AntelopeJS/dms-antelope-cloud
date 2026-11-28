@@ -32,6 +32,7 @@ import {
   SETTINGS_ROUTES,
 } from "./mock-cloud-service-settings";
 import { type NetworkState, SERVICE_ROUTES } from "./mock-cloud-services";
+import { VOLUME_ROUTES } from "./mock-cloud-volumes";
 
 const healthAnswerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ok"), revision: z.string().nullable() }),
@@ -475,6 +476,7 @@ const ROUTES = [
     ...BUILD_LOG_ROUTES,
     ...SERVICE_ROUTES,
     ...SETTINGS_ROUTES,
+    ...VOLUME_ROUTES,
   ].map(signedInRoute),
 ];
 

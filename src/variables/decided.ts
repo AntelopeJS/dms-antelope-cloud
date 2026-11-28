@@ -3,6 +3,7 @@ import {
   DASHBOARD_VARIABLES,
   SETUP_TOKEN_VARIABLE,
 } from "../dashboard/variables";
+import { FILE_STORAGE_PACKAGE } from "../setup/storage";
 import { variableKeySchema } from "./model";
 import { moduleKeysOf, type ProjectConfig } from "./project-config";
 
@@ -13,17 +14,23 @@ const MODULE_PATH = /^modules\.([^.]+)\.config\.(.+)$/;
 /** The header AntelopeJS Cloud's gateway overwrites with the client's address. */
 const CLIENT_IP_HEADER = "X-Client-IP";
 /**
- * The group of the one secret the API and the dashboard must hold the same
- * value of: the variables of this group get one generated value.
+ * A secret the API and the dashboard must hold the same value of: the
+ * variables of one group get one generated value.
  */
-const SHARED_SECRET_GROUP = "bootstrap";
+type SharedGroup = "bootstrap" | "html_render";
 
-/** What AntelopeJS Cloud can feed a config path with. */
+const SHARED_GROUPS: readonly SharedGroup[] = ["bootstrap", "html_render"];
+
+/**
+ * What AntelopeJS Cloud can feed a config path with. A secret is one
+ * service's own (`shared: null`), or one of a {@link SharedGroup}.
+ */
 type Decision =
   | { readonly kind: "app_address" }
   | { readonly kind: "dashboard_address" }
   | { readonly kind: "fixed"; readonly value: string }
-  | { readonly kind: "secret"; readonly shared: boolean };
+  | { readonly kind: "secret"; readonly shared: SharedGroup | null }
+  | { readonly kind: "volume_folder" };
 
 /**
  * The config paths whose value AntelopeJS Cloud can decide, by the npm
@@ -45,14 +52,18 @@ const DECIDED_PATHS: ReadonlyMap<
     new Map<string, Decision>([
       ["clientBaseUrl", { kind: "dashboard_address" }],
       ["auth.clientIpHeader", { kind: "fixed", value: CLIENT_IP_HEADER }],
-      ["auth.jwtSecret", { kind: "secret", shared: false }],
-      ["htmlRender.serviceSecret", { kind: "secret", shared: false }],
-      ["frontend.bootstrapSecret", { kind: "secret", shared: true }],
+      ["auth.jwtSecret", { kind: "secret", shared: null }],
+      ["htmlRender.serviceSecret", { kind: "secret", shared: "html_render" }],
+      ["frontend.bootstrapSecret", { kind: "secret", shared: "bootstrap" }],
     ]),
   ],
   [
     AUTH_JWT_PACKAGE,
-    new Map<string, Decision>([["secret", { kind: "secret", shared: false }]]),
+    new Map<string, Decision>([["secret", { kind: "secret", shared: null }]]),
+  ],
+  [
+    FILE_STORAGE_PACKAGE,
+    new Map<string, Decision>([["storagePath", { kind: "volume_folder" }]]),
   ],
 ]);
 
@@ -103,6 +114,8 @@ export interface DecidedFacts {
   readonly dashboard: DecidedService | null;
   /** Whether the project builds a dashboard, so that one is to come where none runs. */
   readonly expectsDashboard: boolean;
+  /** Where its app mounts its volume, `null` when it has none. */
+  readonly appVolume: string | null;
   /** What its services hold, as `<serviceId> <key>`. */
   readonly held: ReadonlySet<string>;
   /**
@@ -122,7 +135,7 @@ type PlannedContent =
   | {
       readonly kind: "plain";
       readonly value: string;
-      readonly from: "app_address" | "dashboard_address" | "fixed";
+      readonly from: "app_address" | "dashboard_address" | "fixed" | "volume";
     }
   | { readonly kind: "secret"; readonly group: string }
   | { readonly kind: "setup_token" };
@@ -141,11 +154,13 @@ export interface PlannedValue {
  * it and the Resources page connects it (`resources`), the app or the
  * dashboard it is the address of has none yet, the other service already
  * holds the shared secret, whose value nobody can read back
- * (`shared_held`), or the dashboard that shares it does not exist yet
- * (`dashboard_first`).
+ * (`shared_held`), the dashboard that shares it does not exist yet
+ * (`dashboard_first`), or it names a folder of a persistent volume the app
+ * has to be given first (`app_needs_volume`).
  */
 export type LeftReason =
   | "yours"
+  | "app_needs_volume"
   | "resources"
   | "app_has_no_address"
   | "dashboard_has_no_address"
@@ -198,8 +213,15 @@ function appWants(facts: DecidedFacts, config: ProjectConfig): Wanted[] {
 const DASHBOARD_DECISIONS: readonly (readonly [string, Decision])[] = [
   [DASHBOARD_VARIABLES.apiBaseUrl, { kind: "app_address" }],
   [DASHBOARD_VARIABLES.clientBaseUrl, { kind: "dashboard_address" }],
-  [DASHBOARD_VARIABLES.sessionSecret, { kind: "secret", shared: false }],
-  [DASHBOARD_VARIABLES.bootstrapSecret, { kind: "secret", shared: true }],
+  [DASHBOARD_VARIABLES.sessionSecret, { kind: "secret", shared: null }],
+  [
+    DASHBOARD_VARIABLES.bootstrapSecret,
+    { kind: "secret", shared: "bootstrap" },
+  ],
+  [
+    DASHBOARD_VARIABLES.htmlRenderSecret,
+    { kind: "secret", shared: "html_render" },
+  ],
   [CLIENT_IP_VARIABLE, { kind: "fixed", value: CLIENT_IP_HEADER }],
 ];
 
@@ -213,51 +235,52 @@ function dashboardWants(facts: DecidedFacts): Wanted[] {
   );
 }
 
-function feedsSharedSecret(
-  config: ProjectConfig,
-  paths: readonly string[],
-): boolean {
-  const decision = decisionOf(config, paths);
-  return decision?.kind === "secret" && decision.shared;
-}
-
-function isShared({ decision }: Wanted): boolean {
-  return decision?.kind === "secret" && decision.shared;
+function sharesIn(decision: Decision | null, group: SharedGroup): boolean {
+  return decision?.kind === "secret" && decision.shared === group;
 }
 
 /**
- * Why the shared secret cannot be generated now, `null` when it can. It is
- * generated only for the app and the dashboard together: nobody can read a
- * secret back, so a value one of them got alone could never be given to the
- * other. One that holds it, a dashboard that does not run yet, or an app no
- * `envOverrides` entry hands it to, leaves it to the person.
+ * Why the secret of `group` cannot be generated now, `null` when it can. It
+ * is generated only for the app and the dashboard together: nobody can read
+ * a secret back, so a value one of them got alone could never be given to
+ * the other. One that holds it, a dashboard that does not run yet, or an app
+ * no `envOverrides` entry hands it to, leaves it to the person.
  */
 function sharedObstacle(
   facts: DecidedFacts,
   config: ProjectConfig,
   wanted: readonly Wanted[],
+  group: SharedGroup,
 ): LeftReason | null {
   const { app, dashboard } = facts;
   const appHolds =
     app !== null &&
     Object.entries(config.envOverrides).some(
       ([key, paths]) =>
-        isHeld(facts, app, key) && feedsSharedSecret(config, paths),
+        isHeld(facts, app, key) && sharesIn(decisionOf(config, paths), group),
     );
   const dashboardHolds =
     dashboard !== null &&
-    isHeld(facts, dashboard, DASHBOARD_VARIABLES.bootstrapSecret);
+    DASHBOARD_DECISIONS.some(
+      ([key, decision]) =>
+        sharesIn(decision, group) && isHeld(facts, dashboard, key),
+    );
   if (appHolds || dashboardHolds) return "shared_held";
   if (dashboard === null) {
     return facts.expectsDashboard ? "dashboard_first" : "yours";
   }
   const sharers = new Set(
-    wanted.filter(isShared).map(({ service }) => service.id),
+    wanted
+      .filter(({ decision }) => sharesIn(decision, group))
+      .map(({ service }) => service.id),
   );
   return app !== null && sharers.has(app.id) && sharers.has(dashboard.id)
     ? null
     : "yours";
 }
+
+/** Why each shared secret cannot be generated now, `null` for one that can. */
+type SharedObstacles = ReadonlyMap<SharedGroup, LeftReason | null>;
 
 type Planned =
   | { readonly content: PlannedContent }
@@ -297,7 +320,7 @@ function dashboardAddress({
 function plannedFor(
   { service, key, decision }: Wanted,
   facts: DecidedFacts,
-  shared: LeftReason | null,
+  shared: SharedObstacles,
 ): Planned {
   if (decision === null) {
     return {
@@ -308,17 +331,23 @@ function plannedFor(
   }
   if (decision.kind === "app_address") return appAddress(facts);
   if (decision.kind === "dashboard_address") return dashboardAddress(facts);
+  if (decision.kind === "volume_folder") {
+    return facts.appVolume === null
+      ? { reason: "app_needs_volume" }
+      : { content: { kind: "plain", value: facts.appVolume, from: "volume" } };
+  }
   if (decision.kind === "fixed") {
     return {
       content: { kind: "plain", value: decision.value, from: "fixed" },
     };
   }
-  if (!decision.shared) {
+  if (decision.shared === null) {
     return { content: { kind: "secret", group: `${service.id} ${key}` } };
   }
-  return shared === null
-    ? { content: { kind: "secret", group: SHARED_SECRET_GROUP } }
-    : { reason: shared };
+  const obstacle = shared.get(decision.shared) ?? null;
+  return obstacle === null
+    ? { content: { kind: "secret", group: decision.shared } }
+    : { reason: obstacle };
 }
 
 /** The setup token of a DMS whose app does not hold one yet. */
@@ -353,7 +382,12 @@ export function planDecided(
   config: ProjectConfig,
 ): DecidedPlan {
   const wants = [...appWants(facts, config), ...dashboardWants(facts)];
-  const shared = sharedObstacle(facts, config, wants);
+  const shared: SharedObstacles = new Map(
+    SHARED_GROUPS.map((group) => [
+      group,
+      sharedObstacle(facts, config, wants, group),
+    ]),
+  );
   const sets: PlannedValue[] = [];
   const left: LeftValue[] = [];
   for (const wanted of wants) {

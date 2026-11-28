@@ -253,6 +253,7 @@ describe("variables model in an environment that runs a dashboard", () => {
       "dashboard DMS_BOOTSTRAP_SECRET m.svc-dashboard.DMS_BOOTSTRAP_SECRET",
       "api DMS_CLIENT_BASE_URL m.svc-api.DMS_CLIENT_BASE_URL",
       "dashboard DMS_CLIENT_BASE_URL m.svc-dashboard.DMS_CLIENT_BASE_URL",
+      "dashboard DMS_HTML_RENDER_SECRET m.svc-dashboard.DMS_HTML_RENDER_SECRET",
       "dashboard DMS_SESSION_SECRET m.svc-dashboard.DMS_SESSION_SECRET",
       "api JWT_SECRET m.svc-api.JWT_SECRET",
     ]);
@@ -278,6 +279,7 @@ describe("variables model in an environment that runs a dashboard", () => {
 
     assert.deepEqual(missing(rows), [
       "api DMS_CLIENT_BASE_URL m.svc-api.DMS_CLIENT_BASE_URL",
+      "dashboard DMS_HTML_RENDER_SECRET m.svc-dashboard.DMS_HTML_RENDER_SECRET",
       "dashboard DMS_SESSION_SECRET m.svc-dashboard.DMS_SESSION_SECRET",
       "api JWT_SECRET m.svc-api.JWT_SECRET",
     ]);

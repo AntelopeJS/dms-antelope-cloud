@@ -2,6 +2,7 @@ import type { Repository } from "../connection/repository";
 import type { ConnectionView } from "../connection/view";
 import type { DashboardBuild } from "../dashboard/dockerfile";
 import type { AppAddress } from "../environments/address";
+import type { AppStorage } from "./storage";
 import type { StoredSetup } from "./store";
 
 /** The project the first-run setup puts online, as its steps name it. */
@@ -29,6 +30,8 @@ export interface SetupFacts {
    * when its work tree has no `frontend.Dockerfile`.
    */
   readonly dashboard: DashboardBuild | null;
+  /** What the project's app keeps its files on, as its config says. */
+  readonly storage: AppStorage;
 }
 
 /** Where a step stands: behind, the one to do now, or waiting on an earlier one. */
