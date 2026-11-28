@@ -12,6 +12,7 @@ import {
   SETUP_TOKEN,
   TEST_DATABASE,
   TEST_FOLLOW_INTERVAL_MS,
+  TEST_FOLLOW_LIMIT_MS,
   TEST_SECRET_KEY,
   TEST_REPOSITORY_VARIABLE,
 } from "./stack";
@@ -20,7 +21,6 @@ const API_PORT = Number(new URL(API_ORIGIN).port);
 const JWT_SECRET = "test-jwt-secret";
 const HTML_RENDER_SECRET = "test-html-render-secret";
 const UNUSED_SMTP_PORT = 2525;
-const TEST_FOLLOW_LIMIT_MS = 5_000;
 
 let mongod: MongoMemoryReplSet | undefined;
 let storageDir: string | undefined;

@@ -28,6 +28,28 @@ export function storedDocuments(): Promise<Document[]> {
   return readCollections(() => true);
 }
 
+async function deleteModuleDocuments(): Promise<void> {
+  const url = process.env[MONGO_URL_VARIABLE];
+  if (!url) throw new Error(`${MONGO_URL_VARIABLE} is not set`);
+  const client = await MongoClient.connect(url);
+  try {
+    const database = client.db(TEST_DATABASE);
+    const collections = await database.listCollections().toArray();
+    await Promise.all(
+      collections
+        .filter(({ name }) => name.startsWith(MODULE_SCHEMA))
+        .map(({ name }) => database.collection(name).deleteMany({})),
+    );
+  } finally {
+    await client.close();
+  }
+}
+
+/** Deletes every document of the module's own schema, whatever its tenant. */
+export function clearModuleDocuments(): Promise<void> {
+  return deleteModuleDocuments();
+}
+
 /** The documents of the module's own schema, as MongoDB holds them. */
 export function moduleDocuments(): Promise<Document[]> {
   return readCollections((name) => name.startsWith(MODULE_SCHEMA));
