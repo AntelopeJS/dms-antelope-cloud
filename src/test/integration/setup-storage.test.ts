@@ -107,7 +107,10 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
 
     assert.equal(planned?.value, `Volume at ${MOUNT_PATH}`);
     assert.equal(planned?.tone, undefined);
-    assert.match(planned?.detail ?? "", /points FILE_STORAGE_PATH at it/);
+    assert.match(
+      planned?.detail ?? "",
+      /The Variables page then sets FILE_STORAGE_PATH to it/,
+    );
     assert.deepEqual(storageSteps(checklist), [
       {
         step: "storage",

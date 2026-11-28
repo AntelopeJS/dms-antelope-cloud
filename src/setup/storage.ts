@@ -93,6 +93,6 @@ export function storageItem(key: string | null): KeyValueListItem {
     label: "Storage",
     value: `Volume at ${MOUNT_PATH}`,
     type: "mono",
-    detail: `A persistent volume on the app of each environment, for the files ${FILE_STORAGE_PACKAGE} keeps: the app runs one instance with it. Set values on the Variables page then points ${key} at it.`,
+    detail: `A persistent volume on the app of each environment, for the files ${FILE_STORAGE_PACKAGE} keeps: the app runs one instance with it. The Variables page then sets ${key} to it.`,
   };
 }
