@@ -1,7 +1,6 @@
 import { expect } from "@playwright/test";
 import { E2E_PROJECT, MOCK_CLOUD_ORIGIN } from "../stack.mjs";
 import {
-  dashboardUrl,
   managedMock,
   mock,
   mockRequests,
@@ -333,11 +332,12 @@ export const journeys = [
 
           await step(
             ctx,
-            "First-run setup opens at Plan with the project and the origin repository chosen",
+            "the Overview leads to the first-run setup, which opens at Plan with the project and the origin repository chosen",
             async () => {
-              await page.goto(
-                dashboardUrl(ctx, "/modules/antelope-cloud/setup"),
-              );
+              await sidebarLink(page, "Overview").click();
+              await page
+                .getByRole("link", { name: "Open first-run setup" })
+                .click();
               await expect(
                 page.getByText("Review the plan, then apply it"),
               ).toBeVisible();
@@ -377,6 +377,9 @@ export const journeys = [
                 /\/modules\/antelope-cloud\/overview$/u,
               );
               await expect(valueOf(page, "Project")).toContainText("acme-shop");
+              await expect(
+                page.getByRole("link", { name: "Open first-run setup" }),
+              ).toBeHidden();
               expect(
                 (await mockRequests()).filter(
                   (request) =>

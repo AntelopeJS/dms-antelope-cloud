@@ -36,6 +36,7 @@ import {
   pipelineItems,
   summaryItems,
 } from "../overview/content";
+import { setups } from "../setup/store";
 import { navigationEntry } from "./navigation";
 import { SETUP_PAGE_SLUG } from "./slugs";
 
@@ -163,10 +164,17 @@ export class OverviewPage extends PageController(
     const stored = await this.stored();
     if (stored?.state !== "connected") return null;
     const { projectId } = stored;
-    const access = await readCloud<unknown>(stored, (api) =>
-      projectId === null ? api.listProjects() : api.readProject(projectId),
+    const [access, setup] = await Promise.all([
+      readCloud<unknown>(stored, (api) =>
+        projectId === null ? api.listProjects() : api.readProject(projectId),
+      ),
+      setups().read(this.tenantId),
+    ]);
+    return overviewBanner(
+      toView(stored, new Date()),
+      access.kind,
+      setup?.applied?.projectId === projectId,
     );
-    return overviewBanner(toView(stored, new Date()), access.kind);
   }
 
   @Get(OVERVIEW_ROUTES.summary)

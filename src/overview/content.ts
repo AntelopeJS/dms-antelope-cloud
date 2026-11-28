@@ -70,13 +70,24 @@ const PUT_ONLINE: BannerContent = {
   actions: [{ label: "Open first-run setup", to: SETUP_PAGE_SLUG }],
 };
 
+const APPLY_MANAGED_PLAN: BannerContent = {
+  tone: "primary",
+  icon: "i-ph-cloud",
+  title: "Put this project online with AntelopeJS Cloud",
+  description:
+    "AntelopeJS Cloud connected this development environment to its project. Review the plan and apply it to give Production its services and create the environments you choose.",
+  actions: [{ label: "Open first-run setup", to: SETUP_PAGE_SLUG }],
+};
+
 /**
  * The call to action at the top of the Overview: why AntelopeJS Cloud cannot
- * be read, or to put the project online. `null` when there is none.
+ * be read, or to put the project online, which a managed connection does
+ * until its plan is `applied`. `null` when there is none.
  */
 export function overviewBanner(
   view: ConnectionView,
   access: CloudRead<unknown>["kind"],
+  applied: boolean,
 ): BannerContent | null {
   if (view.state !== "connected") return null;
   if (access !== "ok") {
@@ -86,6 +97,7 @@ export function overviewBanner(
       actions: [OPEN_CONNECTION],
     };
   }
+  if (view.managed) return applied ? null : APPLY_MANAGED_PLAN;
   return view.projectId === null ? PUT_ONLINE : null;
 }
 
