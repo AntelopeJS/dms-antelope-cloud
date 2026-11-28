@@ -260,6 +260,9 @@ export function accountItems(view: ConnectionView): KeyValueListItem[] {
   ];
 }
 
+const MANAGED_TOKEN_REFUSED =
+  "AntelopeJS Cloud refused this environment's token";
+
 const PROJECT_UNAVAILABLE = {
   revoked: "AntelopeJS Cloud refused the stored sign-in",
   missing: "AntelopeJS Cloud has no such project any more",
@@ -290,7 +293,10 @@ function projectItems(
         value: "Unavailable",
         type: "status",
         tone: "warning",
-        detail: PROJECT_UNAVAILABLE[project.kind],
+        detail:
+          view.managed && project.kind === "revoked"
+            ? MANAGED_TOKEN_REFUSED
+            : PROJECT_UNAVAILABLE[project.kind],
       },
     ];
   }

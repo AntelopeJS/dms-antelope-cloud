@@ -108,8 +108,8 @@ async function followOne(
  * to the tenant when its status or queue position changes. Idempotent, so
  * every read of a route calls it with the deployments it saw still running.
  * A follower stops once its deployment ended, the sign-in is refused or not
- * allowed to read it, or the deployment is gone, after 2 hours, or on {@link stopFollowing}; a dropped
- * stream is opened again. At most 10 deployments per tenant are followed;
+ * allowed to read it, or the deployment is gone, after 2 hours, or on
+ * {@link stopFollowing}; a dropped stream is opened again. At most 10 deployments per tenant are followed;
  * the others wait for a later read.
  */
 export function follow(

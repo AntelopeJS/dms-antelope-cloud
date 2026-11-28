@@ -1,3 +1,5 @@
+import type { AntelopeCloudConfig } from "../config";
+
 /** Where the DMS API of the backend test run listens. */
 export const API_ORIGIN = "http://127.0.0.1:5119";
 
@@ -29,3 +31,16 @@ export const MONGO_URL_VARIABLE = "ANTELOPE_CLOUD_TEST_MONGO_URL";
  * repository lives. The tests rebuild that folder for each test.
  */
 export const TEST_REPOSITORY_VARIABLE = "ANTELOPE_CLOUD_TEST_REPOSITORY";
+
+/**
+ * The module's options the harness starts it with, beside the repository it
+ * gives at setup: what a suite that starts the options parser again restores.
+ */
+export const TEST_MODULE_OPTIONS = {
+  apiUrl: `http://127.0.0.1:${MOCK_CLOUD_PORT}`,
+  secretKey: TEST_SECRET_KEY,
+  promotionFollow: {
+    intervalMs: TEST_FOLLOW_INTERVAL_MS,
+    limitMs: TEST_FOLLOW_LIMIT_MS,
+  },
+} as const satisfies AntelopeCloudConfig;

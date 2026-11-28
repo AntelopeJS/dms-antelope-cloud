@@ -5,13 +5,7 @@ import {
   MOCK_MANAGED_PROJECT_ID,
   MOCK_MANAGED_TOKEN,
 } from "../mock-cloud-managed";
-import {
-  MOCK_CLOUD_PORT,
-  TEST_FOLLOW_INTERVAL_MS,
-  TEST_FOLLOW_LIMIT_MS,
-  TEST_REPOSITORY_VARIABLE,
-  TEST_SECRET_KEY,
-} from "../stack";
+import { TEST_MODULE_OPTIONS, TEST_REPOSITORY_VARIABLE } from "../stack";
 import { clearModuleDocuments } from "./mongo";
 
 /** The options parser of the module the test host runs. */
@@ -48,13 +42,8 @@ function options(managed?: {
   projectId: string;
 }): AntelopeCloudConfig {
   return {
-    apiUrl: `http://127.0.0.1:${MOCK_CLOUD_PORT}`,
-    secretKey: TEST_SECRET_KEY,
+    ...TEST_MODULE_OPTIONS,
     repositoryPath: process.env[TEST_REPOSITORY_VARIABLE],
-    promotionFollow: {
-      intervalMs: TEST_FOLLOW_INTERVAL_MS,
-      limitMs: TEST_FOLLOW_LIMIT_MS,
-    },
     managed,
   };
 }

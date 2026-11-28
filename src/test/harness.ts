@@ -6,14 +6,11 @@ import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { TEST_MODULE_SOURCES } from "./antelope-modules";
 import {
   API_ORIGIN,
-  MOCK_CLOUD_PORT,
   MONGO_BINARY_VERSION,
   MONGO_URL_VARIABLE,
   SETUP_TOKEN,
   TEST_DATABASE,
-  TEST_FOLLOW_INTERVAL_MS,
-  TEST_FOLLOW_LIMIT_MS,
-  TEST_SECRET_KEY,
+  TEST_MODULE_OPTIONS,
   TEST_REPOSITORY_VARIABLE,
 } from "./stack";
 
@@ -38,14 +35,7 @@ export default defineConfig({
   modules: {
     local: {
       source: { type: "local", path: ".", installCommand: [] },
-      config: {
-        apiUrl: `http://127.0.0.1:${MOCK_CLOUD_PORT}`,
-        secretKey: TEST_SECRET_KEY,
-        promotionFollow: {
-          intervalMs: TEST_FOLLOW_INTERVAL_MS,
-          limitMs: TEST_FOLLOW_LIMIT_MS,
-        },
-      },
+      config: TEST_MODULE_OPTIONS,
     },
     dms: {
       source: TEST_MODULE_SOURCES.dms,

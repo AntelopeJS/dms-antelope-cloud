@@ -1,4 +1,4 @@
-import type { CurrentConnection } from "./current";
+import { type CurrentConnection, isManaged } from "./current";
 import type { FailureReason } from "./store";
 
 /**
@@ -54,7 +54,7 @@ export function toView(
       expiresAt: stored.expiresAt,
     };
   }
-  if ("managed" in stored) {
+  if (isManaged(stored)) {
     return { state: "connected", managed: true, projectId: stored.projectId };
   }
   return {

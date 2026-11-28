@@ -122,8 +122,8 @@ function parseManaged(
       "antelope-cloud: the managed option takes a token and a projectId, both strings",
     );
   }
-  const token = parsed.data?.token ?? "";
-  const projectId = parsed.data?.projectId ?? "";
+  const token = parsed.data?.token?.trim() ?? "";
+  const projectId = parsed.data?.projectId?.trim() ?? "";
   if (token === "" && projectId === "") return null;
   if (token === "" || projectId === "") {
     throw new Error(

@@ -38,9 +38,11 @@ import {
 } from "../helpers/repository";
 import { heldBy, postVariables } from "../helpers/variables";
 import type { MockCloud } from "../mock-cloud";
-import { MOCK_MANAGED_TOKEN } from "../mock-cloud-managed";
+import {
+  MOCK_MANAGED_PROJECT_ID as PROJECT,
+  MOCK_MANAGED_TOKEN,
+} from "../mock-cloud-managed";
 
-const PROJECT = "prj-acme-shop";
 const API_PORT = 5010;
 const MANAGED_BY_CLOUD = "Managed by AntelopeJS Cloud";
 const WORKSPACE_REQUESTS = new Set([
@@ -179,11 +181,16 @@ describe("Connection page of a DMS in an AntelopeJS Cloud development environmen
 
     const banner = await readParsed("/banner", warningSchema);
     const state = await readState();
+    const workspace = await readItems("/workspace");
 
     assert.deepEqual(state, { connected: true });
     assert.deepEqual(
       [banner?.title, banner?.actions ?? []],
       ["AntelopeJS Cloud no longer accepts this environment's token", []],
+    );
+    assert.deepEqual(
+      workspace.map(({ label, detail }) => [label, detail]),
+      [["Project", "AntelopeJS Cloud refused this environment's token"]],
     );
   });
 });

@@ -28,7 +28,8 @@ export function storedDocuments(): Promise<Document[]> {
   return readCollections(() => true);
 }
 
-async function deleteModuleDocuments(): Promise<void> {
+/** Deletes every document of the module's own schema, whatever its tenant. */
+export async function clearModuleDocuments(): Promise<void> {
   const url = process.env[MONGO_URL_VARIABLE];
   if (!url) throw new Error(`${MONGO_URL_VARIABLE} is not set`);
   const client = await MongoClient.connect(url);
@@ -43,11 +44,6 @@ async function deleteModuleDocuments(): Promise<void> {
   } finally {
     await client.close();
   }
-}
-
-/** Deletes every document of the module's own schema, whatever its tenant. */
-export function clearModuleDocuments(): Promise<void> {
-  return deleteModuleDocuments();
 }
 
 /** The documents of the module's own schema, as MongoDB holds them. */

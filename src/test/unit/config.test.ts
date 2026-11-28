@@ -106,6 +106,7 @@ describe("managed option", () => {
     ["an empty object", {}],
     ["undefined values", { token: undefined, projectId: undefined }],
     ["empty strings, as unset variables read", { token: "", projectId: "" }],
+    ["blank strings", { token: " ", projectId: "\n" }],
   ] as const) {
     it(`is not managed with ${label}, as a starter outside a development environment passes it`, () => {
       assert.equal(
@@ -127,6 +128,7 @@ describe("managed option", () => {
     { projectId: MANAGED.projectId },
     { token: MANAGED.token, projectId: "" },
     { token: "", projectId: MANAGED.projectId },
+    { token: MANAGED.token, projectId: "  " },
   ]) {
     it(`rejects ${JSON.stringify(managed)} at startup, naming the option: half a connection would read as none`, () => {
       assert.throws(
