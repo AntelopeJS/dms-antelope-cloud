@@ -5,7 +5,7 @@
 The sidebar has the pages of the Publishing design, grouped as Release, Environments and AntelopeJS Cloud. These pages work:
 
 - **Unpublished changes, Versions and each version's page.** They publish the project's git repository and list its versions, as [Publishing](#publishing) describes.
-- **Connection.** The owner signs the DMS workspace in to AntelopeJS Cloud with a device code, chooses the cloud project it publishes, sees the GitHub repository it builds from, and disconnects the project or signs out. The page also shows the AntelopeJS Cloud API the module talks to and whether that API answers its health check.
+- **Connection.** The owner signs the DMS workspace in to AntelopeJS Cloud with a device code, chooses the cloud project it publishes, sees the GitHub repository it builds from, and disconnects the project or signs out. In an AntelopeJS Cloud development environment the connection is given by the `managed` option instead, and the page only shows it. The page also shows the AntelopeJS Cloud API the module talks to and whether that API answers its health check.
 - **First-run setup.** Six steps put the project online: connect, project, repository, plan, apply, done. The sidebar does not list it: while this DMS has no project, the Overview, Environments and Connection pages lead to it, and once the plan is applied the owner lands on the Overview. The owner plans a new project, named after the repository's folder and placed in a region AntelopeJS Cloud offers, or links one the workspace has, then picks the stages to add beside Production. Nothing is created on AntelopeJS Cloud before the plan is applied. When AntelopeJS Cloud refuses the apply because it cannot see the repository, the page keeps a notice that says how to give it access, until the project is planned again or an apply gets past the repository. Applying it creates the project, whose Production builds `env/production` of the GitHub repository of the `origin` remote, links the project to that repository and creates each chosen stage with the services of Production. Each part reads what exists first, so applying again after a failure creates only what is missing. The apply never takes over a project the plan did not create. After an answer AntelopeJS Cloud lost, or under a name another run of the plan asked for without a refusal, it publishes the project with the planned name only when that project is in the planned region and builds from this repository, and refuses any other. Once AntelopeJS Cloud refused every run that asked for it, or once the connection publishes a project or stops publishing one, the plan no longer counts that project as its own, so a project someone else then creates under the name is refused too. A run whose creation is refused for its name while another run of the plan published that very project publishes it too. A project the plan creates also gets its address: the app of Production, then of each stage, listens on the port of the first `http` server `antelope.config.ts` gives `@antelopejs/api`, and is opened to the internet. An environment that has an address is left as it is, and so is every environment of a project the plan links. When the file names no such port, or one outside 1024 to 65535, the plan says so, applies everything else and opens nothing.
 - **Environments.** Each environment is a branch AntelopeJS Cloud builds and serves. The page lists the release pipeline first, Preview, Staging then Production, with what each one serves and a build that failed while the previous version kept the traffic, then the other environments. The owner promotes the version a stage serves to the next stage, as [The release pipeline](#the-release-pipeline) describes, creates an environment and deletes one that is not protected. An environment without an address offers **Give it an address**, which sets that same port on its one app service and opens it to the internet after a dialog says so; an environment that runs several app services is left to AntelopeJS Cloud. The dashboard of the project is not an app service: the page shows its address in a column of its own, and an environment that runs none offers **Add the dashboard** when the repository has a `frontend.Dockerfile`, as [The dashboard](#the-dashboard) describes.
 - **Overview.** It shows the workspace, the project, its region and the repository it builds from, what each stage of the pipeline serves, and the git commands that add a GitHub remote when the repository the module publishes has none. A project with one environment gets a hint to add Staging.
@@ -134,7 +134,7 @@ The git form needs read access to this repository and git credentials on every m
 
 ## Configure the module
 
-The module reads four options from the project's `antelope.config.ts`. [Publishing](#publishing) describes what `repositoryPath` is used for.
+The module reads five options from the project's `antelope.config.ts`. [Publishing](#publishing) describes what `repositoryPath` is used for.
 
 | Option | Default | What it does |
 | --- | --- | --- |
@@ -142,8 +142,9 @@ The module reads four options from the project's `antelope.config.ts`. [Publishi
 | `secretKey` | none | The secret the stored AntelopeJS Cloud tokens are encrypted with, at least 32 characters. The module derives an AES-256-GCM key from it with HKDF-SHA256. Changing it makes the stored tokens unreadable: each workspace then signs in again. Without it the module does not run, as [Where the module runs](#where-the-module-runs) describes. |
 | `repositoryPath` | the folder the process runs in | Root of the project's git work tree. Publishing commits, tags and pushes it, a promotion pushes commits from it to origin's `env/<name>` branches, and the Overview, First-run setup and Connection pages show its origin and branch. A relative path resolves against the folder the process runs in. |
 | `promotionFollow` | `{ intervalMs: 5000, limitMs: 600000 }` | How often and for how long, in milliseconds, the module reads an environment after a promotion to it, so that open pages show its deployment. |
+| `managed` | none | `{ token, projectId }`: what an AntelopeJS Cloud development environment gives this instance, as [Where the module runs](#where-the-module-runs) describes. Both set, the module is connected to that project from its first start. Both left out or empty, as unset variables read, the owner signs in with a device code. |
 
-`apiUrl` must be an absolute `http` or `https` URL, a `secretKey` that is set a string of at least 32 characters, and the `promotionFollow` values positive whole numbers. The module refuses to start otherwise, and the error names the option.
+`apiUrl` must be an absolute `http` or `https` URL, a `secretKey` that is set a string of at least 32 characters, the `promotionFollow` values positive whole numbers, and `managed` either both its `token` and its `projectId` or neither. The module refuses to start otherwise, and the error names the option.
 
 ```typescript fragment
 modules: {
@@ -170,7 +171,27 @@ So the `secretKey` decides. Set it where you publish from, and leave it unset on
 
 A project whose build can install the module then keeps it in its `antelope.config.ts` with no condition around it: the same configuration starts the module in the checkout that has the key and leaves it out of the deployment that does not.
 
-The playground sets `apiUrl` from the `ANTELOPE_CLOUD_API_URL` environment variable. When the variable is unset or empty, the playground talks to the production API. It sets `secretKey` from `ANTELOPE_CLOUD_SECRET_KEY`, and falls back to a development-only key when the variable is unset or empty.
+#### In an AntelopeJS Cloud development environment
+
+A development environment that AntelopeJS Cloud runs for a project has nobody to approve a device code, so Cloud hands the module its connection through the `managed` option: a token limited to that one project, which can deploy and observe it, and the project's id. The starter passes both, read from `ANTELOPE_CLOUD_TOKEN` and `ANTELOPE_CLOUD_PROJECT_ID`, beside the `secretKey`, which the module still needs to run:
+
+```typescript fragment
+config: {
+  secretKey: process.env.ANTELOPE_CLOUD_SECRET_KEY,
+  managed: {
+    token: process.env.ANTELOPE_CLOUD_TOKEN,
+    projectId: process.env.ANTELOPE_CLOUD_PROJECT_ID,
+  },
+},
+```
+
+The module is then connected from its first start:
+
+- The connection is read from the options, never stored: it writes nothing to the `connections` collection, and the token never reaches the browser or any answer of a route. The Connection page reads connected, with the project and "Managed by AntelopeJS Cloud" for the account and the credentials, and offers no Connect, Choose project, Disconnect or Sign out. Their routes refuse with `managed_connection`, and the module starts no device sign-in.
+- The token reaches its project only. The workspace's endpoints, which list or create projects and read onboarding, answer it 403, so the module never calls them: the first-run setup treats Connect and Project as done, reads the project, and opens at Plan once `origin` is on GitHub. Applying the plan links the repository and creates the stages you chose in the project, and creates no project.
+- A request AntelopeJS Cloud refuses with a 403 shows `cloud_forbidden` ("AntelopeJS Cloud does not allow this token here") and leaves the connection connected: only a 401 reads as a revoked sign-in, which on a managed connection asks for a restart of the environment and never to sign in again.
+
+The playground sets `apiUrl` from the `ANTELOPE_CLOUD_API_URL` environment variable. When the variable is unset or empty, the playground talks to the production API. It sets `secretKey` from `ANTELOPE_CLOUD_SECRET_KEY`, and falls back to a development-only key when the variable is unset or empty. It sets `managed` from `ANTELOPE_CLOUD_TOKEN` and `ANTELOPE_CLOUD_PROJECT_ID`: with both unset or empty the playground signs in with a device code, and the mock cloud API accepts the token `mock-managed-token` for the project `prj-acme-shop` to try the managed connection.
 
 ## Run the playground
 
@@ -254,6 +275,8 @@ The mock holds each project's environments in one place, and every route that an
 
 Every route below `/api/cloud/projects/` and the onboarding route answer 401 to a token the mock did not issue.
 
+The mock also accepts `mock-managed-token` from the start, as the token of an AntelopeJS Cloud development environment. It reaches the project `prj-acme-shop` and what sits below it, and the services, deployments and builds, which are addressed by id. It answers 403 `cloud.errors.access.forbidden` on the list and creation of projects, on the onboarding route and on any other project. `POST /__mock/revoke` refuses it with 401 like every other token. The backend tests that run the module in a development environment call `withManagedConnection()` (`src/test/helpers/managed.ts`), which starts the module's options parser again with `managed` for the suite, and the `managed-development-environment` journey starts the playground's backend with `ANTELOPE_CLOUD_TOKEN` and `ANTELOPE_CLOUD_PROJECT_ID`.
+
 The backend tests drive it in process. The e2e run starts it as its own process, `src/test/mock-cloud-cli.ts`, and drives it over HTTP:
 
 | Route | What it does |
@@ -263,7 +286,8 @@ The backend tests drive it in process. The e2e run starts it as its own process,
 | `POST /__mock/device` | Decides the last device code: `{ "decision": "approve" }`, `"deny"` or `"expire"` |
 | `POST /__mock/projects` | Sets the workspace's projects, each as `GET /api/cloud/projects/{id}` answers it: `{ "projects": [...] }`. Their environments build `env/<name>`, `production` is protected, and their services build from `acme/acme-shop` |
 | `POST /__mock/slow-down` | Answers the next token trades with 429 `slow_down`: `{ "times": 1 }` for one |
-| `POST /__mock/revoke` | Answers 401 to every token issued so far |
+| `POST /__mock/revoke` | Answers 401 to every token issued so far, the managed token included |
+| `POST /__mock/managed-project` | Limits the managed token to another project: `{ "projectId": "prj-other" }` makes it answer 403 on `prj-acme-shop` |
 | `POST /__mock/resources` | Sets the databases an environment runs: `{ "environmentId": "env-production", "resources": [...] }` |
 | `POST /__mock/tier` | Sets the tier of the workspace's plan, `"pro"` at start: `{ "tier": "free" }` makes a preview environment, a third service and a second database refuse as the Free plan does |
 | `POST /__mock/catalog` | Replaces the catalog of modules that need a database: `{ "entries": [...] }`. At start it holds `@antelopejs/mongodb`, `@antelopejs/redis` (from the Hobby tier), `@antelopejs/mysql` (from Pro) and `@antelopejs/postgres`, which it does not offer |
