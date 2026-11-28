@@ -43,7 +43,7 @@ jobs:
   tier:
     # A few seconds of shell: the small lane when RUNNER_CI_SMALL names one, else our runners when the
     # repository variable RUNNER_CI names their scale set (antelope-ci), else GitHub's.
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
     timeout-minutes: 5
     outputs:
       tier: ${{ steps.tier.outputs.tier }}
@@ -55,7 +55,7 @@ jobs:
   backend:
     needs: tier
     if: contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier)
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -85,7 +85,7 @@ jobs:
   e2e:
     needs: tier
     if: contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier)
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -159,7 +159,7 @@ jobs:
   e2e-report:
     needs: e2e
     if: ${{ !cancelled() && github.event_name == 'schedule' && needs.e2e.result != 'skipped' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -191,7 +191,7 @@ jobs:
   leaks:
     needs: tier
     if: contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier)
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -225,7 +225,7 @@ jobs:
     # !cancelled(), not always(): a cancelled run ends this gate cancelled without waiting for a runner of the pool.
     if: ${{ !cancelled() }}
     needs: [tier, ci, backend, e2e, e2e-report, leaks, module-locks]
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
     timeout-minutes: 5
     steps:
       - if: needs.tier.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped' || (contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier) && needs.e2e.result == 'skipped')
@@ -258,7 +258,7 @@ jobs:
       - ubuntu
       - renovate-sync
     if: ${{ !cancelled() }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
     timeout-minutes: 5
     permissions: {}
     steps:
