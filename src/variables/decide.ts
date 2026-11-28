@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { type CloudApi, CloudApiError } from "@antelopejs/cloud-sdk";
 import { HTTPResult } from "@antelopejs/interface-api";
-import { connections } from "../connection/store";
+import { readConnection } from "../connection/current";
 import { type Outcome, type Refusal, send, write } from "./actions";
 import type { DecidedPlan, PlannedValue } from "./decided";
 import { readVariables, type VariablesRead } from "./read";
@@ -23,6 +23,7 @@ const UNREADABLE: Record<Exclude<VariablesRead["kind"], "ok">, Refusal> = {
   no_project: NO_PROJECT,
   revoked: { status: 409, error: "sign_in_revoked" },
   missing: { status: 422, error: "unknown_project" },
+  forbidden: { status: 409, error: "cloud_forbidden" },
   unreachable: { status: 502, error: "cloud_unreachable" },
 };
 
@@ -139,7 +140,7 @@ export async function setDecided(
   tenantId: string,
   environment: string,
 ): Promise<DecidedAnswer> {
-  const read = await readVariables(await connections().read(tenantId));
+  const read = await readVariables(await readConnection(tenantId));
   if (read.kind !== "ok") throw refuse(UNREADABLE[read.kind]);
   const decided = read.decided.find(
     ({ environmentId, environmentName }) =>

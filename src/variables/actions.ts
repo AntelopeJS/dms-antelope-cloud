@@ -3,7 +3,7 @@ import { HTTPResult } from "@antelopejs/interface-api";
 import { z } from "zod";
 import { announce } from "../connection/announce";
 import { type CloudRead, readCloud } from "../connection/cloud";
-import { connections } from "../connection/store";
+import { readConnection } from "../connection/current";
 import { parseRef, type RowRef, variableKeySchema } from "./model";
 
 /** Why a route of the Variables page refuses a request. */
@@ -27,6 +27,7 @@ const CLOUD_FAILURES: Record<
 > = {
   revoked: { status: 409, error: "sign_in_revoked" },
   missing: { status: 422, error: "unknown_project" },
+  forbidden: { status: 409, error: "cloud_forbidden" },
   unreachable: { status: 502, error: "cloud_unreachable" },
 };
 
@@ -155,7 +156,7 @@ export async function write(
   tenantId: string,
   act: ProjectWrite,
 ): Promise<void> {
-  const stored = await connections().read(tenantId);
+  const stored = await readConnection(tenantId);
   if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
   const { projectId } = stored;
   if (projectId === null) throw refuse(NO_PROJECT);

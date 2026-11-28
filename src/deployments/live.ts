@@ -58,6 +58,11 @@ const UNAVAILABLE: NullPrototype<Readonly<Record<CloudGap, EnvironmentsLive>>> =
       message:
         "The AntelopeJS Cloud project this DMS publishes no longer exists. Choose another project on the Connection page.",
     },
+    forbidden: {
+      state: "unavailable",
+      message:
+        "AntelopeJS Cloud does not allow this token to read what each environment serves.",
+    },
     unreachable: {
       state: "unavailable",
       message:

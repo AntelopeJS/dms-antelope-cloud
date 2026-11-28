@@ -13,7 +13,7 @@ import {
 } from "@antelopejs/interface-dms/page";
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import { cloudSettings } from "../config";
-import { connections } from "../connection/store";
+import { readConnection } from "../connection/current";
 import { readEnvironments } from "../environments/actions";
 import {
   publishTargetNames,
@@ -116,9 +116,7 @@ export class ChangesPage extends PageController(
   private async projectEnvironments(): Promise<
     readonly EnvironmentDetail[] | undefined
   > {
-    const read = await readEnvironments(
-      await connections().read(this.tenantId),
-    );
+    const read = await readEnvironments(await readConnection(this.tenantId));
     return read?.kind === "ok" ? read.value : undefined;
   }
 

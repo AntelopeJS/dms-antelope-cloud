@@ -1,5 +1,6 @@
 import { createDevice, type DeviceAuthorization } from "@antelopejs/cloud-sdk";
 import { z } from "zod";
+import { cloudSettings } from "../config";
 import { stopFollowing } from "../deployments/follow";
 import { setups } from "../setup/store";
 import { announce, announceProject } from "./announce";
@@ -10,6 +11,7 @@ import {
   CLOUD_UNREACHABLE,
   type CloudRefusals,
   conflict,
+  MANAGED_CONNECTION,
   NOT_CONNECTED,
   refuse,
   refuseCloud,
@@ -27,6 +29,15 @@ export const PROJECT_REFUSALS: CloudRefusals = {
 const ALREADY_CONNECTED = conflict("already_connected");
 const NO_PROJECT_CHOSEN = badRequest("project_required");
 
+/**
+ * Refuses an action on a connection AntelopeJS Cloud manages: a development
+ * environment gives the module its token and project, so there is no sign-in
+ * to start, cancel or end, and no project to choose or forget.
+ */
+function refuseWhenManaged(): void {
+  if (cloudSettings().managed) throw refuse(MANAGED_CONNECTION);
+}
+
 async function authorizeDevice(): Promise<DeviceAuthorization> {
   try {
     return await createDevice(DEVICE_NAME, endpoint());
@@ -39,11 +50,15 @@ async function authorizeDevice(): Promise<DeviceAuthorization> {
  * Starts a device sign-in for the tenant, in place of a pending or failed
  * one. A signed-in tenant is refused unless AntelopeJS Cloud refuses its token,
  * and so is a tenant signed in while the sign-in starts.
+ *
+ * @throws The `managed_connection` refusal when AntelopeJS Cloud manages the
+ * connection. So do the actions below.
  */
 export async function connect(
   tenantId: string,
   startedBy: string,
 ): Promise<void> {
+  refuseWhenManaged();
   const stored = await connections().read(tenantId);
   if (stored?.state === "connected") {
     const access = await readCloud(stored, (api) => api.listProjects());
@@ -59,6 +74,7 @@ export async function connect(
 
 /** Forgets the tenant's pending or failed sign-in. A signed-in tenant stays. */
 export async function cancel(tenantId: string): Promise<void> {
+  refuseWhenManaged();
   await connections().removeUnconnected(tenantId);
   await announce(tenantId);
 }
@@ -82,6 +98,7 @@ export async function chooseProject(
   tenantId: string,
   choice: ProjectChoice | undefined,
 ): Promise<void> {
+  refuseWhenManaged();
   if (!choice) throw refuse(NO_PROJECT_CHOSEN);
   const model = connections();
   const stored = await model.read(tenantId);
@@ -99,6 +116,7 @@ export async function chooseProject(
 
 /** Forgets the project of the tenant's connection and keeps its sign-in. */
 export async function disconnect(tenantId: string): Promise<void> {
+  refuseWhenManaged();
   stopFollowing(tenantId);
   await connections().setProject(tenantId, null);
   await setups().clearCreation(tenantId);
@@ -110,6 +128,7 @@ export async function disconnect(tenantId: string): Promise<void> {
  * first-run setup included.
  */
 export async function signOut(tenantId: string): Promise<void> {
+  refuseWhenManaged();
   stopFollowing(tenantId);
   await Promise.all([
     connections().delete(tenantId),

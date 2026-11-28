@@ -4,20 +4,22 @@ import {
   type EndpointOptions,
 } from "@antelopejs/cloud-sdk";
 import { cloudSettings } from "../config";
+import { type ActiveConnection, isManaged } from "./current";
 import { open } from "./seal";
-import type { ConnectedConnection } from "./store";
 
 const CLOUD_TIMEOUT_MS = 10_000;
 
 /**
- * What a read of the Cloud API with a workspace's stored token gave: the
- * value, a token the API refuses (`revoked`), a resource it does not know
- * (`missing`), or no usable answer (`unreachable`).
+ * What a read of the Cloud API with a workspace's token gave: the value, a
+ * token the API refuses (`revoked`), a resource it does not know (`missing`),
+ * a request the token is not allowed to make (`forbidden`, with its error
+ * code), or no usable answer (`unreachable`).
  */
 export type CloudRead<T> =
   | { kind: "ok"; value: T }
   | { kind: "revoked" }
   | { kind: "missing" }
+  | { kind: "forbidden"; code: string }
   | { kind: "unreachable" };
 
 /**
@@ -43,10 +45,12 @@ const FAILURES_BY_STATUS = new Map<number, CloudFailure>([
 ]);
 
 const CLIENT_ERRORS = { from: 400, to: 499 };
+const HTTP_FORBIDDEN = 403;
 
 function failureOf({ status, code }: CloudApiError): CloudFailure {
   const known = FAILURES_BY_STATUS.get(status);
   if (known) return known;
+  if (status === HTTP_FORBIDDEN) return { kind: "forbidden", code };
   return status >= CLIENT_ERRORS.from && status <= CLIENT_ERRORS.to
     ? { kind: "refused", status, code }
     : UNREACHABLE;
@@ -84,24 +88,29 @@ export function endpoint(options: CloudReadOptions = {}): EndpointOptions {
   };
 }
 
+function tokenOf(connection: ActiveConnection): string {
+  const { managed, sealingKey } = cloudSettings();
+  if (!isManaged(connection)) {
+    return open(sealingKey, connection._id, connection.token);
+  }
+  if (!managed) throw new Error("antelope-cloud: no managed token is set");
+  return managed.token;
+}
+
 /**
- * Calls the Cloud API signed in with the workspace's stored token. A token
+ * Calls the Cloud API signed in with the workspace's token: the stored one,
+ * or the one a Cloud development environment gave the module. A stored token
  * this server can no longer open, after `secretKey` changed, reads as
  * `revoked`.
  */
 export async function callCloud<T>(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   call: (api: CloudApi) => Promise<T>,
   options: CloudReadOptions = {},
 ): Promise<CloudCall<T>> {
   let api: CloudApi;
   try {
-    const token = open(
-      cloudSettings().sealingKey,
-      connection._id,
-      connection.token,
-    );
-    api = new CloudApi({ ...endpoint(options), token });
+    api = new CloudApi({ ...endpoint(options), token: tokenOf(connection) });
   } catch {
     return REVOKED;
   }
@@ -117,7 +126,7 @@ export async function callCloud<T>(
  * as `unreachable`.
  */
 export async function readCloud<T>(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   read: (api: CloudApi) => Promise<T>,
   options: CloudReadOptions = {},
 ): Promise<CloudRead<T>> {

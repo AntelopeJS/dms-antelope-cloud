@@ -219,6 +219,12 @@ const UNAVAILABLE: Record<
     description: "Choose the project this DMS publishes again.",
     actions: [CONNECTION_LINK],
   },
+  forbidden: {
+    tone: "warning",
+    title: "AntelopeJS Cloud does not allow this token here",
+    description: "Its access does not cover the variables of this project.",
+    actions: [CONNECTION_LINK],
+  },
   unreachable: {
     tone: "error",
     title: "AntelopeJS Cloud did not answer",

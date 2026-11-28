@@ -1,4 +1,5 @@
-import type { FailureReason, StoredConnection } from "./store";
+import type { CurrentConnection } from "./current";
+import type { FailureReason } from "./store";
 
 /**
  * What the Connection page may know of a tenant's connection: the stored
@@ -17,10 +18,17 @@ export type ConnectionView =
   | { state: "failed"; reason: FailureReason }
   | {
       state: "connected";
+      managed: false;
       workspace: { id: string; name: string | null };
       projectId: string | null;
       connectedBy: string;
       connectedAt: Date;
+    }
+  | {
+      /** Connected by AntelopeJS Cloud itself, to the one project its token reaches. */
+      state: "connected";
+      managed: true;
+      projectId: string;
     };
 
 /**
@@ -28,7 +36,7 @@ export type ConnectionView =
  * expiry reads as expired, before the poller records it.
  */
 export function toView(
-  stored: StoredConnection | undefined,
+  stored: CurrentConnection | undefined,
   now: Date,
 ): ConnectionView {
   if (!stored) return { state: "disconnected" };
@@ -46,8 +54,12 @@ export function toView(
       expiresAt: stored.expiresAt,
     };
   }
+  if ("managed" in stored) {
+    return { state: "connected", managed: true, projectId: stored.projectId };
+  }
   return {
     state: "connected",
+    managed: false,
     workspace: { id: stored.workspaceId, name: stored.workspaceName },
     projectId: stored.projectId,
     connectedBy: stored.connectedBy,

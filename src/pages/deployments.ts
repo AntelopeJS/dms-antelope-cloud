@@ -68,6 +68,7 @@ const READ_GAPS: Readonly<
 > = {
   revoked: "not_connected",
   missing: "no_project",
+  forbidden: "forbidden",
   unreachable: "unreachable",
 };
 

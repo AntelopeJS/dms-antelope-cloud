@@ -4,7 +4,7 @@ import type {
   ResourcePlan,
 } from "@antelopejs/cloud-sdk";
 import { readCloud } from "../connection/cloud";
-import type { StoredConnection } from "../connection/store";
+import type { CurrentConnection } from "../connection/current";
 import { rolesAmong } from "../environments/roles";
 import { readProjectConfig } from "../variables/project-config";
 import {
@@ -29,6 +29,7 @@ export type ResourcesRead =
   | { kind: "not_connected" }
   | { kind: "no_project" }
   | { kind: "revoked" }
+  | { kind: "forbidden" }
   | { kind: "unreachable" }
   | { kind: "missing" }
   | {
@@ -110,7 +111,7 @@ async function readEnvironment(
  * @throws When the running project has no configuration file to read.
  */
 export async function readResources(
-  stored: StoredConnection | undefined,
+  stored: CurrentConnection | undefined,
   requested: string | undefined,
 ): Promise<ResourcesRead> {
   if (stored?.state !== "connected") return { kind: "not_connected" };

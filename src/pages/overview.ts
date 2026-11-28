@@ -23,8 +23,8 @@ import {
   remoteAnswer,
   repositoryItems,
 } from "../connection/content";
+import { readConnection, type CurrentConnection } from "../connection/current";
 import { readPublishedRepository } from "../connection/repository";
-import { connections, type StoredConnection } from "../connection/store";
 import { toView } from "../connection/view";
 import { readEnvironments } from "../environments/actions";
 import { projectReadiness, type ReadyAnswer } from "../environments/content";
@@ -143,8 +143,8 @@ export class OverviewPage extends PageController(
   /** The DMS workspace of the request, bound by the page's registration. */
   declare tenantId: string;
 
-  private stored(): Promise<StoredConnection | undefined> {
-    return connections().read(this.tenantId);
+  private stored(): Promise<CurrentConnection | undefined> {
+    return readConnection(this.tenantId);
   }
 
   @Get(OVERVIEW_ROUTES.state)

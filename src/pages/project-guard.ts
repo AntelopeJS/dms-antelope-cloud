@@ -6,12 +6,12 @@ import {
 } from "@antelopejs/interface-dms/base/guard";
 import { CONNECTION_TOPIC } from "../connection/announce";
 import type { CloudRead } from "../connection/cloud";
-import { type ConnectedConnection, connections } from "../connection/store";
+import { readConnection, type ActiveConnection } from "../connection/current";
 import { modulePageSlug } from "./slugs";
 
 /** A signed-in workspace and the project its pages read. */
 export interface ProjectAccess {
-  readonly connection: ConnectedConnection;
+  readonly connection: ActiveConnection;
   readonly projectId: string;
 }
 
@@ -26,6 +26,7 @@ export type RefusalKey =
   | "not_connected"
   | "project_required"
   | "sign_in_revoked"
+  | "cloud_forbidden"
   | "unknown_project"
   | "cloud_unreachable"
   | "rollback_not_found"
@@ -72,6 +73,7 @@ const READ_REFUSALS: NullPrototype<
   __proto__: null,
   revoked: "sign_in_revoked",
   missing: "unknown_project",
+  forbidden: "cloud_forbidden",
   unreachable: "cloud_unreachable",
 };
 
@@ -100,7 +102,7 @@ export function refuseRead(
 export async function projectAccess(
   tenantId: string,
 ): Promise<ProjectAccess | null> {
-  const stored = await connections().read(tenantId);
+  const stored = await readConnection(tenantId);
   if (stored?.state !== "connected" || stored.projectId === null) return null;
   return { connection: stored, projectId: stored.projectId };
 }
@@ -111,7 +113,7 @@ export async function projectAccess(
  * @throws The `not_connected` or `project_required` refusal.
  */
 export async function requireProject(tenantId: string): Promise<ProjectAccess> {
-  const stored = await connections().read(tenantId);
+  const stored = await readConnection(tenantId);
   if (stored?.state !== "connected") throw refuse("not_connected");
   if (stored.projectId === null) throw refuse("project_required");
   return { connection: stored, projectId: stored.projectId };
@@ -119,7 +121,7 @@ export async function requireProject(tenantId: string): Promise<ProjectAccess> {
 
 /** Open once the workspace is signed in with a project chosen, else why not. */
 export async function readProjectGate(tenantId: string): Promise<ProjectGate> {
-  const stored = await connections().read(tenantId);
+  const stored = await readConnection(tenantId);
   if (stored?.state !== "connected") return NOT_CONNECTED;
   return stored.projectId === null ? NO_PROJECT : { ready: true };
 }

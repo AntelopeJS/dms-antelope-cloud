@@ -3,6 +3,7 @@ import {
   CloudApiError,
   type ResourcePlanRefusal,
 } from "@antelopejs/cloud-sdk";
+import type { CurrentConnection } from "../connection/current";
 import {
   badRequest,
   cloudRefusal,
@@ -12,7 +13,6 @@ import {
 } from "../connection/refusals";
 import { announce } from "../connection/announce";
 import { readCloud } from "../connection/cloud";
-import type { StoredConnection } from "../connection/store";
 import {
   type ProjectConfig,
   readProjectConfig,
@@ -140,7 +140,7 @@ function refusalOf(answer: Exclude<ApplyAnswer, { kind: "applied" }>): Refusal {
  */
 export async function applyResources(
   tenantId: string,
-  stored: StoredConnection | undefined,
+  stored: CurrentConnection | undefined,
   requested: string | undefined,
 ): Promise<void> {
   if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);

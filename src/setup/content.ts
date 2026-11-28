@@ -445,6 +445,10 @@ const UNAVAILABLE = {
     title: "AntelopeJS Cloud did not say where projects go",
     description: "Try again in a moment.",
   },
+  forbidden: {
+    title: "AntelopeJS Cloud does not allow this token here",
+    description: "Its access does not reach where projects go.",
+  },
   unreachable: {
     title: "AntelopeJS Cloud did not answer",
     description: "Try again in a moment.",

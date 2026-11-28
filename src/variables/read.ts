@@ -1,6 +1,6 @@
 import type { CloudApi } from "@antelopejs/cloud-sdk";
 import { type CloudRead, readCloud } from "../connection/cloud";
-import type { StoredConnection } from "../connection/store";
+import type { CurrentConnection } from "../connection/current";
 import { readDashboardBuild } from "../dashboard/dockerfile";
 import { rolesAmong, type ServiceRoles } from "../environments/roles";
 import { plannedConnections } from "../resources/connect";
@@ -134,7 +134,7 @@ function factsOf(
  * environment from the running project's config.
  */
 export async function readVariables(
-  stored: StoredConnection | undefined,
+  stored: CurrentConnection | undefined,
 ): Promise<VariablesRead> {
   if (stored?.state !== "connected") return { kind: "disconnected" };
   const { projectId } = stored;

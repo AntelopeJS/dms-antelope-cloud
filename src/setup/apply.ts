@@ -8,6 +8,11 @@ import {
   callCloud,
 } from "../connection/cloud";
 import {
+  type ActiveConnection,
+  isManaged,
+  readConnection,
+} from "../connection/current";
+import {
   badRequest,
   callOrRefuse,
   cloudRefusal,
@@ -19,10 +24,15 @@ import {
   unprocessable,
 } from "../connection/refusals";
 import { readPublishedRepository } from "../connection/repository";
-import { type ConnectedConnection, connections } from "../connection/store";
+import { connections } from "../connection/store";
 import { defaultBranch } from "../environments/pipeline";
 import { applyRollout, type RolloutItem, rolloutPlan } from "./rollout";
-import { type NewProjectDraft, type ProjectDraft, setups } from "./store";
+import {
+  existingDraft,
+  type NewProjectDraft,
+  type ProjectDraft,
+  setups,
+} from "./store";
 
 /** What applying the plan did to one thing it names. */
 export type ApplyItem =
@@ -102,7 +112,7 @@ function isInProgress(answer: CloudCall<unknown>): boolean {
  * project that key created and never a project someone else holds.
  */
 async function sendCreation(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   body: NewProjectBody,
   idempotencyKey: string,
 ): Promise<CloudCall<{ projectId: string }>> {
@@ -118,7 +128,7 @@ async function sendCreation(
 }
 
 async function createProject(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   draft: NewProjectDraft,
   repository: string,
 ): Promise<string> {
@@ -137,7 +147,7 @@ async function createProject(
 }
 
 async function applyProject(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   draft: ProjectDraft,
   repository: string,
 ): Promise<Extract<ApplyItem, { step: "project" }>> {
@@ -156,7 +166,7 @@ async function applyProject(
 }
 
 async function applyRepository(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   projectId: string,
   repository: string,
 ): Promise<ApplyItem> {
@@ -187,7 +197,9 @@ async function applyRepository(
  * has a `frontend.Dockerfile`, it gets its dashboard too: a second service of
  * Production that this Dockerfile builds, on its own address, created before
  * the stages so that they copy it. A project the plan links keeps the
- * services and the network settings it has. Each step reads
+ * services and the network settings it has, and so does the project a
+ * connection AntelopeJS Cloud manages reaches: it is never created or
+ * chosen here. Each step reads
  * what exists first, so a run after a failed one creates only what is
  * missing. Every run of the plan creates its new project under one stored
  * `Idempotency-Key`, and publishes only the project AntelopeJS Cloud answers
@@ -200,15 +212,16 @@ async function applyRepository(
  * @throws The refusal of the first step that failed: the run stops there.
  */
 export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
-  const connection = await connections().read(tenantId);
+  const connection = await readConnection(tenantId);
   if (connection?.state !== "connected") throw refuse(NOT_CONNECTED);
   const model = setups();
   const stored = await model.read(tenantId);
-  const draft: ProjectDraft | undefined =
-    stored?.project ??
-    (connection.projectId === null
-      ? undefined
-      : { kind: "existing", projectId: connection.projectId });
+  const draft: ProjectDraft | undefined = isManaged(connection)
+    ? existingDraft(connection.projectId)
+    : (stored?.project ??
+      (connection.projectId === null
+        ? undefined
+        : existingDraft(connection.projectId)));
   if (!draft) throw refuse(PROJECT_REQUIRED);
   if (!stored) await model.chooseProject(tenantId, draft);
   const remote = (await readPublishedRepository()).remote;

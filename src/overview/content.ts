@@ -51,6 +51,10 @@ const UNAVAILABLE = {
     title: "AntelopeJS Cloud has no such project any more",
     description: "Choose the project this DMS publishes again.",
   },
+  forbidden: {
+    title: "AntelopeJS Cloud does not allow this token here",
+    description: "Its access does not cover what runs where in this project.",
+  },
   unreachable: {
     title: "AntelopeJS Cloud did not answer",
     description: "What runs where shows again once it answers.",

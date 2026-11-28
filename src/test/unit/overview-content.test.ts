@@ -10,13 +10,14 @@ import {
 } from "../../overview/content";
 import { deployed, environment } from "../helpers/environments";
 
-const CONNECTED: ConnectionView = {
+const CONNECTED = {
   state: "connected",
+  managed: false,
   workspace: { id: "ws-acme", name: "Acme" },
   projectId: "prj-acme-shop",
   connectedBy: "Camille Laurent",
   connectedAt: new Date("2026-11-10T10:00:00Z"),
-};
+} as const satisfies ConnectionView;
 
 const ACME_SHOP: CloudRead<CloudProject> = {
   kind: "ok",

@@ -2,7 +2,7 @@ import type { CloudApi } from "@antelopejs/cloud-sdk";
 import { HTTPResult } from "@antelopejs/interface-api";
 import { announce } from "./announce";
 import { type CloudFailure, callCloud } from "./cloud";
-import type { ConnectedConnection } from "./store";
+import type { ActiveConnection } from "./current";
 
 /**
  * Why a page route refuses a request: its HTTP status, and the error whose
@@ -45,8 +45,12 @@ export const CLOUD_UNREACHABLE: Refusal = {
 /** The workspace is not signed in to AntelopeJS Cloud. */
 export const NOT_CONNECTED = conflict("not_connected");
 
+/** The connection is the one AntelopeJS Cloud manages, which no one signs in to or out of here. */
+export const MANAGED_CONNECTION = conflict("managed_connection");
+
 const SIGN_IN_REVOKED = conflict("sign_in_revoked");
 const CLOUD_REFUSED = conflict("cloud_refused");
+const CLOUD_FORBIDDEN = conflict("cloud_forbidden");
 
 /** What the page route answers for a refusal. */
 export function refuse({ status, error }: Refusal): HTTPResult {
@@ -59,7 +63,8 @@ export function refuse({ status, error }: Refusal): HTTPResult {
 /**
  * How a page refuses a call AntelopeJS Cloud did not answer with a value, past
  * the token and the API being down: a resource it does not know (`missing`),
- * and a request it refused, by its error code (`codes`).
+ * and a request it refused, by its error code (`codes`), which a request the
+ * token is not allowed to make (`forbidden`) is looked up by too.
  */
 export interface CloudRefusals {
   readonly missing: Refusal;
@@ -74,7 +79,9 @@ export function cloudRefusal(
   if (failure.kind === "revoked") return SIGN_IN_REVOKED;
   if (failure.kind === "missing") return refusals.missing;
   if (failure.kind === "unreachable") return CLOUD_UNREACHABLE;
-  return refusals.codes?.get(failure.code) ?? CLOUD_REFUSED;
+  const refusal = refusals.codes?.get(failure.code);
+  if (refusal) return refusal;
+  return failure.kind === "forbidden" ? CLOUD_FORBIDDEN : CLOUD_REFUSED;
 }
 
 /**
@@ -97,7 +104,7 @@ export async function refuseCloud(
  * @throws The page route's refusal of a call that gave no value.
  */
 export async function callOrRefuse<T>(
-  connection: ConnectedConnection,
+  connection: ActiveConnection,
   call: (api: CloudApi) => Promise<T>,
   refusals: CloudRefusals,
 ): Promise<T> {

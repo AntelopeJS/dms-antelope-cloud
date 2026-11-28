@@ -9,6 +9,11 @@ import { PROJECT_REFUSALS } from "../connection/actions";
 import { announceProject } from "../connection/announce";
 import { type CloudRead, readCloud } from "../connection/cloud";
 import {
+  readConnection,
+  type ActiveConnection,
+  type CurrentConnection,
+} from "../connection/current";
+import {
   badRequest,
   callOrRefuse,
   type CloudRefusals,
@@ -17,11 +22,6 @@ import {
   refuse,
   unprocessable,
 } from "../connection/refusals";
-import {
-  type ConnectedConnection,
-  connections,
-  type StoredConnection,
-} from "../connection/store";
 import { moveEnvironmentBranch } from "../git/promotion";
 import { type CommitId, commitId, environmentBranch } from "../git/refs";
 import { inPromotionTurn } from "../git/write-lock";
@@ -30,7 +30,7 @@ import { followPromotion, isFollowing } from "./follower";
 import { defaultBranch, promotionRoute, promotionTarget } from "./pipeline";
 
 interface LinkedProject {
-  readonly connection: ConnectedConnection;
+  readonly connection: ActiveConnection;
   readonly projectId: string;
 }
 
@@ -79,7 +79,7 @@ const ENVIRONMENT_REFUSALS: CloudRefusals = {
 };
 
 async function linkedProject(tenantId: string): Promise<LinkedProject> {
-  const stored = await connections().read(tenantId);
+  const stored = await readConnection(tenantId);
   if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
   if (stored.projectId === null) throw refuse(NO_PROJECT);
   return { connection: stored, projectId: stored.projectId };
@@ -91,7 +91,7 @@ async function linkedProject(tenantId: string): Promise<LinkedProject> {
  * its project.
  */
 export async function readEnvironments(
-  stored: StoredConnection | undefined,
+  stored: CurrentConnection | undefined,
 ): Promise<CloudRead<EnvironmentDetail[]> | undefined> {
   if (stored?.state !== "connected" || stored.projectId === null) {
     return undefined;
