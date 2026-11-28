@@ -24,6 +24,11 @@ import { withManagedConnection } from "../helpers/managed";
 import { moduleDocuments, storedDocuments } from "../helpers/mongo";
 import { postTo, readRoute, routePath } from "../helpers/pages";
 import {
+  apiModule,
+  PROJECT_MODULES,
+  writeProjectConfig,
+} from "../helpers/project";
+import {
   newGitHubRepository,
   newRepository,
   originBranch,
@@ -36,6 +41,7 @@ import type { MockCloud } from "../mock-cloud";
 import { MOCK_MANAGED_TOKEN } from "../mock-cloud-managed";
 
 const PROJECT = "prj-acme-shop";
+const API_PORT = 5010;
 const MANAGED_BY_CLOUD = "Managed by AntelopeJS Cloud";
 const WORKSPACE_REQUESTS = new Set([
   "GET /api/cloud/projects/",
@@ -80,6 +86,9 @@ const bannerSchema = z.object({ title: z.string() }).nullable();
 const warningSchema = z
   .object({ title: z.string(), actions: z.array(z.unknown()).optional() })
   .nullable();
+const planSchema = z.object({
+  items: z.array(z.object({ id: z.string(), value: z.string() })),
+});
 const checklistSchema = z.object({
   checklist: z.array(z.object({ step: z.string(), outcome: z.string() })),
 });
@@ -203,28 +212,39 @@ describe("First-run setup of a DMS in an AntelopeJS Cloud development environmen
     assert.deepEqual(workspaceRequests(cloud()), []);
   });
 
-  it("applies the plan to the managed project: links its repository, adds the stage, creates no project", async () => {
+  it("applies the plan to the managed project as to a created one: opens Production's app, adds the stage, creates no project", async () => {
+    await writeProjectConfig({ ...PROJECT_MODULES, api: apiModule(API_PORT) });
+    cloud().setEnvironments(PROJECT, [
+      { id: "env-production", name: "production", services: ["app"] },
+    ]);
     await postTo("setup", "/plan/stages", { preview: false, staging: true });
 
+    const { items: plan } = await readRoute("setup", "/plan", planSchema);
     const applied = await postTo("setup", "/apply");
     const { checklist } = checklistSchema.parse(await applied.json());
     const done = await readRoute("setup", "/step", bannerSchema);
 
+    assert.deepEqual(
+      plan.find(({ id }) => id === "address")?.value,
+      `Public on port ${API_PORT}`,
+    );
     assert.equal(applied.status, 200);
     assert.deepEqual(
       checklist.map(({ step, outcome }) => [step, outcome]),
       [
         ["project", "existing"],
         ["repository", "linked"],
+        ["address", "opened"],
         ["environment", "existing"],
         ["environment", "created"],
+        ["address", "existing"],
       ],
     );
     assert.deepEqual(
       cloud()
         .environmentsOf(PROJECT)
         .map(({ name }) => name),
-      ["preview", "production", "staging"],
+      ["production", "staging"],
     );
     assert.equal(done?.title, "acme-shop is ready on AntelopeJS Cloud");
     assert.deepEqual(workspaceRequests(cloud()), []);

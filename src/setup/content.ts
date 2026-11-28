@@ -27,6 +27,7 @@ import {
   type SetupStep,
   type StepStatus,
 } from "./steps";
+import { servicesPlanOf } from "./rollout";
 import { EXTRA_STAGES, type ExtraStage, type StoredSetup } from "./store";
 
 /** The routes of the First-run setup page, relative to it. */
@@ -292,7 +293,9 @@ function plannedOf({
   facts,
   setup,
 }: Pick<SetupState, "facts" | "setup">): Planned {
-  return setup?.project.kind === "new"
+  const managed =
+    facts.connection.state === "connected" && facts.connection.managed;
+  return servicesPlanOf(setup?.project, managed) === "give"
     ? { address: facts.address, dashboard: facts.dashboard }
     : { address: null, dashboard: null };
 }

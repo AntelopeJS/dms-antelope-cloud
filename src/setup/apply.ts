@@ -26,7 +26,12 @@ import {
 import { readPublishedRepository } from "../connection/repository";
 import { connections } from "../connection/store";
 import { defaultBranch } from "../environments/pipeline";
-import { applyRollout, type RolloutItem, rolloutPlan } from "./rollout";
+import {
+  applyRollout,
+  type RolloutItem,
+  rolloutPlan,
+  servicesPlanOf,
+} from "./rollout";
 import {
   existingDraft,
   type NewProjectDraft,
@@ -197,9 +202,9 @@ async function applyRepository(
  * has a `frontend.Dockerfile`, it gets its dashboard too: a second service of
  * Production that this Dockerfile builds, on its own address, created before
  * the stages so that they copy it. A project the plan links keeps the
- * services and the network settings it has, and so does the project a
- * connection AntelopeJS Cloud manages reaches: it is never created or
- * chosen here. Each step reads
+ * services and the network settings it has. The project a connection
+ * AntelopeJS Cloud manages reaches is never created or chosen here, and its
+ * Production gets the address and the dashboard of a created one. Each step reads
  * what exists first, so a run after a failed one creates only what is
  * missing. Every run of the plan creates its new project under one stored
  * `Idempotency-Key`, and publishes only the project AntelopeJS Cloud answers
@@ -240,7 +245,10 @@ export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
     connection,
     projectId,
     stored?.environments ?? [],
-    await rolloutPlan(draft, remote.label),
+    await rolloutPlan(
+      servicesPlanOf(draft, isManaged(connection)),
+      remote.label,
+    ),
   );
   await model.markApplied(
     tenantId,

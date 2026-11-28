@@ -334,15 +334,34 @@ export async function applyRollout(
 }
 
 /**
- * What the plan gives the project beside its environments: for one it
- * creates, the address its config allows and the dashboard its work tree
- * builds; nothing for one it links, which keeps the services it has.
+ * Whether the plan gives Production's services their address and dashboard
+ * (`give`), as for a project it creates or the project AntelopeJS Cloud made
+ * for a development environment, or leaves the services of a project it
+ * links as they are (`keep`).
+ */
+export type ServicesPlan = "give" | "keep";
+
+/**
+ * What the plan does with Production's services: it gives them to a project
+ * it creates and to the managed project, and keeps those of a project it links.
+ */
+export function servicesPlanOf(
+  draft: ProjectDraft | undefined,
+  managed: boolean,
+): ServicesPlan {
+  return draft?.kind === "new" || managed ? "give" : "keep";
+}
+
+/**
+ * What the plan gives the project beside its environments: when it gives
+ * the services, the address its config allows and the dashboard its work
+ * tree builds; nothing when it keeps them.
  */
 export async function rolloutPlan(
-  draft: ProjectDraft,
+  services: ServicesPlan,
   repository: string,
 ): Promise<RolloutPlan> {
-  if (draft.kind !== "new") return { address: null, dashboard: null };
+  if (services === "keep") return { address: null, dashboard: null };
   const [config, build] = await Promise.all([
     readProjectConfig(),
     readDashboardBuild(),
