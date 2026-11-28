@@ -72,6 +72,25 @@ export function settingsVolumes(state: MockState, serviceId: string): object[] {
   return volume ? [{ ...volume, usedGb: null }] : [];
 }
 
+/** `GET /__mock/volumes`: the volume each service mounts, as `{ volumes: [{ serviceId, ...volume }] }`. */
+export const VOLUME_CONTROL_ROUTES: [
+  string,
+  (state: MockState, body: string) => Reply,
+][] = [
+  [
+    "GET /__mock/volumes",
+    (state) => ({
+      status: 200,
+      body: {
+        volumes: [...state.network.volumes].map(([serviceId, volume]) => ({
+          serviceId,
+          ...volume,
+        })),
+      },
+    }),
+  ],
+];
+
 /** The Cloud API route that attaches a volume to a service. */
 export const VOLUME_ROUTES: ServiceRoute[] = [
   {

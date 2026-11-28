@@ -5,6 +5,7 @@ Six steps put a project online: connect, project, repository, plan, apply, done.
 ## Journeys
 
 - `first-run-setup`, "the owner puts a new project online through the first-run setup": the Overview's call to action opens the setup at Connect; the code and its approval move to Project; a new project is planned and the mock has seen no `POST /api/cloud/projects/`; Staging is added to the plan; applying lands on the Overview with the project, and Environments lists Production and Staging.
+- `starter-in-production`, "the owner puts the DMS starter in production, and its API and dashboard lack nothing to start": the run's playground reads as AntelopeJS/template-dms's `antelope.config.ts` for the journey; the plan lists the app's address, the dashboard and **Storage** `Volume at /data/files`; applying attaches that volume to Production's app; Resources creates the MongoDB and connects `MONGODB_URL`; **Set N values on production** lists one shared `DMS_HTML_RENDER_SECRET` for the app and the dashboard, `AUTH_JWT_SECRET` and `FILE_STORAGE_PATH: /data/files`; then the app holds every `envOverrides` key and the setup token, and the dashboard every variable it reads.
 
 ## How to get to it (owner POV)
 
@@ -14,8 +15,10 @@ Six steps put a project online: connect, project, repository, plan, apply, done.
 
 ```bash
 pnpm e2e --grep first-run-setup
+pnpm e2e --grep starter-in-production
 ```
 
 ## Gotchas
 
-- Apply retries, a repository the GitHub installation does not grant, the app's port and address, and the dashboard service are driven by `src/test/integration/setup-*.test.ts`, not by a journey.
+- Apply retries, a repository the GitHub installation does not grant, the app's port and address, the dashboard service, and a volume the plan holds no room for are driven by `src/test/integration/setup-*.test.ts`, not by a journey.
+- `starter-in-production` rewrites the run playground's `antelope.config.ts` and puts it back once done: the backend loads no module from it, only the module's reads of the project's config see the starter.

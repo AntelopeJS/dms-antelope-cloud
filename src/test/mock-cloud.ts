@@ -59,7 +59,10 @@ import type {
   MockService,
   MockServiceNetwork,
 } from "./mock-cloud-service-settings";
-import type { MockServiceVolume } from "./mock-cloud-volumes";
+import {
+  type MockServiceVolume,
+  VOLUME_CONTROL_ROUTES,
+} from "./mock-cloud-volumes";
 import {
   cloudProjects,
   DEFAULT_GRANTED_REPOSITORIES,
@@ -96,7 +99,8 @@ export type {
  * `{ environmentId, resources }`, `POST /__mock/tier` takes `{ tier }`,
  * `POST /__mock/catalog` takes `{ entries }`, `POST /__mock/apply-busy`
  * takes `{ busy }`, `GET /__mock/variables` answers the variables with their
- * values and `POST /__mock/variables` replaces them, `POST /__mock/environments` takes
+ * values and `POST /__mock/variables` replaces them, `GET /__mock/volumes`
+ * answers the volume each service mounts, `POST /__mock/environments` takes
  * `{ projectId, environments }`, `POST /__mock/plan` takes
  * `{ environmentsPerProject }`, `POST /__mock/github` takes
  * `{ repositories }`, `POST /__mock/fail-next-build` calls
@@ -323,6 +327,7 @@ const CONTROL_ROUTES = new Map<
     },
   ],
   ...VARIABLE_CONTROL_ROUTES,
+  ...VOLUME_CONTROL_ROUTES,
   ...RESOURCE_CONTROL_ROUTES,
   ...MANAGED_CONTROL_ROUTES,
   [
