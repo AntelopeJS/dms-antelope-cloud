@@ -199,7 +199,7 @@ To run the playground against the mock cloud API instead of the production API, 
 | `pnpm run checks` | Typecheck, lint, format, knip, `pnpm test`, size, suppression and sync checks |
 | `pnpm test` | The Vitest suite of `frontend-vue/` |
 | `pnpm test:backend` | Builds the module and `src/test/`, then `ajs module test` boots the module with the playground's providers on an in-memory MongoDB |
-| `pnpm test:backend:shard <index> <total>` | The same build, then shard `<index>` of `<total>` of the backend test files, split by the seconds `scripts/backend-shard-times.json` records per file. CI runs the backend tests as two shards. `node scripts/backend-shard.mts <index> <total> --list` prints a shard's files |
+| `pnpm test:backend:shard <index> <total>` | The same build, then shard `<index>` of `<total>` of the backend test files, split by the seconds `scripts/backend-shard-times.json` records per file. CI runs the backend tests as three shards. `node scripts/backend-shard.mts <index> <total> --list` prints a shard's files |
 | `pnpm backend-shard:test` | The `node:test` suite of the shard split |
 | `pnpm e2e` | Builds the mock cloud API, then runs `playwright test -c e2e` through the `@antelopejs/dms/e2e` kit: Playwright starts the mock cloud API, the kit starts one run of the playground with its own MongoDB, ports and built dashboard, and each journey of `e2e/journeys/` drives the dashboard in Chromium on a fresh database. `pnpm e2e --grep @smoke` runs the set a pull request runs |
 | `pnpm leaks` | The leak check |
