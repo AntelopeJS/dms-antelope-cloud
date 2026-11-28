@@ -92,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,12 +128,12 @@ jobs:
           fi
           echo "::warning::Chromium's system packages did not install (the package mirrors of the runner did not answer): installing the browser alone"
           pnpm exec playwright install --only-shell chromium
-      - name: Run the @smoke journeys of a pull request without the ci:full label
+      - name: Run this shard of the @smoke journeys of a pull request without the ci:full label
         if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
-        run: pnpm e2e --grep @smoke
-      - name: Run every journey for ci:full, the merge queue, a dispatch or a push
+        run: pnpm e2e --grep @smoke --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: Run this shard of every journey for ci:full, the merge queue, a dispatch or a push
         if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
-        run: pnpm e2e
+        run: pnpm e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Run the nightly shard of every journey
         if: github.event_name == 'schedule'
         run: pnpm e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=blob
