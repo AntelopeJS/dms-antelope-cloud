@@ -28,6 +28,45 @@ export function repository() {
 }
 
 /**
+ * The token and the project of a Cloud development environment as the mock
+ * cloud limits them to each other, loaded on first use, from the TypeScript
+ * source Playwright compiles.
+ *
+ * @returns {Promise<typeof import("../src/test/mock-cloud-managed.ts")>} The mock's managed token and project
+ */
+export function managedMock() {
+  return import("../src/test/mock-cloud-managed.ts");
+}
+
+/**
+ * Runs `body` on a backend started again with `variables` in its environment,
+ * as a Cloud development environment starts it, then starts the backend again
+ * without them, whether `body` passed or not, so that later journeys keep the
+ * module as the playground configures it.
+ *
+ * @param {Ctx} ctx The journey
+ * @param {Record<string, string>} variables What the backend's environment gains
+ * @param {() => Promise<void>} body What the journey does on that backend
+ * @returns {Promise<void>}
+ */
+export async function withBackendEnvironment(ctx, variables, body) {
+  const before = Object.fromEntries(
+    Object.keys(variables).map((name) => [name, process.env[name]]),
+  );
+  try {
+    Object.assign(process.env, variables);
+    await ctx.restartBackend();
+    await body();
+  } finally {
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) Reflect.deleteProperty(process.env, name);
+      else process.env[name] = value;
+    }
+    await ctx.restartBackend();
+  }
+}
+
+/**
  * Runs one step of a journey with Playwright's assertions and records it as
  * a critical check named `label`, with a screenshot of the owner's page: a
  * failed assertion fails the check with its message and ends the journey.

@@ -5,7 +5,7 @@ One file per feature: the e2e kit runs the journeys of `e2e/journeys/<feature>.m
 | Feature | What the owner does | Journeys |
 | --- | --- | --- |
 | [smoke](smoke.md) | Signs in and browses the module, and sees the cloud API status. | `smoke` |
-| [connection](connection.md) | Connects the workspace with a device code, chooses the project, disconnects. | `connect-choose-disconnect`, `refused-and-expired-codes` |
+| [connection](connection.md) | Connects the workspace with a device code, chooses the project, disconnects; reads the connection a Cloud development environment gives. | `connect-choose-disconnect`, `refused-and-expired-codes`, `managed-development-environment` |
 | [setup](setup.md) | Puts a new project online through the six first-run steps. | `first-run-setup` |
 | [publishing](publishing.md) | Publishes unpublished changes to an environment of the project, and follows the deployment. | `publish-a-version`, `publish-follows-cloud-to-live`, `publish-cloud-failure`, `publish-to-staging-after-setup`, `publish-to-only-production` |
 | [environments](environments.md) | Reads the release pipeline, promotes a version to the next stage, creates an environment and deletes one. | `promote-staging-and-plan-limit`, `create-and-delete-environment` |
