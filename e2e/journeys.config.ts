@@ -12,6 +12,7 @@ interface JourneysConfig {
 const config: JourneysConfig = {
   playground: "playground",
   prepare: [
+    ["mkdir", "-p", "playground/node_modules"],
     [
       "pnpm",
       "install",
