@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findRetiredNames } from "./check-product-name.mts";
+import { findRetiredNames, scannedPaths } from "./check-product-name.mts";
 
 function found(content: string): [number, string][] {
   return findRetiredNames("example.md", content).map(({ line, text }) => [
@@ -39,5 +39,12 @@ await test("the new product name and the technical identifiers pass", () => {
       ].join("\n"),
     ),
     [],
+  );
+});
+
+await test("a changelog is not scanned while any other tracked file is", () => {
+  assert.deepEqual(
+    scannedPaths(["CHANGELOG.md", "README.md", "docs/CHANGELOG.md", ""]),
+    ["README.md", "docs/CHANGELOG.md"],
   );
 });
