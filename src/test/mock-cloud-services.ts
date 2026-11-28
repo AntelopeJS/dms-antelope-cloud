@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { MockRequest, MockState, Reply } from "./mock-cloud-api";
 import type { DockerfileAnswers } from "./mock-cloud-service-settings";
+import type { MockVolume } from "./mock-cloud-volumes";
 
 /** What the mock remembers of how its services are reached. */
 export interface NetworkState {
@@ -12,6 +13,10 @@ export interface NetworkState {
   exposureRefusal: string | null;
   /** How the settings of a service answer what builds it. */
   dockerfileAnswers: DockerfileAnswers;
+  /** The volume each service mounts, by service id: no entry for none. */
+  volumes: Map<string, MockVolume>;
+  /** The error code every volume is refused with, `null` to accept them. */
+  volumeRefusal: string | null;
 }
 
 export function defaultNetwork(): NetworkState {
@@ -20,6 +25,8 @@ export function defaultNetwork(): NetworkState {
     open: new Set(),
     exposureRefusal: null,
     dockerfileAnswers: "named",
+    volumes: new Map(),
+    volumeRefusal: null,
   };
 }
 
@@ -82,8 +89,8 @@ function setAddress(state: MockState, at: Located, isOpen: boolean): void {
 
 /**
  * Gives the copies of an environment's services what AntelopeJS Cloud copies
- * of their network settings: the port, and the exposure, an open source
- * opening its copy.
+ * of their network settings: the port, the exposure, an open source opening
+ * its copy, and the volume, declared empty.
  *
  * @returns Whether a copy is open.
  */
@@ -95,6 +102,8 @@ export function copyNetwork(
   for (const [source, copy] of copies) {
     const port = network.ports.get(source);
     if (port !== undefined) network.ports.set(copy, port);
+    const volume = network.volumes.get(source);
+    if (volume !== undefined) network.volumes.set(copy, volume);
     if (network.open.has(source)) {
       network.open.add(copy);
       isOpen = true;

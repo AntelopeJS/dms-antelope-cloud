@@ -1,5 +1,8 @@
 import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-list";
 import { moduleKeysOf, type ProjectConfig } from "../variables/project-config";
+import { environmentLabel } from "../environments/pipeline";
+import type { StorageItem } from "./rollout";
+import { FILES_VOLUME } from "./volume";
 
 /** The module that keeps the files a project stores on its app's own disk. */
 export const FILE_STORAGE_PACKAGE = "@antelopejs/file-storage-local";
@@ -28,27 +31,68 @@ export function appStorageOf(config: ProjectConfig): AppStorage {
   return { kind: "local_disk", key: key ?? null };
 }
 
-/** What points the files of the app at a folder: its `envOverrides` variable, or the option it would feed. */
-function storageTarget(key: string | null): string {
-  return (
-    key ??
-    `the storagePath of ${FILE_STORAGE_PACKAGE}, through an envOverrides variable,`
-  );
+const MOUNT_PATH = FILES_VOLUME.mountPath;
+
+const NO_VARIABLE = `No envOverrides variable feeds the storagePath of ${FILE_STORAGE_PACKAGE}, so the app's files can't go to its volume at ${MOUNT_PATH}, and the app can't start in production. Add one, such as FILE_STORAGE_PATH, then set it on the Variables page.`;
+
+/**
+ * What an applied plan says of the app's files whatever the apply did: that
+ * no variable points them at the app's volume, when none does.
+ */
+export function plannedNotes(storage: AppStorage | null): string[] {
+  return storage?.kind === "local_disk" && storage.key === null
+    ? [NO_VARIABLE]
+    : [];
 }
 
-/** What an applied plan says of an app that still needs a volume for its files. */
-export function storageNote(key: string | null): string {
-  return `The app can't start yet: ${FILE_STORAGE_PACKAGE} needs a persistent, writable volume for its files. Add a volume to the app in its service settings on AntelopeJS Cloud, then set ${storageTarget(key)} to a folder on it.`;
+/** The variable that points the app's files at a folder, or the option it would feed. */
+function targetOf(key: string | null): string {
+  return key ?? `the storagePath of ${FILE_STORAGE_PACKAGE}`;
+}
+
+/**
+ * What an applied plan says of an environment whose app got no volume: its
+ * plan holds no more (`not_on_plan`), or it runs no app service or several,
+ * so none can be told to be the app (`not_one_app`).
+ */
+function noVolumeNote(
+  environment: string,
+  outcome: "not_on_plan" | "not_one_app",
+  key: string | null,
+): string {
+  const target = targetOf(key);
+  return outcome === "not_on_plan"
+    ? `The app of ${environment} has no volume for its files: your plan includes no more. It can't start until ${target} names a folder on a persistent volume: free one or change plans, then apply the plan again.`
+    : `${environment} runs no app service or several, so no app got a volume for its files. Add a volume to its app in the service settings on AntelopeJS Cloud, then set ${target} to a folder on it.`;
+}
+
+/** What an applied plan says of the volumes it could not give, in sentences. */
+export function notesOf(items: readonly StorageItem[]): string[] {
+  return items.flatMap((item) => {
+    if (item.outcome === "no_variable") return [NO_VARIABLE];
+    return item.outcome === "not_on_plan" || item.outcome === "not_one_app"
+      ? [noVolumeNote(environmentLabel(item.name), item.outcome, item.key)]
+      : [];
+  });
 }
 
 /** The plan's line for an app that keeps its files on its disk. */
 export function storageItem(key: string | null): KeyValueListItem {
+  if (key === null) {
+    return {
+      id: "storage",
+      label: "Storage",
+      value: "No variable for its folder",
+      type: "status",
+      tone: "warning",
+      detail: NO_VARIABLE,
+    };
+  }
   return {
     id: "storage",
     label: "Storage",
-    value: "Needs a volume",
-    type: "status",
-    tone: "warning",
-    detail: `${FILE_STORAGE_PACKAGE} keeps uploaded files on the app's disk, and the app can't start in production until they go to a persistent, writable volume. The plan doesn't add one: add a volume to the app in its service settings on AntelopeJS Cloud, then set ${storageTarget(key)} to a folder on it.`,
+    value: `Volume at ${MOUNT_PATH}`,
+    type: "mono",
+    detail: `A persistent volume on the app of each environment, for the files ${FILE_STORAGE_PACKAGE} keeps: the app runs one instance with it. Set values on the Variables page then points ${key} at it.`,
   };
 }

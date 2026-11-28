@@ -114,6 +114,8 @@ export interface DecidedFacts {
   readonly dashboard: DecidedService | null;
   /** Whether the project builds a dashboard, so that one is to come where none runs. */
   readonly expectsDashboard: boolean;
+  /** Where its app mounts its volume, `null` when it has none. */
+  readonly appVolume: string | null;
   /** What its services hold, as `<serviceId> <key>`. */
   readonly held: ReadonlySet<string>;
   /**
@@ -133,7 +135,7 @@ type PlannedContent =
   | {
       readonly kind: "plain";
       readonly value: string;
-      readonly from: "app_address" | "dashboard_address" | "fixed";
+      readonly from: "app_address" | "dashboard_address" | "fixed" | "volume";
     }
   | { readonly kind: "secret"; readonly group: string }
   | { readonly kind: "setup_token" };
@@ -329,7 +331,11 @@ function plannedFor(
   }
   if (decision.kind === "app_address") return appAddress(facts);
   if (decision.kind === "dashboard_address") return dashboardAddress(facts);
-  if (decision.kind === "volume_folder") return { reason: "app_needs_volume" };
+  if (decision.kind === "volume_folder") {
+    return facts.appVolume === null
+      ? { reason: "app_needs_volume" }
+      : { content: { kind: "plain", value: facts.appVolume, from: "volume" } };
+  }
   if (decision.kind === "fixed") {
     return {
       content: { kind: "plain", value: decision.value, from: "fixed" },

@@ -28,7 +28,7 @@ import {
   type StepStatus,
 } from "./steps";
 import { servicesPlanOf } from "./rollout";
-import { type AppStorage, storageItem, storageNote } from "./storage";
+import { type AppStorage, notesOf, plannedNotes, storageItem } from "./storage";
 import { EXTRA_STAGES, type ExtraStage, type StoredSetup } from "./store";
 
 /** The routes of the First-run setup page, relative to it. */
@@ -196,11 +196,8 @@ interface Unreached {
   readonly unopened?: Unopened;
   /** The port the dashboard's Dockerfile exposes, which AntelopeJS Cloud runs no service on. */
   readonly dashboardPort?: number;
-  /**
-   * The variable that points the app's files at a folder of the volume the
-   * app still needs, `null` when none does; `undefined` when it needs none.
-   */
-  readonly storageKey?: string | null;
+  /** Why the app's files have no volume to go to, in sentences. */
+  readonly storageNotes?: readonly string[];
 }
 
 /**
@@ -210,13 +207,13 @@ interface Unreached {
  */
 function leftOut(
   notOnPlan: readonly string[],
-  { unopened, dashboardPort, storageKey }: Unreached,
+  { unopened, dashboardPort, storageNotes = [] }: Unreached,
 ): string | undefined {
   const notes = [
     ...(notOnPlan.length === 0 ? [] : [notOnPlanText(notOnPlan)]),
     ...(unopened === undefined ? [] : [UNOPENED[unopened].note]),
     ...(dashboardPort === undefined ? [] : [dashboardNote(dashboardPort)]),
-    ...(storageKey === undefined ? [] : [storageNote(storageKey)]),
+    ...storageNotes,
   ];
   return notes.length === 0 ? undefined : notes.join(" ");
 }
@@ -237,7 +234,7 @@ function unreachedOf({ address, dashboard, storage }: Planned): Unreached {
       address === null || address.kind === "public" ? undefined : address.kind,
     dashboardPort:
       dashboard?.kind === "port_out_of_range" ? dashboard.port : undefined,
-    storageKey: storage?.kind === "local_disk" ? storage.key : undefined,
+    storageNotes: plannedNotes(storage),
   };
 }
 
@@ -291,10 +288,10 @@ export function applyAnswer(checklist: ApplyItem[]): ApplyAnswer {
       ? [item.port]
       : [],
   );
-  const [storageKey] = checklist.flatMap((item) =>
-    item.step === "storage" ? [item.key] : [],
+  const storageNotes = notesOf(
+    checklist.flatMap((item) => (item.step === "storage" ? [item] : [])),
   );
-  const warning = leftOut(notOnPlan, { unopened, dashboardPort, storageKey });
+  const warning = leftOut(notOnPlan, { unopened, dashboardPort, storageNotes });
   return warning === undefined ? { checklist } : { checklist, warning };
 }
 

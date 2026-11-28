@@ -53,6 +53,7 @@ function facts(over: Partial<DecidedFacts> = {}): DecidedFacts {
     app: API,
     dashboard: DASHBOARD,
     expectsDashboard: true,
+    appVolume: null,
     held: new Set(),
     followable: new Set(),
     ...over,
@@ -223,19 +224,21 @@ describe("the values AntelopeJS Cloud leaves to the person", () => {
     );
   });
 
-  it("leaves the folder of file-storage-local to the person as one the app needs a volume for", () => {
-    const plan = planDecided(
-      facts(),
-      parseProjectConfig({
-        modules: { files: npm("@antelopejs/file-storage-local") },
-        envOverrides: {
-          FILE_STORAGE_PATH: "modules.files.config.storagePath",
-          FILE_STORAGE_URL: "modules.files.config.baseUrl",
-        },
-      }),
-    );
+  it("points the folder of file-storage-local at the app's volume, and leaves it as one the app needs a volume for while it has none", () => {
+    const files = parseProjectConfig({
+      modules: { files: npm("@antelopejs/file-storage-local") },
+      envOverrides: {
+        FILE_STORAGE_PATH: "modules.files.config.storagePath",
+        FILE_STORAGE_URL: "modules.files.config.baseUrl",
+      },
+    });
+    const withVolume = planDecided(facts({ appVolume: "/data/files" }), files);
+    const without = planDecided(facts(), files);
 
-    assert.deepEqual(left(plan).slice(0, 2), [
+    assert.deepEqual(sets(withVolume).slice(0, 1), [
+      "api FILE_STORAGE_PATH = /data/files",
+    ]);
+    assert.deepEqual(left(without).slice(0, 2), [
       "api FILE_STORAGE_PATH app_needs_volume",
       "api FILE_STORAGE_URL yours",
     ]);
