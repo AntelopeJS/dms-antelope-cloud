@@ -25,12 +25,18 @@ import {
   NO_LATENCY,
   type Reply,
 } from "./mock-cloud-api";
-import { holdCreation } from "./mock-cloud-projects";
+import { holdCreation, holdProjectCreations } from "./mock-cloud-projects";
 import { defaultNetwork } from "./mock-cloud-services";
 import {
   createResourcesState,
+  RESOURCE_CONTROL_ROUTES,
   type ResourcesState,
 } from "./mock-cloud-resources";
+import {
+  MANAGED_CONTROL_ROUTES,
+  MOCK_MANAGED_PROJECT_ID,
+  MOCK_MANAGED_TOKEN,
+} from "./mock-cloud-managed";
 import {
   defaultVariables,
   type MockVariable,
@@ -125,6 +131,8 @@ export interface MockCloud {
   setProjects(projects: MockProject[]): void;
   /** Refuses every token issued so far with a 401. */
   revokeTokens(): void;
+  /** Limits the token of a development environment to another project: it answers 403 on the one it had. */
+  limitManagedToken(projectId: string): void;
   /** Holds back the answers that `latency` names from now on. */
   setLatency(latency: Partial<MockLatency>): void;
   /** Answers the next `times` token trades with a 429 `slow_down`. */
@@ -236,7 +244,7 @@ function initialState(origin: string): MockState {
     requests: [],
     devices: new Map(),
     tokens: [],
-    acceptedTokens: new Set(),
+    acceptedTokens: new Set([MOCK_MANAGED_TOKEN]),
     projects: cloudProjects(DEFAULT_PROJECTS),
     latency: NO_LATENCY,
     slowDowns: 0,
@@ -250,6 +258,7 @@ function initialState(origin: string): MockState {
     environmentsPerProject: null,
     grantedRepositories: [...DEFAULT_GRANTED_REPOSITORIES],
     network: defaultNetwork(),
+    managedProjectId: MOCK_MANAGED_PROJECT_ID,
   };
 }
 
@@ -304,39 +313,8 @@ const CONTROL_ROUTES = new Map<
     },
   ],
   ...VARIABLE_CONTROL_ROUTES,
-  [
-    `POST ${CONTROL_PREFIX}resources`,
-    (state, body) => {
-      const { environmentId, resources } = controlSchemas.resources.parse(
-        JSON.parse(body),
-      );
-      state.resources.resources.set(environmentId, resources);
-      return NO_CONTENT;
-    },
-  ],
-  [
-    `POST ${CONTROL_PREFIX}tier`,
-    (state, body) => {
-      state.resources.tier = controlSchemas.tier.parse(JSON.parse(body)).tier;
-      return NO_CONTENT;
-    },
-  ],
-  [
-    `POST ${CONTROL_PREFIX}catalog`,
-    (state, body) => {
-      state.resources.catalog = controlSchemas.catalog.parse(
-        JSON.parse(body),
-      ).entries;
-      return NO_CONTENT;
-    },
-  ],
-  [
-    `POST ${CONTROL_PREFIX}apply-busy`,
-    (state, body) => {
-      state.resources.busy = controlSchemas.busy.parse(JSON.parse(body)).busy;
-      return NO_CONTENT;
-    },
-  ],
+  ...RESOURCE_CONTROL_ROUTES,
+  ...MANAGED_CONTROL_ROUTES,
   [
     `POST ${CONTROL_PREFIX}reset`,
     (state) => {
@@ -431,18 +409,6 @@ async function cloud(
   } catch {
     return BAD_REQUEST;
   }
-}
-
-function holdProjectCreations(state: MockState): () => void {
-  let release = (): void => {};
-  state.heldCreations = new Promise((resolve) => {
-    release = resolve;
-  });
-  return () => {
-    state.heldCreations = undefined;
-    state.heldSlugs = [];
-    release();
-  };
 }
 
 function environmentMethods(
@@ -579,6 +545,9 @@ export async function startMockCloud(
     },
     revokeTokens() {
       state.acceptedTokens.clear();
+    },
+    limitManagedToken(projectId) {
+      state.managedProjectId = projectId;
     },
     setLatency(latency) {
       state.latency = { ...state.latency, ...latency };
