@@ -2,6 +2,17 @@
   "name": "@antelopejs/dms-antelope-cloud",
   "version": "0.0.1",
   "description": "AntelopeJS Cloud for the AntelopeJS DMS: connect a DMS project to AntelopeJS Cloud and publish it.",
+  "keywords": [
+    "antelopejs",
+    "antelopejs-cloud",
+    "deployment",
+    "dms",
+    "dms-module",
+    "paas"
+  ],
+  "bugs": {
+    "url": "https://github.com/AntelopeJS/dms-antelope-cloud/issues"
+  },
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

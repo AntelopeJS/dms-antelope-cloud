@@ -1,4 +1,16 @@
-# AntelopeJS Cloud for the AntelopeJS DMS
+<a href="https://github.com/AntelopeJS/dms"><img data-illustration src="./.github/readme/strip.svg" width="100%" alt="DMS ANTELOPEJS CLOUD: part of AntelopeJS DMS, the open-source back office. A glowing button reads Star AntelopeJS DMS."></a>
+
+<div align="center">
+
+# `@antelopejs/dms-antelope-cloud`
+
+<a href="https://www.npmjs.com/package/@antelopejs/dms-antelope-cloud"><img alt="npm" src="https://img.shields.io/npm/v/@antelopejs/dms-antelope-cloud?style=for-the-badge&labelColor=000000&color=000000" data-illustration></a> <a href="./LICENSE"><img alt="License" src="https://img.shields.io/npm/l/@antelopejs/dms-antelope-cloud?style=for-the-badge&labelColor=000000&color=000000" data-illustration></a> <a href="https://discord.gg/g4pFt6eXqu"><img alt="Discord" src="https://img.shields.io/badge/Discord-18181B?logo=discord&style=for-the-badge&color=000000" data-illustration></a> <a href="https://github.com/AntelopeJS/dms"><img data-illustration alt="Star AntelopeJS DMS" src="https://img.shields.io/github/stars/AntelopeJS/dms?label=Star%20AntelopeJS%20DMS&style=for-the-badge&labelColor=000000&color=000000&logo=github"></a>
+
+**Connect an [AntelopeJS DMS](https://github.com/AntelopeJS/dms) project to AntelopeJS Cloud and publish it.**
+
+[All modules](https://github.com/AntelopeJS/dms#modules)
+
+</div>
 
 `@antelopejs/dms-antelope-cloud` is the DMS module that connects a DMS project to AntelopeJS Cloud and publishes it. It adds an **AntelopeJS Cloud** entry to the DMS sidebar, under `/modules/antelope-cloud`.
 
