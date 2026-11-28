@@ -24,8 +24,6 @@ concurrency:
 
 jobs:
   ci:
-    needs: [tier, backend, e2e, e2e-report, leaks]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     uses: AntelopeJS/.github/.github/workflows/ci-node.yml@v2
     with:
       # `pnpm run checks` does not emit `dist/` or bundle the DMS frontend.
@@ -245,6 +243,9 @@ jobs:
       actions: write
       statuses: write
     uses: AntelopeJS/.github/.github/workflows/ci-renovate-sync.yml@v2
+    secrets:
+      RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
   verdict:
     needs:
       - ci
