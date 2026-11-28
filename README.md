@@ -407,6 +407,6 @@ What a release ships is the `files` list of `package.json`: `dist/` and the sour
 | `@antelopejs/interface-core`                | `>=0.5.3 <0.6.0`   | `0.5.3`     |
 | `@antelopejs/interface-database`            | `>=0.4.5 <0.5.0`   | `0.4.5`     |
 | `@antelopejs/interface-database-decorators` | `>=0.5.4 <0.6.0`   | `0.5.4`     |
-| `@antelopejs/interface-dms`                 | `>=0.17.2 <0.18.0` | `0.17.2`    |
+| `@antelopejs/interface-dms`                 | `>=0.17.3 <0.18.0` | `0.17.3`    |
 
 <!-- antelopejs-docs-compat:end -->

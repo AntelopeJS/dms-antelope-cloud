@@ -6,7 +6,7 @@ export const TEST_MODULE_SOURCES = {
   dms: {
     type: "package",
     package: "@antelopejs/dms",
-    version: ">=0.24.3 <0.25.0",
+    version: ">=0.25.0 <0.26.0",
   },
   mongodb: {
     type: "package",
