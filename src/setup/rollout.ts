@@ -22,6 +22,7 @@ import {
 } from "../environments/address";
 import { defaultBranch } from "../environments/pipeline";
 import { readProjectConfig } from "../variables/project-config";
+import { type AppStorage, appStorageOf } from "./storage";
 import type { ExtraStage, ProjectDraft } from "./store";
 
 const ENVIRONMENT_LIMIT = "cloud.errors.limits.environments_per_project";
@@ -39,7 +40,20 @@ export type RolloutItem =
       outcome: "created" | "existing" | "not_on_plan";
     }
   | AddressItem
-  | DashboardItem;
+  | DashboardItem
+  | StorageItem;
+
+/**
+ * What applying the plan did about the disk the app keeps its files on: once
+ * for the project, that the app still needs a persistent volume before it
+ * can start, its `envOverrides` variable `key` pointing the files at a
+ * folder on it.
+ */
+type StorageItem = {
+  step: "storage";
+  outcome: "needs_volume";
+  key: string | null;
+};
 
 /**
  * What applying the plan did about the dashboard of the project: for each
@@ -266,6 +280,8 @@ export interface RolloutPlan {
     readonly build: DashboardBuild;
     readonly repository: string;
   } | null;
+  /** What its app keeps its files on, `null` for a project the plan links. */
+  readonly storage: AppStorage | null;
 }
 
 function reachOf(projectId: string, plan: RolloutPlan): Reach {
@@ -283,8 +299,15 @@ function reachOf(projectId: string, plan: RolloutPlan): Reach {
   };
 }
 
-/** Why the plan gave the app no address or created no dashboard, once for the project. */
-function leftAsItIs({ address, dashboard }: RolloutPlan): RolloutItem[] {
+/**
+ * Why the plan gave the app no address, created no dashboard, or gave the
+ * app no volume, once for the project.
+ */
+function leftAsItIs({
+  address,
+  dashboard,
+  storage,
+}: RolloutPlan): RolloutItem[] {
   const items: RolloutItem[] = [];
   if (address !== null && address.kind !== "public") {
     items.push({ step: "address", outcome: address.kind });
@@ -292,6 +315,9 @@ function leftAsItIs({ address, dashboard }: RolloutPlan): RolloutItem[] {
   if (dashboard?.build.kind === "port_out_of_range") {
     const { kind: outcome, port } = dashboard.build;
     items.push({ step: "dashboard", outcome, port });
+  }
+  if (storage?.kind === "local_disk") {
+    items.push({ step: "storage", outcome: "needs_volume", key: storage.key });
   }
   return items;
 }
@@ -361,7 +387,9 @@ export async function rolloutPlan(
   services: ServicesPlan,
   repository: string,
 ): Promise<RolloutPlan> {
-  if (services === "keep") return { address: null, dashboard: null };
+  if (services === "keep") {
+    return { address: null, dashboard: null, storage: null };
+  }
   const [config, build] = await Promise.all([
     readProjectConfig(),
     readDashboardBuild(),
@@ -369,5 +397,6 @@ export async function rolloutPlan(
   return {
     address: appAddressOf(config),
     dashboard: build === null ? null : { build, repository },
+    storage: appStorageOf(config),
   };
 }

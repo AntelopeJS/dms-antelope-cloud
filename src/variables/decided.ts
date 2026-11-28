@@ -3,6 +3,7 @@ import {
   DASHBOARD_VARIABLES,
   SETUP_TOKEN_VARIABLE,
 } from "../dashboard/variables";
+import { FILE_STORAGE_PACKAGE } from "../setup/storage";
 import { variableKeySchema } from "./model";
 import { moduleKeysOf, type ProjectConfig } from "./project-config";
 
@@ -28,7 +29,8 @@ type Decision =
   | { readonly kind: "app_address" }
   | { readonly kind: "dashboard_address" }
   | { readonly kind: "fixed"; readonly value: string }
-  | { readonly kind: "secret"; readonly shared: SharedGroup | null };
+  | { readonly kind: "secret"; readonly shared: SharedGroup | null }
+  | { readonly kind: "volume_folder" };
 
 /**
  * The config paths whose value AntelopeJS Cloud can decide, by the npm
@@ -58,6 +60,10 @@ const DECIDED_PATHS: ReadonlyMap<
   [
     AUTH_JWT_PACKAGE,
     new Map<string, Decision>([["secret", { kind: "secret", shared: null }]]),
+  ],
+  [
+    FILE_STORAGE_PACKAGE,
+    new Map<string, Decision>([["storagePath", { kind: "volume_folder" }]]),
   ],
 ]);
 
@@ -146,11 +152,13 @@ export interface PlannedValue {
  * it and the Resources page connects it (`resources`), the app or the
  * dashboard it is the address of has none yet, the other service already
  * holds the shared secret, whose value nobody can read back
- * (`shared_held`), or the dashboard that shares it does not exist yet
- * (`dashboard_first`).
+ * (`shared_held`), the dashboard that shares it does not exist yet
+ * (`dashboard_first`), or it names a folder of a persistent volume the app
+ * has to be given first (`app_needs_volume`).
  */
 export type LeftReason =
   | "yours"
+  | "app_needs_volume"
   | "resources"
   | "app_has_no_address"
   | "dashboard_has_no_address"
@@ -321,6 +329,7 @@ function plannedFor(
   }
   if (decision.kind === "app_address") return appAddress(facts);
   if (decision.kind === "dashboard_address") return dashboardAddress(facts);
+  if (decision.kind === "volume_folder") return { reason: "app_needs_volume" };
   if (decision.kind === "fixed") {
     return {
       content: { kind: "plain", value: decision.value, from: "fixed" },

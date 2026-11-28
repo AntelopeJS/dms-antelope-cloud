@@ -28,6 +28,7 @@ import {
   type StepStatus,
 } from "./steps";
 import { servicesPlanOf } from "./rollout";
+import { type AppStorage, storageItem, storageNote } from "./storage";
 import { EXTRA_STAGES, type ExtraStage, type StoredSetup } from "./store";
 
 /** The routes of the First-run setup page, relative to it. */
@@ -195,6 +196,11 @@ interface Unreached {
   readonly unopened?: Unopened;
   /** The port the dashboard's Dockerfile exposes, which AntelopeJS Cloud runs no service on. */
   readonly dashboardPort?: number;
+  /**
+   * The variable that points the app's files at a folder of the volume the
+   * app still needs, `null` when none does; `undefined` when it needs none.
+   */
+  readonly storageKey?: string | null;
 }
 
 /**
@@ -204,12 +210,13 @@ interface Unreached {
  */
 function leftOut(
   notOnPlan: readonly string[],
-  { unopened, dashboardPort }: Unreached,
+  { unopened, dashboardPort, storageKey }: Unreached,
 ): string | undefined {
   const notes = [
     ...(notOnPlan.length === 0 ? [] : [notOnPlanText(notOnPlan)]),
     ...(unopened === undefined ? [] : [UNOPENED[unopened].note]),
     ...(dashboardPort === undefined ? [] : [dashboardNote(dashboardPort)]),
+    ...(storageKey === undefined ? [] : [storageNote(storageKey)]),
   ];
   return notes.length === 0 ? undefined : notes.join(" ");
 }
@@ -220,14 +227,17 @@ interface Planned {
   readonly address: AppAddress | null;
   /** `null` without a dashboard to build, or for a project the plan links. */
   readonly dashboard: DashboardBuild | null;
+  /** `null` for a project the plan links. */
+  readonly storage: AppStorage | null;
 }
 
-function unreachedOf({ address, dashboard }: Planned): Unreached {
+function unreachedOf({ address, dashboard, storage }: Planned): Unreached {
   return {
     unopened:
       address === null || address.kind === "public" ? undefined : address.kind,
     dashboardPort:
       dashboard?.kind === "port_out_of_range" ? dashboard.port : undefined,
+    storageKey: storage?.kind === "local_disk" ? storage.key : undefined,
   };
 }
 
@@ -281,7 +291,10 @@ export function applyAnswer(checklist: ApplyItem[]): ApplyAnswer {
       ? [item.port]
       : [],
   );
-  const warning = leftOut(notOnPlan, { unopened, dashboardPort });
+  const [storageKey] = checklist.flatMap((item) =>
+    item.step === "storage" ? [item.key] : [],
+  );
+  const warning = leftOut(notOnPlan, { unopened, dashboardPort, storageKey });
   return warning === undefined ? { checklist } : { checklist, warning };
 }
 
@@ -296,8 +309,12 @@ function plannedOf({
   const managed =
     facts.connection.state === "connected" && facts.connection.managed;
   return servicesPlanOf(setup?.project, managed) === "give"
-    ? { address: facts.address, dashboard: facts.dashboard }
-    : { address: null, dashboard: null };
+    ? {
+        address: facts.address,
+        dashboard: facts.dashboard,
+        storage: facts.storage,
+      }
+    : { address: null, dashboard: null, storage: null };
 }
 
 /** The call to action of the step to do now, `null` when the page shows it otherwise. */
@@ -395,7 +412,7 @@ export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
   const { project, repository } = facts;
   if (!project) return [];
   const remote = repository.remote?.webUrl ? repository.remote : null;
-  const { address, dashboard } = plannedOf({ facts, setup });
+  const { address, dashboard, storage } = plannedOf({ facts, setup });
   return [
     {
       id: "project",
@@ -417,6 +434,7 @@ export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
     ),
     ...(address === null ? [] : [addressItem(address)]),
     ...(dashboard === null ? [] : [dashboardItem(dashboard)]),
+    ...(storage?.kind === "local_disk" ? [storageItem(storage.key)] : []),
     remote
       ? {
           id: "repository",

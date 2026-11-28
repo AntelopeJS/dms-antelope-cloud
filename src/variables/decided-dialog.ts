@@ -24,6 +24,8 @@ const ICONS = {
 /** Why a variable is left to the person, as the end of its line. */
 const LEFT: Record<LeftReason, string> = {
   yours: "yours to set, on its row",
+  app_needs_volume:
+    "the app can't start until this names a folder on a persistent, writable volume: add a volume to the app in its service settings on AntelopeJS Cloud, then set this to a folder on it",
   resources:
     "a database of the environment publishes it: connect it on the Resources page",
   app_has_no_address:

@@ -223,6 +223,24 @@ describe("the values AntelopeJS Cloud leaves to the person", () => {
     );
   });
 
+  it("leaves the folder of file-storage-local to the person as one the app needs a volume for", () => {
+    const plan = planDecided(
+      facts(),
+      parseProjectConfig({
+        modules: { files: npm("@antelopejs/file-storage-local") },
+        envOverrides: {
+          FILE_STORAGE_PATH: "modules.files.config.storagePath",
+          FILE_STORAGE_URL: "modules.files.config.baseUrl",
+        },
+      }),
+    );
+
+    assert.deepEqual(left(plan).slice(0, 2), [
+      "api FILE_STORAGE_PATH app_needs_volume",
+      "api FILE_STORAGE_URL yours",
+    ]);
+  });
+
   it("leaves a variable a database of the environment publishes to the Resources page", () => {
     const plan = planDecided(
       facts({

@@ -19,6 +19,7 @@ import { readPublishedRepository } from "../connection/repository";
 import { toView } from "../connection/view";
 import { readDashboardBuild } from "../dashboard/dockerfile";
 import { appAddressOf } from "../environments/address";
+import { appStorageOf } from "./storage";
 import { slugify } from "../slug";
 import { readProjectConfig } from "../variables/project-config";
 import {
@@ -231,6 +232,7 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
     appliedTo: setup?.applied?.projectId ?? null,
     address: appAddressOf(config),
     dashboard,
+    storage: appStorageOf(config),
   };
   return { facts, setup, steps: setupSteps(facts) };
 }
