@@ -117,7 +117,7 @@ modules: {
     source: {
       type: "package",
       package: "@antelopejs/dms-antelope-cloud",
-      version: ">=0.0.1 <0.1.0",
+      version: "^0.1.0",
     },
     config: { secretKey: process.env.ANTELOPE_CLOUD_SECRET_KEY },
   },
