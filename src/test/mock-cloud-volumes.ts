@@ -23,7 +23,7 @@ export const VOLUME_LIMITS = { minGb: 1, maxGb: 10, removedRetentionDays: 7 };
 const DNS_LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
 const ACCEPTED: Reply = { status: 200, text: "" };
 
-const volumeSchema = z.object({
+export const volumeSchema = z.object({
   name: z.string().max(63).regex(DNS_LABEL),
   mountPath: z.string().regex(/^\/[^\0]*$/),
   sizeGb: z.number().int().min(VOLUME_LIMITS.minGb).max(VOLUME_LIMITS.maxGb),
