@@ -3,6 +3,7 @@ import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import type { BlockLinkAction } from "@antelopejs/interface-dms/base/display";
 import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
+import { revokedNotice } from "../connection/revoked";
 import { modulePageSlug } from "../pages/slugs";
 import type { RowMap, RowState, VariableRow } from "./model";
 import type { HardcodedSecret } from "./project-config";
@@ -190,10 +191,9 @@ const CONNECTION_LINK: BlockLinkAction = {
   to: modulePageSlug("connection"),
 };
 
-const UNAVAILABLE: Record<
-  Exclude<VariablesRead["kind"], "ok">,
-  BannerContent
-> = {
+type Unread = Exclude<VariablesRead, { kind: "ok" }>;
+
+const UNAVAILABLE: Record<Exclude<Unread["kind"], "revoked">, BannerContent> = {
   disconnected: {
     tone: "primary",
     title: "Not connected to AntelopeJS Cloud",
@@ -206,12 +206,6 @@ const UNAVAILABLE: Record<
     title: "Choose the project this DMS publishes",
     description: "The variables are those of its environments.",
     actions: [CONNECTION_LINK],
-  },
-  revoked: {
-    tone: "warning",
-    title: "Your AntelopeJS Cloud sign-in was revoked",
-    description: "Sign in again to read and set the variables.",
-    actions: [{ ...CONNECTION_LINK, label: "Sign in again" }],
   },
   missing: {
     tone: "warning",
@@ -231,6 +225,22 @@ const UNAVAILABLE: Record<
     description: "The variables show again once it answers.",
   },
 };
+
+/**
+ * Why the page cannot read the project. A person whose sign-in was revoked is
+ * sent to the Connection page to sign in again; a refused token of a
+ * development environment gets no such link.
+ */
+function unavailableBanner(read: Unread): BannerContent {
+  if (read.kind !== "revoked") return UNAVAILABLE[read.kind];
+  return {
+    tone: "warning",
+    ...revokedNotice(read, {
+      description: "Sign in again to read and set the variables.",
+      actions: [{ ...CONNECTION_LINK, label: "Sign in again" }],
+    }),
+  };
+}
 
 /** Names items as a sentence does: "a", "a and b", "a, b and c". */
 export function names(items: readonly string[]): string {
@@ -331,7 +341,7 @@ function decidedActions(
  * when all is set.
  */
 export function statusBanner(read: VariablesRead): BannerContent | null {
-  if (read.kind !== "ok") return UNAVAILABLE[read.kind];
+  if (read.kind !== "ok") return unavailableBanner(read);
   const decided = decidedActions(read.decided);
   const missing = missingBanner(read.rows);
   if (missing) {

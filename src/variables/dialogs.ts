@@ -6,6 +6,7 @@ import type {
   ConfirmDialog,
   ConfirmDialogSerialized,
 } from "@antelopejs/interface-dms/base/types/confirm-dialog";
+import { revokedNotice } from "../connection/revoked";
 import { names } from "./content";
 import {
   formatRef,
@@ -30,8 +31,10 @@ interface DialogText {
   readonly description: string;
 }
 
+type Unread = Exclude<VariablesRead, { kind: "ok" }>;
+
 const UNAVAILABLE: NullPrototype<
-  Record<Exclude<VariablesRead["kind"], "ok">, DialogText>
+  Record<Exclude<Unread["kind"], "revoked">, DialogText>
 > = {
   __proto__: null,
   disconnected: {
@@ -42,10 +45,6 @@ const UNAVAILABLE: NullPrototype<
     title: "No project chosen",
     description:
       "Choose the project this DMS publishes on the Connection page first.",
-  },
-  revoked: {
-    title: "Your AntelopeJS Cloud sign-in was revoked",
-    description: "Sign in again on the Connection page.",
   },
   missing: {
     title: "AntelopeJS Cloud has no such project any more",
@@ -70,11 +69,17 @@ function blocked(text: DialogText): ConfirmDialogSerialized {
   return serializeConfirmDialog({ ...text, blocked: true });
 }
 
-/** The dialog of an action the page cannot run: why it cannot read the project. */
-export function unavailableDialog(
-  kind: Exclude<VariablesRead["kind"], "ok">,
-): ConfirmDialogSerialized {
-  return blocked(UNAVAILABLE[kind]);
+/**
+ * The dialog of an action the page cannot run: why it cannot read the
+ * project. A person whose sign-in was revoked is told where to sign in
+ * again, a refused token of a development environment is not.
+ */
+export function unavailableDialog(read: Unread): ConfirmDialogSerialized {
+  if (read.kind !== "revoked") return blocked(UNAVAILABLE[read.kind]);
+  const { title, description } = revokedNotice(read, {
+    description: "Sign in again on the Connection page.",
+  });
+  return blocked({ title, description });
 }
 
 function where(row: VariableRow): string {
@@ -226,7 +231,7 @@ function rowDialog(
   read: VariablesRead,
   ref: RowRef | undefined,
 ): ConfirmDialogSerialized {
-  if (read.kind !== "ok") return blocked(UNAVAILABLE[read.kind]);
+  if (read.kind !== "ok") return unavailableDialog(read);
   const id = ref && formatRef(ref);
   const row = read.rows.find((candidate) => candidate.ref === id);
   if (!row) return blocked(GONE);
@@ -248,7 +253,7 @@ export function removeDialog(
 }
 
 export function addDialog(read: VariablesRead): ConfirmDialogSerialized {
-  if (read.kind !== "ok") return blocked(UNAVAILABLE[read.kind]);
+  if (read.kind !== "ok") return unavailableDialog(read);
   const services = read.environments.flatMap(({ name, services: running }) =>
     running.map(({ id, name: service }) => ({
       label: `${name} · ${service}`,

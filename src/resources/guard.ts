@@ -1,5 +1,6 @@
 import type { NullPrototype } from "../null-prototype";
 import type { GuardFallback } from "@antelopejs/interface-dms/base/guard";
+import { revokedNotice } from "../connection/revoked";
 import { modulePageSlug } from "../pages/slugs";
 import type { ResourcesRead } from "./read";
 
@@ -10,13 +11,27 @@ export interface ResourcesGuardAnswer {
   emptyState?: GuardFallback;
 }
 
-type Unavailable = Exclude<ResourcesRead["kind"], "ok" | "unknown_environment">;
+type Unavailable = Exclude<
+  ResourcesRead,
+  { kind: "ok" | "unknown_environment" }
+>;
 
 interface GuardText {
   readonly title: string;
   readonly description: string;
   readonly icon: string;
 }
+
+const OPEN_CONNECTION = [
+  { label: "Open Connection", to: modulePageSlug("connection") },
+];
+
+const SIGN_IN_AGAIN = {
+  description: "Sign in again to read what runs for each environment.",
+  actions: OPEN_CONNECTION,
+};
+
+const REVOKED_ICON = "i-ph-key";
 
 const GUARD_TEXTS = {
   __proto__: null,
@@ -31,11 +46,6 @@ const GUARD_TEXTS = {
     description:
       "Choose the project this DMS publishes to see what runs for each of its environments.",
     icon: "i-ph-folder-simple",
-  },
-  revoked: {
-    title: "Your AntelopeJS Cloud sign-in was revoked",
-    description: "Sign in again to read what runs for each environment.",
-    icon: "i-ph-key",
   },
   forbidden: {
     title: "AntelopeJS Cloud does not allow this token here",
@@ -54,17 +64,25 @@ const GUARD_TEXTS = {
       "AntelopeJS Cloud lists no environment for the chosen project, or the project is gone. Choose a project again.",
     icon: "i-ph-magnifying-glass",
   },
-} as const satisfies NullPrototype<Record<Unavailable, GuardText>>;
+} as const satisfies NullPrototype<
+  Record<Exclude<Unavailable["kind"], "revoked">, GuardText>
+>;
 
 /** The title and the description of why a read has nothing to show. */
-export function guardTexts(kind: Unavailable): GuardText {
-  return GUARD_TEXTS[kind];
+export function guardTexts(read: Unavailable): {
+  readonly title: string;
+  readonly description: string;
+} {
+  return read.kind === "revoked"
+    ? revokedNotice(read, SIGN_IN_AGAIN)
+    : GUARD_TEXTS[read.kind];
 }
 
 /**
  * The answer of the Guard route: ready, or the reason there is nothing to
- * show with a link to the Connection page. An environment the project does
- * not list keeps the page, so the owner can choose another.
+ * show with a link to the Connection page. A refused token of a development
+ * environment gets no link: nobody signs in there. An environment the
+ * project does not list keeps the page, so the owner can choose another.
  */
 export function guardAnswer(read: ResourcesRead): ResourcesGuardAnswer {
   if (read.kind === "ok" || read.kind === "unknown_environment") {
@@ -72,9 +90,9 @@ export function guardAnswer(read: ResourcesRead): ResourcesGuardAnswer {
   }
   return {
     ready: false,
-    emptyState: {
-      ...guardTexts(read.kind),
-      actions: [{ label: "Open Connection", to: modulePageSlug("connection") }],
-    },
+    emptyState:
+      read.kind === "revoked"
+        ? { icon: REVOKED_ICON, ...revokedNotice(read, SIGN_IN_AGAIN) }
+        : { ...GUARD_TEXTS[read.kind], actions: OPEN_CONNECTION },
   };
 }

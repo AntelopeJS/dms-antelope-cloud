@@ -13,6 +13,7 @@ import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/typ
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import type { CloudRead } from "../connection/cloud";
 import { connectionBanner } from "../connection/content";
+import { revokedNotice } from "../connection/revoked";
 import {
   DASHBOARD_DOCKERFILE,
   type DashboardBuild,
@@ -455,10 +456,6 @@ export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
 export type Onboarding = Awaited<ReturnType<CloudApi["onboardingState"]>>;
 
 const UNAVAILABLE = {
-  revoked: {
-    title: "Your AntelopeJS Cloud sign-in was revoked",
-    description: "Sign in again on the Connection page.",
-  },
   missing: {
     title: "AntelopeJS Cloud did not say where projects go",
     description: "Try again in a moment.",
@@ -482,6 +479,14 @@ export function newProjectDialog(
     return serializeConfirmDialog({
       title: "Not connected to AntelopeJS Cloud",
       description: "Connect this DMS before you plan a project.",
+      blocked: true,
+    });
+  }
+  if (onboarding.kind === "revoked") {
+    return serializeConfirmDialog({
+      ...revokedNotice(onboarding, {
+        description: "Sign in again on the Connection page.",
+      }),
       blocked: true,
     });
   }

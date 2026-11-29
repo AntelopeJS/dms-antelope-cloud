@@ -29,6 +29,7 @@
 			"environment_name_taken": "This project already has an environment with that name.",
 			"environment_protected": "This environment is protected: AntelopeJS Cloud refuses to delete it.",
 			"environment_required": "Choose an environment.",
+			"environment_token_revoked": "AntelopeJS Cloud no longer accepts this environment's token. It issues this token for the development environment, so there is no sign-in here. In the AntelopeJS Cloud console, the owners of the workspace see the tokens of its development environments that are still accepted.",
 			"invalid_branch": "That is not a branch name git accepts.",
 			"invalid_environment_name": "Name the environment with letters, digits and dashes.",
 			"invalid_project_slug": "Name the project with lowercase letters, digits and dashes.",

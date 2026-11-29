@@ -96,7 +96,7 @@ describe("Environments page content", () => {
   }
 
   it("blocks the dialogs while the environments cannot be read, and says why above the table", () => {
-    const revoked = { kind: "revoked" } as const;
+    const revoked = { kind: "revoked", managed: false } as const;
 
     assert.deepEqual(
       [
@@ -112,6 +112,24 @@ describe("Environments page content", () => {
         "Your AntelopeJS Cloud sign-in was revoked",
         null,
         null,
+      ],
+    );
+  });
+
+  it("names the refused token of a development environment and links no page to sign in on", () => {
+    const refused = { kind: "revoked", managed: true } as const;
+    const banner = environmentsBanner(refused);
+
+    assert.deepEqual(
+      [
+        banner?.title,
+        banner?.actions,
+        promoteDialog(refused, "env-staging").title,
+      ],
+      [
+        "AntelopeJS Cloud no longer accepts this environment's token",
+        undefined,
+        "AntelopeJS Cloud no longer accepts this environment's token",
       ],
     );
   });

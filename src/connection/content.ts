@@ -13,6 +13,7 @@ import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { modulePageSlug, SETUP_PAGE_SLUG } from "../pages/slugs";
 import type { CloudRead } from "./cloud";
 import type { Repository } from "./repository";
+import { revokedNotice, revokedSummary } from "./revoked";
 import type { ConnectionView } from "./view";
 
 /** The routes of the Connection page, relative to it. */
@@ -92,11 +93,6 @@ function plural(count: number, noun: string): string {
 }
 
 const MANAGED_ACCESS_BANNERS = {
-  revoked: {
-    title: "AntelopeJS Cloud no longer accepts this environment's token",
-    description:
-      "Restart the development environment from AntelopeJS Cloud to get a new one. Publishing still pushes to GitHub, but can't show build status or manage environments.",
-  },
   forbidden: {
     title: "AntelopeJS Cloud does not allow this token here",
     description:
@@ -109,14 +105,33 @@ const MANAGED_ACCESS_BANNERS = {
   },
 } as const;
 
-/** The banner of a connection AntelopeJS Cloud manages: one only when the cloud refuses what it gave. */
+/**
+ * The banner of a connection AntelopeJS Cloud manages whose token reaches
+ * less than the module asks: one only when the cloud forbids the request or
+ * no longer has the project.
+ */
 function managedBanner(
   access: CloudRead<unknown>["kind"] | undefined,
 ): BannerContent | null {
-  if (access !== "revoked" && access !== "forbidden" && access !== "missing") {
-    return null;
-  }
+  if (access !== "forbidden" && access !== "missing") return null;
   return { tone: "warning", ...MANAGED_ACCESS_BANNERS[access] };
+}
+
+/**
+ * The banner of a credential AntelopeJS Cloud refuses: a person signs in
+ * again from it, and the token of a development environment has no sign-in.
+ */
+function revokedBanner(
+  view: Extract<ConnectionView, { state: "connected" }>,
+): BannerContent {
+  return {
+    tone: "warning",
+    ...revokedNotice(view, {
+      description:
+        "Publishing still pushes to GitHub, but can't show build status or manage environments.",
+      actions: [{ ...CONNECT, label: "Sign in again" }],
+    }),
+  };
 }
 
 /** The call to action at the top of the page, `null` when there is none. */
@@ -124,6 +139,9 @@ export function connectionBanner(
   view: ConnectionView,
   access: CloudRead<unknown>["kind"] | undefined,
 ): BannerContent | null {
+  if (view.state === "connected" && access === "revoked") {
+    return revokedBanner(view);
+  }
   if (view.state === "connected" && view.managed) {
     return managedBanner(access);
   }
@@ -158,15 +176,6 @@ export function connectionBanner(
       tone: "warning",
       ...FAILURES[view.reason],
       actions: [{ ...CONNECT, label: "Connect again" }],
-    };
-  }
-  if (access === "revoked") {
-    return {
-      tone: "warning",
-      title: "Your AntelopeJS Cloud sign-in was revoked",
-      description:
-        "Publishing still pushes to GitHub, but can't show build status or manage environments.",
-      actions: [{ ...CONNECT, label: "Sign in again" }],
     };
   }
   if (view.projectId !== null) return null;
@@ -260,11 +269,7 @@ export function accountItems(view: ConnectionView): KeyValueListItem[] {
   ];
 }
 
-const MANAGED_TOKEN_REFUSED =
-  "AntelopeJS Cloud refused this environment's token";
-
 const PROJECT_UNAVAILABLE = {
-  revoked: "AntelopeJS Cloud refused the stored sign-in",
   missing: "AntelopeJS Cloud has no such project any more",
   forbidden: "AntelopeJS Cloud does not allow this token here",
   unreachable: "AntelopeJS Cloud did not answer",
@@ -294,8 +299,8 @@ function projectItems(
         type: "status",
         tone: "warning",
         detail:
-          view.managed && project.kind === "revoked"
-            ? MANAGED_TOKEN_REFUSED
+          project.kind === "revoked"
+            ? revokedSummary(project)
             : PROJECT_UNAVAILABLE[project.kind],
       },
     ];
@@ -466,10 +471,6 @@ export function signOutBanner(view: ConnectionView): BannerContent | null {
 }
 
 const BLOCKED_PROJECT_DIALOGS = {
-  revoked: {
-    title: "Your AntelopeJS Cloud sign-in was revoked",
-    description: "Sign in again to choose a project.",
-  },
   missing: {
     title: "AntelopeJS Cloud did not list the projects",
     description: "Try again in a moment.",
@@ -502,6 +503,14 @@ export function projectDialog(
     return serializeConfirmDialog({
       title: "Not connected to AntelopeJS Cloud",
       description: "Connect this DMS before you choose a project.",
+      blocked: true,
+    });
+  }
+  if (projects.kind === "revoked") {
+    return serializeConfirmDialog({
+      ...revokedNotice(projects, {
+        description: "Sign in again to choose a project.",
+      }),
       blocked: true,
     });
   }

@@ -294,7 +294,7 @@ export class DeploymentPage extends PageController("deployment", {
     );
     if (log.kind === "ok") return { state: "lines", ...log.value };
     if (log.kind === "revoked" || log.kind === "forbidden") {
-      throw refuseRead(log.kind);
+      throw refuseRead(log);
     }
     return { state: log.kind === "missing" ? "gone" : "unreachable" };
   }
@@ -330,7 +330,7 @@ export class DeploymentPage extends PageController("deployment", {
       rollBack(api, access.projectId, id),
     );
     await announceDeployments(this.tenantId);
-    if (read.kind !== "ok") throw refuseRead(read.kind);
+    if (read.kind !== "ok") throw refuseRead(read);
     if (read.value.kind === "refused") throw refuse(read.value.reason);
     if (read.value.kind === "partial") throw refuse("rollback_partial");
     return {};

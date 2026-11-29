@@ -13,6 +13,22 @@ const REFUSALS: CloudRefusals = {
   codes: new Map([[NOT_GRANTED, unprocessable("repository_not_visible")]]),
 };
 
+describe("the refusal of a call whose token AntelopeJS Cloud refuses", () => {
+  it("names the token of a development environment, not a sign-in nobody can do again there", () => {
+    assert.deepEqual(
+      cloudRefusal({ kind: "revoked", managed: true }, REFUSALS),
+      conflict("environment_token_revoked"),
+    );
+  });
+
+  it("still answers a person's revoked sign-in as sign_in_revoked", () => {
+    assert.deepEqual(
+      cloudRefusal({ kind: "revoked", managed: false }, REFUSALS),
+      conflict("sign_in_revoked"),
+    );
+  });
+});
+
 describe("the refusal of a call AntelopeJS Cloud forbids", () => {
   it("says the access does not allow it, not that the sign-in was revoked or a change refused", () => {
     assert.deepEqual(

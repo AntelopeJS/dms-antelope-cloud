@@ -2,7 +2,13 @@ import { randomBytes } from "node:crypto";
 import { type CloudApi, CloudApiError } from "@antelopejs/cloud-sdk";
 import { HTTPResult } from "@antelopejs/interface-api";
 import { readConnection } from "../connection/current";
-import { type Outcome, type Refusal, send, write } from "./actions";
+import {
+  failedReadRefusal,
+  type Outcome,
+  type Refusal,
+  send,
+  write,
+} from "./actions";
 import type { DecidedPlan, PlannedValue } from "./decided";
 import { readVariables, type VariablesRead } from "./read";
 
@@ -18,14 +24,11 @@ const UNKNOWN_ENVIRONMENT: Refusal = {
 const NOTHING_TO_DECIDE: Refusal = { status: 409, error: "nothing_to_decide" };
 
 /** How the action refuses when the project cannot be read. */
-const UNREADABLE: Record<Exclude<VariablesRead["kind"], "ok">, Refusal> = {
-  disconnected: NOT_CONNECTED,
-  no_project: NO_PROJECT,
-  revoked: { status: 409, error: "sign_in_revoked" },
-  missing: { status: 422, error: "unknown_project" },
-  forbidden: { status: 409, error: "cloud_forbidden" },
-  unreachable: { status: 502, error: "cloud_unreachable" },
-};
+function unreadable(read: Exclude<VariablesRead, { kind: "ok" }>): Refusal {
+  if (read.kind === "disconnected") return NOT_CONNECTED;
+  if (read.kind === "no_project") return NO_PROJECT;
+  return failedReadRefusal(read);
+}
 
 function refuse({ status, error }: Refusal): HTTPResult {
   return new HTTPResult(status, {
@@ -149,7 +152,7 @@ export async function setDecided(
   environment: string,
 ): Promise<DecidedAnswer> {
   const read = await readVariables(await readConnection(tenantId));
-  if (read.kind !== "ok") throw refuse(UNREADABLE[read.kind]);
+  if (read.kind !== "ok") throw refuse(unreadable(read));
   const decided = read.decided.find(
     ({ environmentId, environmentName }) =>
       environmentId === environment || environmentName === environment,

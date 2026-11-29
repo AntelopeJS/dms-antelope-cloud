@@ -151,7 +151,7 @@ export function decidedDialog(
   read: VariablesRead,
   environment: string,
 ): ConfirmDialogSerialized {
-  if (read.kind !== "ok") return unavailableDialog(read.kind);
+  if (read.kind !== "ok") return unavailableDialog(read);
   const decided = read.decided.find(
     ({ environmentId, environmentName }) =>
       environmentId === environment || environmentName === environment,

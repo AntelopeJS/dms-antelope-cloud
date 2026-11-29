@@ -13,11 +13,13 @@ const CLOUD_TIMEOUT_MS = 10_000;
  * What a read of the Cloud API with a workspace's token gave: the value, a
  * token the API refuses (`revoked`), a resource it does not know (`missing`),
  * a request the token is not allowed to make (`forbidden`, with its error
- * code), or no usable answer (`unreachable`).
+ * code), or no usable answer (`unreachable`). A refused token says whose it
+ * is: the one a Cloud development environment gave the module (`managed`),
+ * or a person's stored sign-in.
  */
 export type CloudRead<T> =
   | { kind: "ok"; value: T }
-  | { kind: "revoked" }
+  | { kind: "revoked"; managed: boolean }
   | { kind: "missing" }
   | { kind: "forbidden"; code: string }
   | { kind: "unreachable" };
@@ -37,19 +39,22 @@ export type CloudFailure = Exclude<CloudCall<unknown>, { kind: "ok" }>;
 const UNREACHABLE: Extract<CloudFailure, { kind: "unreachable" }> = {
   kind: "unreachable",
 };
-const REVOKED: CloudFailure = { kind: "revoked" };
-
-const FAILURES_BY_STATUS = new Map<number, CloudFailure>([
-  [401, REVOKED],
-  [404, { kind: "missing" }],
-]);
 
 const CLIENT_ERRORS = { from: 400, to: 499 };
+const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
+const HTTP_NOT_FOUND = 404;
 
-function failureOf({ status, code }: CloudApiError): CloudFailure {
-  const known = FAILURES_BY_STATUS.get(status);
-  if (known) return known;
+function revoked(connection: ActiveConnection): CloudFailure {
+  return { kind: "revoked", managed: isManaged(connection) };
+}
+
+function failureOf(
+  { status, code }: CloudApiError,
+  connection: ActiveConnection,
+): CloudFailure {
+  if (status === HTTP_UNAUTHORIZED) return revoked(connection);
+  if (status === HTTP_NOT_FOUND) return { kind: "missing" };
   if (status === HTTP_FORBIDDEN) return { kind: "forbidden", code };
   return status >= CLIENT_ERRORS.from && status <= CLIENT_ERRORS.to
     ? { kind: "refused", status, code }
@@ -112,12 +117,14 @@ export async function callCloud<T>(
   try {
     api = new CloudApi({ ...endpoint(options), token: tokenOf(connection) });
   } catch {
-    return REVOKED;
+    return revoked(connection);
   }
   try {
     return { kind: "ok", value: await call(api) };
   } catch (error) {
-    return error instanceof CloudApiError ? failureOf(error) : UNREACHABLE;
+    return error instanceof CloudApiError
+      ? failureOf(error, connection)
+      : UNREACHABLE;
   }
 }
 
