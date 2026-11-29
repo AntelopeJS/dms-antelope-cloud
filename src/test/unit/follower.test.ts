@@ -84,7 +84,12 @@ const CASES: [string, CloudRead<EnvironmentDetail>, number, string][] = [
     PROMOTION.deadline,
     "stop",
   ],
-  ["once AntelopeJS Cloud refuses the token", { kind: "revoked" }, NOW, "stop"],
+  [
+    "once AntelopeJS Cloud refuses the token",
+    { kind: "revoked", managed: false },
+    NOW,
+    "stop",
+  ],
   [
     "once AntelopeJS Cloud no longer knows the environment",
     { kind: "missing" },

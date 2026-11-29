@@ -74,7 +74,7 @@ export function planDialog(read: ResourcesRead): ConfirmDialogSerialized {
     return serializeConfirmDialog({ title, description, blocked: true });
   }
   if (read.kind !== "ok") {
-    const { title, description } = guardTexts(read.kind);
+    const { title, description } = guardTexts(read);
     return serializeConfirmDialog({ title, description, blocked: true });
   }
   const { plan, environment } = read;

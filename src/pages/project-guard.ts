@@ -7,6 +7,7 @@ import {
 import { CONNECTION_TOPIC } from "../connection/announce";
 import type { CloudRead } from "../connection/cloud";
 import { readConnection, type ActiveConnection } from "../connection/current";
+import { revokedError, type RevokedError } from "../connection/revoked";
 import { modulePageSlug } from "./slugs";
 
 /** A signed-in workspace and the project its pages read. */
@@ -25,7 +26,7 @@ export interface ProjectGate {
 export type RefusalKey =
   | "not_connected"
   | "project_required"
-  | "sign_in_revoked"
+  | RevokedError
   | "cloud_forbidden"
   | "unknown_project"
   | "cloud_unreachable"
@@ -67,11 +68,12 @@ const NO_PROJECT: ProjectGate = {
   },
 };
 
+type FailedRead = Exclude<CloudRead<unknown>, { kind: "ok" }>;
+
 const READ_REFUSALS: NullPrototype<
-  Readonly<Record<Exclude<CloudRead<unknown>["kind"], "ok">, RefusalKey>>
+  Readonly<Record<Exclude<FailedRead["kind"], "revoked">, RefusalKey>>
 > = {
   __proto__: null,
-  revoked: "sign_in_revoked",
   missing: "unknown_project",
   forbidden: "cloud_forbidden",
   unreachable: "cloud_unreachable",
@@ -91,11 +93,14 @@ export function refuse(key: RefusalKey): HTTPResult {
   });
 }
 
-/** The refusal for a Cloud read that gave no value. */
-export function refuseRead(
-  kind: Exclude<CloudRead<unknown>["kind"], "ok">,
-): HTTPResult {
-  return refuse(READ_REFUSALS[kind]);
+/**
+ * The refusal for a Cloud read that gave no value. A refused token reads as
+ * a revoked sign-in, or as the refused token of a development environment.
+ */
+export function refuseRead(read: FailedRead): HTTPResult {
+  return refuse(
+    read.kind === "revoked" ? revokedError(read) : READ_REFUSALS[read.kind],
+  );
 }
 
 /** The stored sign-in and its project, or null when either is missing. */

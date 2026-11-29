@@ -3,6 +3,7 @@ import { HTTPResult } from "@antelopejs/interface-api";
 import { announce } from "./announce";
 import { type CloudFailure, callCloud } from "./cloud";
 import type { ActiveConnection } from "./current";
+import { revokedError } from "./revoked";
 
 /**
  * Why a page route refuses a request: its HTTP status, and the error whose
@@ -48,7 +49,6 @@ export const NOT_CONNECTED = conflict("not_connected");
 /** The connection is the one AntelopeJS Cloud manages, which no one signs in to or out of here. */
 export const MANAGED_CONNECTION = conflict("managed_connection");
 
-const SIGN_IN_REVOKED = conflict("sign_in_revoked");
 const CLOUD_REFUSED = conflict("cloud_refused");
 const CLOUD_FORBIDDEN = conflict("cloud_forbidden");
 
@@ -71,12 +71,16 @@ export interface CloudRefusals {
   readonly codes?: ReadonlyMap<string, Refusal>;
 }
 
-/** The refusal of a call AntelopeJS Cloud did not answer with a value. */
+/**
+ * The refusal of a call AntelopeJS Cloud did not answer with a value. A
+ * refused token reads as a revoked sign-in, or as the refused token of a
+ * development environment, which nobody signs in again for.
+ */
 export function cloudRefusal(
   failure: CloudFailure,
   refusals: CloudRefusals,
 ): Refusal {
-  if (failure.kind === "revoked") return SIGN_IN_REVOKED;
+  if (failure.kind === "revoked") return conflict(revokedError(failure));
   if (failure.kind === "missing") return refusals.missing;
   if (failure.kind === "unreachable") return CLOUD_UNREACHABLE;
   const refusal = refusals.codes?.get(failure.code);
@@ -86,8 +90,8 @@ export function cloudRefusal(
 
 /**
  * What a page route answers for a failed call. When AntelopeJS Cloud refused
- * the token, the tenant's open pages read the connection again and show the
- * sign-in as revoked.
+ * the token, the tenant's open pages read the connection again and show it
+ * as refused.
  */
 export async function refuseCloud(
   tenantId: string,

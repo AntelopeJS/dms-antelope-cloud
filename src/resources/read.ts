@@ -28,7 +28,7 @@ export interface EnvironmentRef {
 export type ResourcesRead =
   | { kind: "not_connected" }
   | { kind: "no_project" }
-  | { kind: "revoked" }
+  | { kind: "revoked"; managed: boolean }
   | { kind: "forbidden" }
   | { kind: "unreachable" }
   | { kind: "missing" }
@@ -121,6 +121,7 @@ export async function readResources(
   const view = await readCloud(stored, (api) =>
     readEnvironment(api, projectId, requested, modules.packages),
   );
+  if (view.kind === "revoked") return view;
   if (view.kind !== "ok") return { kind: view.kind };
   if (view.value.kind !== "ok") return view.value;
   const { facts, ...environment } = view.value;

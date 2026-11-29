@@ -4,6 +4,7 @@ import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import type { CloudRead } from "../connection/cloud";
 import { type CloudProject, workspaceItems } from "../connection/content";
+import { revokedNotice } from "../connection/revoked";
 import type { ConnectionView } from "../connection/view";
 import {
   deployedSince,
@@ -43,10 +44,6 @@ const OPEN_CONNECTION = {
 };
 
 const UNAVAILABLE = {
-  revoked: {
-    title: "Your AntelopeJS Cloud sign-in was revoked",
-    description: "Sign in again to see what runs where.",
-  },
   missing: {
     title: "AntelopeJS Cloud has no such project any more",
     description: "Choose the project this DMS publishes again.",
@@ -81,8 +78,9 @@ const APPLY_MANAGED_PLAN: BannerContent = {
 
 /**
  * The call to action at the top of the Overview: why AntelopeJS Cloud cannot
- * be read, or to put the project online, which a managed connection does
- * until its plan is `applied`. `null` when there is none.
+ * be read, with a link to the Connection page unless it refuses the token of
+ * a development environment, or to put the project online, which a managed
+ * connection does until its plan is `applied`. `null` when there is none.
  */
 export function overviewBanner(
   view: ConnectionView,
@@ -90,6 +88,15 @@ export function overviewBanner(
   applied: boolean,
 ): BannerContent | null {
   if (view.state !== "connected") return null;
+  if (access === "revoked") {
+    return {
+      tone: "warning",
+      ...revokedNotice(view, {
+        description: "Sign in again to see what runs where.",
+        actions: [OPEN_CONNECTION],
+      }),
+    };
+  }
   if (access !== "ok") {
     return {
       tone: "warning",

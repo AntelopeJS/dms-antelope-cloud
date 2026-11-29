@@ -5,6 +5,7 @@ import type {
 import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import { serializeConfirmDialog } from "@antelopejs/interface-dms/base/confirm-dialog";
 import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
+import type { BlockLinkAction } from "@antelopejs/interface-dms/base/display";
 import type { GuardFallback } from "@antelopejs/interface-dms/base/guard";
 import type { CellSubline } from "@antelopejs/interface-dms/base/table-view";
 import type { ComposedText } from "@antelopejs/interface-dms/base/types/composed-text";
@@ -12,6 +13,7 @@ import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/typ
 import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import type { CloudRead } from "../connection/cloud";
+import { revokedNotice } from "../connection/revoked";
 import type { ConnectionView } from "../connection/view";
 import type { Dashboards } from "../dashboard/actions";
 import { modulePageSlug } from "../pages/slugs";
@@ -72,11 +74,11 @@ export function projectReadiness(view: ConnectionView): ReadyAnswer {
   };
 }
 
+const OPEN_CONNECTION: BlockLinkAction[] = [
+  { label: "Open Connection", to: modulePageSlug("connection") },
+];
+
 const UNAVAILABLE = {
-  revoked: {
-    title: "Your AntelopeJS Cloud sign-in was revoked",
-    description: "Sign in again on the Connection page.",
-  },
   missing: {
     title: "AntelopeJS Cloud has no such project any more",
     description: "Choose the project this DMS publishes again.",
@@ -91,16 +93,29 @@ const UNAVAILABLE = {
   },
 } as const;
 
+/**
+ * Why the environments cannot be read, and the link to the Connection page,
+ * which a refused token of a development environment does not get: nobody
+ * signs in there.
+ */
+function unavailable(
+  environments: Exclude<CloudRead<unknown>, { kind: "ok" }>,
+): Pick<BannerContent, "actions"> & { title: string; description: string } {
+  if (environments.kind !== "revoked") {
+    return { ...UNAVAILABLE[environments.kind], actions: OPEN_CONNECTION };
+  }
+  return revokedNotice(environments, {
+    description: "Sign in again on the Connection page.",
+    actions: OPEN_CONNECTION,
+  });
+}
+
 /** Why the environments cannot be read, `null` when they can. */
 export function environmentsBanner(
   environments: EnvironmentsRead,
 ): BannerContent | null {
   if (environments === undefined || environments.kind === "ok") return null;
-  return {
-    tone: "warning",
-    ...UNAVAILABLE[environments.kind],
-    actions: [{ label: "Open Connection", to: modulePageSlug("connection") }],
-  };
+  return { tone: "warning", ...unavailable(environments) };
 }
 
 const STATES = {
@@ -279,15 +294,15 @@ export function environmentRows(
 function unavailableDialog(
   environments: Exclude<EnvironmentsRead, { kind: "ok" }>,
 ): ConfirmDialogSerialized {
-  return serializeConfirmDialog({
-    ...(environments === undefined
-      ? {
-          title: "No AntelopeJS Cloud project",
-          description: "Choose the project this DMS publishes first.",
-        }
-      : UNAVAILABLE[environments.kind]),
-    blocked: true,
-  });
+  if (environments === undefined) {
+    return serializeConfirmDialog({
+      title: "No AntelopeJS Cloud project",
+      description: "Choose the project this DMS publishes first.",
+      blocked: true,
+    });
+  }
+  const { title, description } = unavailable(environments);
+  return serializeConfirmDialog({ title, description, blocked: true });
 }
 
 function promotionDialog(
