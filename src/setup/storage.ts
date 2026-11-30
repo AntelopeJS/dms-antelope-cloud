@@ -62,8 +62,19 @@ function noVolumeNote(
 ): string {
   const target = targetOf(key);
   return outcome === "not_on_plan"
-    ? `The app of ${environment} has no volume for its files: your plan includes no more. It can't start until ${target} names a folder on a persistent volume: free one or change plans, then apply the plan again.`
+    ? `The app of ${environment} has no volume for its files: your plan includes no more. It starts on its own disk, so its files are not kept across deployments. Free a volume or change plans, then apply the plan again to give it one.`
     : `${environment} runs no app service or several, so no app got a volume for its files. Add a volume to its app in the service settings on AntelopeJS Cloud, then set ${target} to a folder on it.`;
+}
+
+/**
+ * What the page says once the last apply could give the app of these
+ * environments no volume: it starts on its own disk and loses its files at
+ * each deployment.
+ */
+export function noVolumeNotes(environments: readonly string[]): string[] {
+  return environments.map((name) =>
+    noVolumeNote(environmentLabel(name), "not_on_plan", null),
+  );
 }
 
 /** What an applied plan says of the volumes it could not give, in sentences. */

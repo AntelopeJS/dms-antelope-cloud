@@ -95,13 +95,26 @@ export interface Expected {
   readonly dashboard: DashboardBuild | null;
   /** What the app keeps its files on. */
   readonly storage: AppStorage;
+  /**
+   * The environments whose app the workspace's plan gave no volume at the
+   * last apply: it keeps its files on its own disk and starts there, so its
+   * volume and the folder on it are not lacks.
+   */
+  readonly noVolume: readonly string[];
   /** The npm packages of the project's modules, which decide the databases. */
   readonly packages: readonly string[];
   readonly config: ProjectConfig;
 }
 
-/** What the plan expects, read from the project's config and its work tree. */
-export async function readExpected(repository: string): Promise<Expected> {
+/**
+ * What the plan expects, read from the project's config and its work tree.
+ *
+ * @param noVolume The environments whose app the workspace's plan gave no volume
+ */
+export async function readExpected(
+  repository: string,
+  noVolume: readonly string[] = [],
+): Promise<Expected> {
   const [config, dashboard, modules] = await Promise.all([
     readProjectConfig(),
     readDashboardBuild(),
@@ -112,6 +125,7 @@ export async function readExpected(repository: string): Promise<Expected> {
     address: appAddressOf(config),
     dashboard,
     storage: appStorageOf(config),
+    noVolume,
     packages: modules.packages,
     config,
   };
@@ -149,7 +163,9 @@ interface EnvironmentState {
   readonly plan: ResourcePlan | null;
   /** Where its one app mounts its volume, `null` for none, or no app. */
   readonly appVolume: string | null;
-  /** The `envOverrides` keys no service of it reads. */
+  /** Whether its app keeps its files on its own disk, the workspace's plan having given it no volume. */
+  readonly diskOnly: boolean;
+  /** The `envOverrides` keys no service of it reads, or that only a volume could feed. */
   readonly unneeded: ReadonlySet<string>;
 }
 
@@ -195,8 +211,14 @@ export async function readEnvironmentState(
     new Set(resources.map(({ serviceId }) => serviceId)),
   );
   const app = appOf(roles);
+  const { storage } = expected;
   const appVolume =
-    expected.storage.kind === "local_disk" ? await volumeOf(api, app) : null;
+    storage.kind === "local_disk" ? await volumeOf(api, app) : null;
+  const diskOnly =
+    storage.kind === "local_disk" &&
+    appVolume === null &&
+    expected.noVolume.includes(detail.name);
+  const unneeded = unneededVariables(expected.config, detail.branch);
   return {
     project,
     environment,
@@ -205,7 +227,11 @@ export async function readEnvironmentState(
     roles,
     plan,
     appVolume,
-    unneeded: unneededVariables(expected.config, detail.branch),
+    diskOnly,
+    unneeded:
+      diskOnly && storage.key !== null
+        ? new Set([...unneeded, storage.key])
+        : unneeded,
   };
 }
 
@@ -404,7 +430,11 @@ function serviceLacks(
     ) {
       lacks.push({ kind: "app_address" });
     }
-    if (expected.storage.kind === "local_disk" && state.appVolume === null) {
+    if (
+      expected.storage.kind === "local_disk" &&
+      state.appVolume === null &&
+      !state.diskOnly
+    ) {
       lacks.push({ kind: "app_volume" });
     }
   }

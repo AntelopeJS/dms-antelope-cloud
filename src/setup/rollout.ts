@@ -29,6 +29,7 @@ import {
   type RolloutItem,
   type StorageItem,
   storageItemOf,
+  volumeRefusedOn,
 } from "./items";
 import {
   blocking,
@@ -456,10 +457,12 @@ export async function applyRollout(
   const remaining =
     fill === null
       ? []
-      : await remainingOf(connection, projectId, fill, [
-          PRODUCTION,
-          ...reached,
-        ]);
+      : await remainingOf(
+          connection,
+          projectId,
+          { ...fill, noVolume: volumeRefusedOn([...production, ...staged]) },
+          [PRODUCTION, ...reached],
+        );
   return {
     items: [
       ...production,

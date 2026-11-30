@@ -156,7 +156,7 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
   });
 
   for (const refusal of [VOLUME_LIMIT, TIER_REFUSAL]) {
-    it(`goes on when the workspace's plan refuses the volume with ${refusal}, and says the app can't start without one`, async () => {
+    it(`goes on when the workspace's plan refuses the volume with ${refusal}, and says its files are not kept across deployments`, async () => {
       await writeProjectConfig(STARTER_MODULES, STORAGE_OVERRIDES);
       await signIn(cloud());
       cloud().refuseVolumes(refusal);
@@ -174,7 +174,7 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
       ]);
       assert.match(
         warning ?? "",
-        /The app of Production has no volume for its files: your plan includes no more\. It can't start until FILE_STORAGE_PATH names a folder on a persistent volume/,
+        /The app of Production has no volume for its files: your plan includes no more\. It starts on its own disk, so its files are not kept across deployments/,
       );
       assert.deepEqual(volumes(cloud()), [["production", "app", null]]);
     });

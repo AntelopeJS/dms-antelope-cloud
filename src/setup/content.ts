@@ -31,7 +31,13 @@ import {
   type StepStatus,
 } from "./steps";
 import { servicesPlanOf } from "./rollout";
-import { type AppStorage, notesOf, plannedNotes, storageItem } from "./storage";
+import {
+  type AppStorage,
+  noVolumeNotes,
+  notesOf,
+  plannedNotes,
+  storageItem,
+} from "./storage";
 import type { ExtraStage } from "./store";
 
 /** The routes of the First-run setup page, relative to it. */
@@ -231,13 +237,16 @@ interface Planned {
   readonly storage: AppStorage | null;
 }
 
-function unreachedOf({ address, dashboard, storage }: Planned): Unreached {
+function unreachedOf(
+  { address, dashboard, storage }: Planned,
+  noVolume: readonly string[],
+): Unreached {
   return {
     unopened:
       address === null || address.kind === "public" ? undefined : address.kind,
     dashboardPort:
       dashboard?.kind === "port_out_of_range" ? dashboard.port : undefined,
-    storageNotes: plannedNotes(storage),
+    storageNotes: [...plannedNotes(storage), ...noVolumeNotes(noVolume)],
   };
 }
 
@@ -253,13 +262,15 @@ function readyText({ address, dashboard }: Planned): string {
 function doneStep(
   slug: string,
   notOnPlan: readonly ExtraStage[],
+  noVolume: readonly string[],
   planned: Planned,
 ): BannerContent {
   return {
     tone: "success",
     icon: "i-ph-check-circle",
     title: `${slug} is ready on AntelopeJS Cloud`,
-    description: leftOut(notOnPlan, unreachedOf(planned)) ?? readyText(planned),
+    description:
+      leftOut(notOnPlan, unreachedOf(planned, noVolume)) ?? readyText(planned),
     actions: [{ label: "Open Overview", to: modulePageSlug("overview") }],
   };
 }
@@ -350,6 +361,7 @@ export function stepBanner({
     return doneStep(
       facts.project.slug,
       setup?.notOnPlan ?? [],
+      setup?.noVolume ?? [],
       plannedOf({ facts, setup }),
     );
   }

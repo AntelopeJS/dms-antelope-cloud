@@ -10,6 +10,7 @@ import {
   unknownEnvironment,
 } from "../git/refusal";
 import { SETUP_PAGE_SLUG } from "../pages/slugs";
+import { setups } from "./store";
 import {
   blocking,
   lackSentence,
@@ -44,7 +45,8 @@ export async function incompleteRefusal(
     logDecision(`publish ${name}: not checked, the project has no repository`);
     return null;
   }
-  const expected = await readExpected(remote.label);
+  const setup = await setups().read(tenantId);
+  const expected = await readExpected(remote.label, setup?.noVolume);
   const read = await callCloud(stored, async (api) => {
     const environments = await api.environments.list(stored.projectId);
     const environment = environments.find((one) => one.name === name);

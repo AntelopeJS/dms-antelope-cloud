@@ -35,7 +35,8 @@ interface Run {
   readonly environmentId: string;
   /** The environment's name, which the items name it by. */
   readonly name: string;
-  readonly expected: Expected;
+  /** What the plan expects of it, which a plan with no room for its volume changes. */
+  expected: Expected;
   readonly items: RolloutItem[];
   readonly failed: Set<StepName>;
 }
@@ -209,7 +210,15 @@ export async function convergeEnvironment(
       ["app"],
       async (api) =>
         giveAppVolume(api, projectId, await freshEnvironment(api, run)),
-      (outcome) => [storageItemOf(name, outcome, storage.key)],
+      (outcome) => {
+        if (outcome.kind === "not_on_plan") {
+          run.expected = {
+            ...run.expected,
+            noVolume: [...run.expected.noVolume, name],
+          };
+        }
+        return [storageItemOf(name, outcome, storage.key)];
+      },
     );
   }
   if (address.kind === "public") {
