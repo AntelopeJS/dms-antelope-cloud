@@ -34,7 +34,7 @@ export interface EnvironmentDeploy extends PlannedDeploy {
  * `null` when origin does not answer or holds no such branch, as before a
  * first publish, which then deploys it.
  */
-export async function readBranchTip(
+async function readBranchTip(
   branch: string,
   origin: OriginRead,
 ): Promise<PlannedDeploy | null> {
