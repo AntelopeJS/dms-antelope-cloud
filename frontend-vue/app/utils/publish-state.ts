@@ -263,6 +263,17 @@ export function errorStatus(error: unknown): number | undefined {
 	return undefined
 }
 
+function isFix(value: unknown): value is NonNullable<Refusal['fix']> {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		'label' in value &&
+		'to' in value &&
+		typeof value.label === 'string' &&
+		typeof value.to === 'string'
+	)
+}
+
 function isRefusal(value: unknown): value is Refusal {
 	return (
 		typeof value === 'object' &&
@@ -270,7 +281,8 @@ function isRefusal(value: unknown): value is Refusal {
 		'code' in value &&
 		'message' in value &&
 		typeof value.code === 'string' &&
-		typeof value.message === 'string'
+		typeof value.message === 'string' &&
+		(!('fix' in value) || isFix(value.fix))
 	)
 }
 

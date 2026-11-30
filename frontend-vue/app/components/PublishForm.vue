@@ -13,6 +13,7 @@ import type {
 	PublishJob,
 	PublishNote,
 	PublishSteps,
+	Refusal,
 } from '../types/publishing'
 import {
 	CLOUD_FOLLOW_MS,
@@ -83,6 +84,7 @@ const versionName = ref('')
 const releaseNotes = ref('')
 const chosenEnvironment = ref<string | null>(null)
 const refusalMessage = ref<string | null>(null)
+const refusalFix = ref<Refusal['fix'] | null>(null)
 const isInterrupted = ref(false)
 const job = ref<PublishJob | null>(null)
 const isDialogOpen = ref(false)
@@ -383,6 +385,7 @@ async function submit(): Promise<void> {
 	if (!canSubmit.value || name === null) return
 	isSubmitting.value = true
 	refusalMessage.value = null
+	refusalFix.value = null
 	isInterrupted.value = false
 	stopFollowing()
 	try {
@@ -395,8 +398,10 @@ async function submit(): Promise<void> {
 		if (answer.job.status === 'running') schedulePoll(0)
 		else await finish()
 	} catch (error) {
+		const refusal = refusalOf(error)
 		refusalMessage.value =
-			refusalOf(error)?.message ?? 'The publish request failed. Try again.'
+			refusal?.message ?? 'The publish request failed. Try again.'
+		refusalFix.value = refusal?.fix ?? null
 		await refreshSummary()
 	} finally {
 		isSubmitting.value = false
@@ -511,7 +516,18 @@ async function submit(): Promise<void> {
 				icon="i-ph-warning-circle-light"
 				:title="refusalMessage"
 				data-testid="publish-refusal"
-			/>
+			>
+				<template v-if="refusalFix" #description>
+					<DmsLink
+						:to="refusalFix.to"
+						class="text-primary inline-flex items-center gap-1 text-[12.5px] font-medium"
+						data-testid="publish-refusal-fix"
+					>
+						{{ refusalFix.label }}
+						<UIcon name="i-ph-arrow-right-light" class="size-3.5" />
+					</DmsLink>
+				</template>
+			</UAlert>
 			<div class="flex flex-wrap items-center gap-2">
 				<UButton
 					type="submit"
