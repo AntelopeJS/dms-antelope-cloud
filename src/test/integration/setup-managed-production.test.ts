@@ -6,6 +6,7 @@ import { withManagedConnection } from "../helpers/managed";
 import { postTo, readRoute } from "../helpers/pages";
 import {
   apiModule,
+  localModule,
   packageModule,
   removeProjectConfig,
   writeProjectConfig,
@@ -15,6 +16,7 @@ import {
   newGitHubRepository,
   writeFiles,
 } from "../helpers/repository";
+import { listRows } from "../helpers/variables";
 import type { MockCloud } from "../mock-cloud";
 import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
 import { DEFAULT_CATALOG } from "../mock-cloud-resources";
@@ -33,27 +35,34 @@ const DASHBOARD_ADDRESS = "https://acme-shop-dashboard-production.example.test";
 const SECRET = /^[0-9a-f]{64}$/;
 const SERVICE_LIMIT = "cloud.errors.resources.over_service_limit";
 
+/** The modules of the DMS starter (template-dms 5fcad25), each under the key and from the package it ships with. */
 const MODULES = {
-  "antelope-cloud": packageModule("@antelopejs/dms-antelope-cloud"),
-  mongodb: packageModule("@antelopejs/mongodb"),
-  api: apiModule(API_PORT),
+  "template-dms": localModule("."),
   dms: packageModule("@antelopejs/dms"),
+  "dms-assistant": packageModule("@antelopejs/dms-assistant"),
+  "dms-antelope-cloud": packageModule("@antelopejs/dms-antelope-cloud"),
+  mongodb: packageModule("@antelopejs/mongodb"),
+  "auth-jwt": packageModule("@antelopejs/auth-jwt"),
+  api: apiModule(API_PORT),
   "file-storage-local": packageModule("@antelopejs/file-storage-local"),
+  nodemailer: packageModule("@antelopejs/nodemailer"),
 };
 
+/** The `envOverrides` of the DMS starter's `antelope.config.ts`, as template-dms 5fcad25 ships them. */
 const OVERRIDES = {
-  ANTELOPE_CLOUD_API_URL: "modules.antelope-cloud.config.apiUrl",
-  ANTELOPE_CLOUD_PROJECT_ID: "modules.antelope-cloud.config.managed.projectId",
-  ANTELOPE_CLOUD_SECRET_KEY: "modules.antelope-cloud.config.secretKey",
-  ANTELOPE_CLOUD_TOKEN: "modules.antelope-cloud.config.managed.token",
   MONGODB_URL: "modules.mongodb.config.url",
-  API_PUBLIC_BASE_URL: "modules.api.config.publicBaseUrl",
-  AUTH_JWT_SECRET: "modules.dms.config.auth.jwtSecret",
-  DMS_CLIENT_BASE_URL: "modules.dms.config.clientBaseUrl",
-  DMS_CLIENT_IP_HEADER: "modules.dms.config.auth.clientIpHeader",
-  DMS_HTML_RENDER_SECRET: "modules.dms.config.htmlRender.serviceSecret",
+  JWT_SECRET: "modules.dms.config.auth.jwtSecret",
+  AUTH_JWT_SECRET: "modules.auth-jwt.config.secret",
   DMS_BOOTSTRAP_SECRET: "modules.dms.config.frontend.bootstrapSecret",
+  DMS_CLIENT_BASE_URL: "modules.dms.config.clientBaseUrl",
+  API_PUBLIC_BASE_URL: "modules.api.config.publicBaseUrl",
+  DMS_HTML_RENDER_SECRET: "modules.dms.config.htmlRender.serviceSecret",
   FILE_STORAGE_PATH: "modules.file-storage-local.config.storagePath",
+  ANTELOPE_CLOUD_SECRET_KEY: "modules.dms-antelope-cloud.config.secretKey",
+  ANTELOPE_CLOUD_API_URL: "modules.dms-antelope-cloud.config.apiUrl",
+  ANTELOPE_CLOUD_TOKEN: "modules.dms-antelope-cloud.config.managed.token",
+  ANTELOPE_CLOUD_PROJECT_ID:
+    "modules.dms-antelope-cloud.config.managed.projectId",
 };
 
 /** The MongoDB Cloud gave the development environment, which publishes `MONGO_URL`. */
@@ -213,12 +222,12 @@ const EXPECTED_LACKS: [string, string][] = [
   ["Production · Dashboard", "To create"],
   ["Production · MongoDB 8.0", "To create"],
   ["Production · app · MONGODB_URL", "Follows its database"],
-  ["Production · app · API_PUBLIC_BASE_URL", "Public address"],
+  ["Production · app · JWT_SECRET", "Generated secret"],
   ["Production · app · AUTH_JWT_SECRET", "Generated secret"],
-  ["Production · app · DMS_CLIENT_BASE_URL", "Public address"],
-  ["Production · app · DMS_CLIENT_IP_HEADER", "Fixed value"],
-  ["Production · app · DMS_HTML_RENDER_SECRET", "Generated secret"],
   ["Production · app · DMS_BOOTSTRAP_SECRET", "Generated secret"],
+  ["Production · app · DMS_CLIENT_BASE_URL", "Public address"],
+  ["Production · app · API_PUBLIC_BASE_URL", "Public address"],
+  ["Production · app · DMS_HTML_RENDER_SECRET", "Generated secret"],
   ["Production · app · FILE_STORAGE_PATH", "Folder on the volume"],
   ["Production · dashboard · DMS_API_BASE_URL", "Public address"],
   ["Production · dashboard · DMS_CLIENT_BASE_URL", "Public address"],
@@ -230,12 +239,12 @@ const EXPECTED_LACKS: [string, string][] = [
 
 const FILLED_APP = {
   MONGODB_URL: `follows ${DATABASE} MONGO_URL`,
-  API_PUBLIC_BASE_URL: APP_ADDRESS,
+  JWT_SECRET: "secret",
   AUTH_JWT_SECRET: "secret",
-  DMS_CLIENT_BASE_URL: DASHBOARD_ADDRESS,
-  DMS_CLIENT_IP_HEADER: "X-Client-IP",
-  DMS_HTML_RENDER_SECRET: "secret",
   DMS_BOOTSTRAP_SECRET: "secret",
+  DMS_CLIENT_BASE_URL: DASHBOARD_ADDRESS,
+  API_PUBLIC_BASE_URL: APP_ADDRESS,
+  DMS_HTML_RENDER_SECRET: "secret",
   FILE_STORAGE_PATH: "/data/files",
 };
 
@@ -331,7 +340,35 @@ describe("First-run setup of a managed project whose Production is empty", () =>
         key,
       );
     }
-    assert.match(secretOf(cloud(), APP, "AUTH_JWT_SECRET") ?? "", SECRET);
+    const own = ["JWT_SECRET", "AUTH_JWT_SECRET"].map((key) =>
+      secretOf(cloud(), APP, key),
+    );
+    assert.match(own[0] ?? "", SECRET);
+    assert.match(own[1] ?? "", SECRET);
+    assert.notEqual(own[0], own[1]);
+  });
+
+  it("lists on the Variables page what Production lacks of the starter's overrides, never this module's own, and nothing once applied", async () => {
+    const lacking = async (): Promise<string[]> =>
+      (await listRows())
+        .filter(
+          ({ state, environmentName }) =>
+            state === "missing" && environmentName === "production",
+        )
+        .map(({ key }) => key);
+
+    assert.deepEqual(await lacking(), [
+      "API_PUBLIC_BASE_URL",
+      "AUTH_JWT_SECRET",
+      "DMS_BOOTSTRAP_SECRET",
+      "DMS_CLIENT_BASE_URL",
+      "DMS_HTML_RENDER_SECRET",
+      "FILE_STORAGE_PATH",
+      "JWT_SECRET",
+      "MONGODB_URL",
+    ]);
+    await apply();
+    assert.deepEqual(await lacking(), []);
   });
 
   it("reads Done on every step only once Cloud holds the app, the dashboard and the database", async () => {
