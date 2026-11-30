@@ -1,212 +1,36 @@
 import assert from "node:assert/strict";
-import type { EnvironmentResource } from "@antelopejs/cloud-sdk";
-import { z } from "zod";
-import { withMockCloud } from "../helpers/connection";
-import { withManagedConnection } from "../helpers/managed";
-import { postTo, readRoute } from "../helpers/pages";
 import {
-  apiModule,
-  localModule,
-  packageModule,
-  removeProjectConfig,
-  writeProjectConfig,
-} from "../helpers/project";
-import {
-  GITHUB_REPOSITORY,
-  newGitHubRepository,
-  writeFiles,
-} from "../helpers/repository";
+  APP,
+  APP_ADDRESS,
+  apply,
+  API_PORT,
+  bannerSchema,
+  DASHBOARD,
+  DASHBOARD_ADDRESS,
+  DASHBOARD_DOCKERFILE,
+  DASHBOARD_PORT,
+  DATABASE,
+  DEVELOPMENT,
+  DEVELOPMENT_ENVIRONMENT,
+  EMPTY_PRODUCTION,
+  held,
+  lacksOnThePlan,
+  PROJECT,
+  productionServices,
+  removeVariable,
+  secretOf,
+  steps,
+  withEmptyProduction,
+  writesOf,
+} from "../helpers/managed-production";
+import { readRoute } from "../helpers/pages";
+import { PUBLISH_REQUEST, requestPublish } from "../helpers/publishing";
+import { GITHUB_REPOSITORY } from "../helpers/repository";
 import { listRows } from "../helpers/variables";
 import type { MockCloud } from "../mock-cloud";
-import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
-import { DEFAULT_CATALOG } from "../mock-cloud-resources";
 
-const API_PORT = 5010;
-const DASHBOARD_PORT = 3000;
-const DASHBOARD_DOCKERFILE = "frontend.Dockerfile";
-const STARTER = 'FROM node:24-slim\nCMD ["ajs-dms", "start"]\n';
-const DEVELOPMENT = "env-development";
-const PRODUCTION = "env-production";
-const APP = `svc-${PRODUCTION}-app`;
-const DASHBOARD = `svc-${PRODUCTION}-dashboard`;
-const DATABASE = `svc-${PRODUCTION}-mongodb`;
-const APP_ADDRESS = "https://acme-shop-production.example.test";
-const DASHBOARD_ADDRESS = "https://acme-shop-dashboard-production.example.test";
 const SECRET = /^[0-9a-f]{64}$/;
 const SERVICE_LIMIT = "cloud.errors.resources.over_service_limit";
-
-/** The modules of the DMS starter (template-dms 5fcad25), each under the key and from the package it ships with. */
-const MODULES = {
-  "template-dms": localModule("."),
-  dms: packageModule("@antelopejs/dms"),
-  "dms-assistant": packageModule("@antelopejs/dms-assistant"),
-  "dms-antelope-cloud": packageModule("@antelopejs/dms-antelope-cloud"),
-  mongodb: packageModule("@antelopejs/mongodb"),
-  "auth-jwt": packageModule("@antelopejs/auth-jwt"),
-  api: apiModule(API_PORT),
-  "file-storage-local": packageModule("@antelopejs/file-storage-local"),
-  nodemailer: packageModule("@antelopejs/nodemailer"),
-};
-
-/** The `envOverrides` of the DMS starter's `antelope.config.ts`, as template-dms 5fcad25 ships them. */
-const OVERRIDES = {
-  MONGODB_URL: "modules.mongodb.config.url",
-  JWT_SECRET: "modules.dms.config.auth.jwtSecret",
-  AUTH_JWT_SECRET: "modules.auth-jwt.config.secret",
-  DMS_BOOTSTRAP_SECRET: "modules.dms.config.frontend.bootstrapSecret",
-  DMS_CLIENT_BASE_URL: "modules.dms.config.clientBaseUrl",
-  API_PUBLIC_BASE_URL: "modules.api.config.publicBaseUrl",
-  DMS_HTML_RENDER_SECRET: "modules.dms.config.htmlRender.serviceSecret",
-  FILE_STORAGE_PATH: "modules.file-storage-local.config.storagePath",
-  ANTELOPE_CLOUD_SECRET_KEY: "modules.dms-antelope-cloud.config.secretKey",
-  ANTELOPE_CLOUD_API_URL: "modules.dms-antelope-cloud.config.apiUrl",
-  ANTELOPE_CLOUD_TOKEN: "modules.dms-antelope-cloud.config.managed.token",
-  ANTELOPE_CLOUD_PROJECT_ID:
-    "modules.dms-antelope-cloud.config.managed.projectId",
-};
-
-/** The MongoDB Cloud gave the development environment, which publishes `MONGO_URL`. */
-const DEVELOPMENT_DATABASE: EnvironmentResource = {
-  serviceId: `svc-${DEVELOPMENT}-mongodb`,
-  name: "mongodb",
-  appName: "mongodb-development",
-  engine: "mongodb",
-  mode: "single",
-  label: "MongoDB",
-  version: "8.0",
-  volumeGb: 5,
-  instances: 1,
-  backups: true,
-  connectionVariable: "MONGO_URL",
-  monthlyCost: null,
-  module: "@antelopejs/mongodb",
-};
-
-const DEVELOPMENT_ENVIRONMENT = {
-  id: DEVELOPMENT,
-  name: "development",
-  branch: null,
-  services: [
-    {
-      name: "app",
-      dockerfilePath: "dev.Dockerfile",
-      volume: { name: "workspace", mountPath: "/workspace", sizeGb: 1 },
-    },
-    { name: "mongodb", managed: true },
-  ],
-};
-
-const EMPTY_PRODUCTION = {
-  id: PRODUCTION,
-  name: "production",
-  branch: "env/production",
-  isProtected: true,
-  services: [],
-};
-
-const itemsSchema = z.object({
-  items: z.array(
-    z.object({
-      id: z.string(),
-      label: z.string(),
-      value: z.string(),
-      detail: z.string().optional(),
-    }),
-  ),
-});
-
-const bannerSchema = z
-  .object({ title: z.string(), description: z.string().optional() })
-  .nullable();
-
-const answerSchema = z.object({
-  checklist: z.array(
-    z.object({ step: z.string(), outcome: z.string() }).passthrough(),
-  ),
-  warning: z.string().optional(),
-});
-
-/** What Production lacks, as the plan lists it: each row's label and value. */
-async function lacksOnThePlan(): Promise<[string, string][]> {
-  const { items } = await readRoute("setup", "/plan", itemsSchema);
-  return items
-    .filter(({ id }) => id.startsWith("lack:"))
-    .map(({ label, value }) => [label, value]);
-}
-
-async function steps(): Promise<string[]> {
-  const { items } = await readRoute("setup", "/steps", itemsSchema);
-  return items.map(({ value }) => value);
-}
-
-async function apply(): Promise<z.infer<typeof answerSchema>> {
-  const applied = await postTo("setup", "/apply");
-  assert.equal(applied.status, 200, await applied.clone().text());
-  return answerSchema.parse(await applied.json());
-}
-
-/** What a service of the mock holds: each variable and what its value is. */
-function held(cloud: MockCloud, serviceId: string): Record<string, string> {
-  return Object.fromEntries(
-    cloud.variables
-      .filter((variable) => variable.serviceId === serviceId)
-      .map((variable): [string, string] => [
-        variable.key,
-        variable.kind === "wired"
-          ? `follows ${variable.publisher} ${variable.publishedKey}`
-          : variable.secret
-            ? "secret"
-            : variable.value,
-      ]),
-  );
-}
-
-function secretOf(
-  cloud: MockCloud,
-  serviceId: string,
-  key: string,
-): string | undefined {
-  const variable = cloud.variables.find(
-    (one) => one.serviceId === serviceId && one.key === key,
-  );
-  return variable?.kind === "manual" ? variable.value : undefined;
-}
-
-const WRITES = new Map<RegExp, string>([
-  [
-    /^POST \/api\/cloud\/projects\/[^/]+\/environments\/[^/]+\/services$/,
-    "service",
-  ],
-  [/^POST \/api\/cloud\/services\/[^/]+\/volumes$/, "volume"],
-  [/\/resource-plan\/apply$/, "resources"],
-  [/\/variables\/references$/, "reference"],
-  [/^PUT .*\/variables\//, "variable"],
-  [/^PUT \/api\/cloud\/services\/[^/]+\/(port|network)$/, "address"],
-]);
-
-/** The writes the mock received, in order, named by what they do. */
-function writesOf(cloud: MockCloud): string[] {
-  return cloud.requests.flatMap((request) => {
-    const [, name] =
-      [...WRITES].find(([pattern]) => pattern.test(request)) ?? [];
-    return name === undefined ? [] : [name];
-  });
-}
-
-function productionServices(cloud: MockCloud): unknown[][] {
-  const network = cloud.networkOf(PROJECT);
-  return cloud
-    .servicesOf(PROJECT)
-    .map(({ environment, service, repository, dockerfilePath }, index) => [
-      environment,
-      service,
-      repository,
-      dockerfilePath,
-      network[index].port,
-      network[index].isPublic,
-    ])
-    .filter(([environment]) => environment === "production");
-}
 
 /** Every request that wrote to the development environment or its services. */
 function developmentWrites(cloud: MockCloud): string[] {
@@ -256,35 +80,6 @@ const FILLED_DASHBOARD = {
   DMS_BOOTSTRAP_SECRET: "secret",
   DMS_HTML_RENDER_SECRET: "secret",
 };
-
-/**
- * Runs the mock cloud and the module as a development environment runs it, on
- * the project Cloud makes for a DMS: Development holds its app and its
- * database, Production is protected and empty. Gives the running mock.
- */
-function withEmptyProduction(): () => MockCloud {
-  const cloud = withMockCloud();
-  withManagedConnection();
-  beforeEach(async () => {
-    const repository = await newGitHubRepository();
-    await writeFiles(repository.path, { [DASHBOARD_DOCKERFILE]: STARTER });
-    await writeProjectConfig(MODULES, OVERRIDES);
-    cloud().setCatalog(
-      DEFAULT_CATALOG.map((entry) =>
-        entry.module === "@antelopejs/mongodb"
-          ? { ...entry, connectionVariable: "MONGO_URL" }
-          : entry,
-      ),
-    );
-    cloud().setEnvironments(PROJECT, [
-      DEVELOPMENT_ENVIRONMENT,
-      EMPTY_PRODUCTION,
-    ]);
-    cloud().setEnvironmentResources(DEVELOPMENT, [DEVELOPMENT_DATABASE]);
-  });
-  afterEach(removeProjectConfig);
-  return cloud;
-}
 
 describe("First-run setup of a managed project whose Production is empty", () => {
   const cloud = withEmptyProduction();
@@ -393,6 +188,55 @@ describe("First-run setup of a managed project whose Production is empty", () =>
       (await readRoute("setup", "/step", bannerSchema))?.title,
       "acme-shop is ready on AntelopeJS Cloud",
     );
+  });
+});
+
+describe("First-run setup of a managed project whose app and dashboard hold a secret apart", () => {
+  const cloud = withEmptyProduction();
+
+  it("is not ready while the app holds the secret they share and the dashboard lacks it, refuses a publish, and generates both once the held one is removed", async () => {
+    await apply();
+    await removeVariable(cloud(), DASHBOARD, "DMS_BOOTSTRAP_SECRET");
+
+    const lacks = await lacksOnThePlan();
+    const second = await apply();
+    const refused = await requestPublish({
+      ...PUBLISH_REQUEST,
+      environment: "production",
+    });
+
+    assert.deepEqual(
+      lacks.map(([label]) => label),
+      ["Production · dashboard · DMS_BOOTSTRAP_SECRET"],
+    );
+    assert.match(lacks[0][1], /remove .* on Variables/i);
+    assert.match(second.warning ?? "", /Production lacks 1 variable/);
+    assert.equal(refused.status, 409);
+    assert.equal(refused.refusal?.code, "environment_incomplete");
+    assert.match(refused.refusal?.message ?? "", /lacks 1 variable/);
+    assert.equal(
+      secretOf(cloud(), DASHBOARD, "DMS_BOOTSTRAP_SECRET"),
+      undefined,
+    );
+    assert.deepEqual(await steps(), [
+      "Done",
+      "Done",
+      "Done",
+      "Now",
+      "Waiting",
+      "Waiting",
+    ]);
+
+    await removeVariable(cloud(), APP, "DMS_BOOTSTRAP_SECRET");
+    const repaired = await apply();
+
+    assert.equal(repaired.warning, undefined);
+    assert.match(secretOf(cloud(), APP, "DMS_BOOTSTRAP_SECRET") ?? "", SECRET);
+    assert.equal(
+      secretOf(cloud(), APP, "DMS_BOOTSTRAP_SECRET"),
+      secretOf(cloud(), DASHBOARD, "DMS_BOOTSTRAP_SECRET"),
+    );
+    assert.deepEqual(await lacksOnThePlan(), []);
   });
 });
 

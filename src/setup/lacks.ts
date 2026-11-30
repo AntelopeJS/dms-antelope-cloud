@@ -45,7 +45,10 @@ import { FILES_VOLUME } from "./volume";
  * generates it (`generated`), it follows what a database publishes
  * (`reference`), it is the public address of the app or the dashboard
  * (`address`), a folder of the app's volume (`volume`), a fixed text
- * (`fixed`), or only the person knows it (`yours`).
+ * (`fixed`), or only the person knows it (`yours`). A secret the app and the
+ * dashboard share, which one of them holds and the other lacks, is `held`:
+ * nobody can read it back to give it to the other, so the person removes it
+ * where it is held and the apply generates both.
  */
 export type VariableSource =
   | "generated"
@@ -53,6 +56,7 @@ export type VariableSource =
   | "address"
   | "volume"
   | "fixed"
+  | "held"
   | "yours";
 
 /**
@@ -116,7 +120,8 @@ export async function readExpected(repository: string): Promise<Expected> {
 /**
  * Whether the lack stops the environment from starting or answering: all but
  * a variable only the person can give, which the project's file may well
- * default.
+ * default. A shared secret that only one of the app and the dashboard holds
+ * stops it: the other cannot start or reach it.
  */
 function isBlocking(lack: EnvironmentLack): boolean {
   return lack.kind !== "variable" || lack.source !== "yours";
@@ -343,7 +348,7 @@ const REASON_SOURCES = {
   resources: "reference",
   app_has_no_address: "address",
   dashboard_has_no_address: "address",
-  shared_held: "yours",
+  shared_held: "held",
   dashboard_first: "generated",
 } as const satisfies Record<LeftReason, VariableSource>;
 
@@ -463,6 +468,7 @@ const SOURCE_TEXTS = {
   address: "Public address",
   volume: "Folder on the volume",
   fixed: "Fixed value",
+  held: "The other service holds it: remove it on Variables, then apply again",
   yours: "You set it",
 } as const satisfies Record<VariableSource, string>;
 
@@ -487,7 +493,9 @@ export function lackSentence(lack: EnvironmentLack): string {
     case "resource":
       return `its ${lack.label}`;
     case "variable":
-      return `${lack.key} of the ${lack.serviceName}`;
+      return lack.source === "held"
+        ? `${lack.key} of the ${lack.serviceName}, a secret the other service holds: remove its value on the Variables page, then apply the plan to generate both`
+        : `${lack.key} of the ${lack.serviceName}`;
   }
 }
 
