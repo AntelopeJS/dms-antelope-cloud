@@ -6,6 +6,8 @@ import {
 } from "../dashboard/dockerfile";
 import type { AppAddress } from "../environments/address";
 import { environmentLabel } from "../environments/pipeline";
+import { shortSha } from "../git/refs";
+import { deployText } from "./deploy";
 import { type EnvironmentLack, lacksText, sourceText } from "./lacks";
 import type { AppStorage } from "./storage";
 import {
@@ -35,6 +37,7 @@ const STEP_ACTIONS: ReadonlyMap<string, string> = new Map([
   ["resources", "creating the databases"],
   ["connection", "connecting the app to its databases"],
   ["variables", "setting the variables"],
+  ["deploy", "asking for its first build"],
 ]);
 
 /** A step AntelopeJS Cloud did not accept, with the status and the error code it answered. */
@@ -179,4 +182,16 @@ export function lackItems(
   return lacks.environments.flatMap(({ name, lacks: found }) =>
     found.map((lack) => lackItem(name, lack, planned)),
   );
+}
+
+/** What the apply asks AntelopeJS Cloud to build once the services of each environment exist. */
+export function deployItems({ facts }: SetupState): KeyValueListItem[] {
+  const { lacks } = facts;
+  if (lacks.kind !== "read") return [];
+  return lacks.deploys.map((deploy) => ({
+    id: `deploy:${deploy.environment}`,
+    label: `${environmentLabel(deploy.environment)} · Deploy`,
+    value: deployText(deploy),
+    detail: `AntelopeJS Cloud builds ${shortSha(deploy.commit)} of ${deploy.branch}: a push builds only a branch that moves, and a publish with nothing new is refused.`,
+  }));
 }

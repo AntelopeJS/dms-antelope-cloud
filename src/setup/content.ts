@@ -20,6 +20,7 @@ import { failuresOf, storageItemsOf } from "./items";
 import { lacksText } from "./lacks";
 import {
   failureText,
+  deployItems,
   lackItems,
   repositoryDiffersStep,
   unfinishedStep,
@@ -463,6 +464,7 @@ export function planItems(state: SetupState): KeyValueListItem[] {
     ...(dashboard === null ? [] : [dashboardItem(dashboard)]),
     ...(storage?.kind === "local_disk" ? [storageItem(storage.key)] : []),
     ...lackItems(state, planned),
+    ...deployItems(state),
     remote
       ? {
           id: "repository",

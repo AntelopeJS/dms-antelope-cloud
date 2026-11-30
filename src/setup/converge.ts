@@ -20,6 +20,7 @@ import {
 } from "../environments/roles";
 import { connectEnvironment } from "../resources/apply";
 import { writeDecided } from "../variables/decide";
+import { type Deployment, deployEnvironment } from "./deploy";
 import { type Expected, decidedValuesOf, readEnvironmentState } from "./lacks";
 import { type RolloutItem, type StepName, storageItemOf } from "./items";
 import { giveAppVolume } from "./volume";
@@ -27,6 +28,30 @@ import { giveAppVolume } from "./volume";
 const UNKNOWN_ENVIRONMENT: CloudRefusals = {
   missing: unprocessable("unknown_environment"),
 };
+
+/** Every step that fills an environment, which asking for its first build needs. */
+const FILLING_STEPS: readonly StepName[] = [
+  "app",
+  "storage",
+  "address",
+  "dashboard",
+  "resources",
+  "connection",
+  "variables",
+];
+
+function deployItemOf(name: string, deployment: Deployment): RolloutItem {
+  return deployment.kind === "started"
+    ? {
+        step: "deploy",
+        name,
+        outcome: "started",
+        branch: deployment.branch,
+        commit: deployment.commit,
+        version: deployment.version,
+      }
+    : { step: "deploy", name, outcome: deployment.kind };
+}
 
 /** What the steps of one environment have done so far. */
 interface Run {
@@ -173,7 +198,9 @@ async function ensureVariables(
  * Cloud decides, which need the addresses and the databases. Every step reads
  * the environment first, so a run on a half applied one creates only what is
  * missing. A step AntelopeJS Cloud refuses is recorded with its status and
- * error code and the steps that do not need it still run.
+ * error code and the steps that do not need it still run. The last step has
+ * AntelopeJS Cloud build the environment when it never built its services,
+ * and the others filled it all.
  *
  * @param environmentId The environment's id
  * @param name The environment's name
@@ -274,6 +301,14 @@ export async function convergeEnvironment(
     [],
     (api) => ensureVariables(api, run),
     (outcome) => [{ step: "variables", name, outcome }],
+  );
+  await step(
+    run,
+    "deploy",
+    FILLING_STEPS,
+    (api) => deployEnvironment(api, projectId, environmentId, run.expected),
+    (deployment) =>
+      deployment === null ? [] : [deployItemOf(name, deployment)],
   );
   return run.items;
 }

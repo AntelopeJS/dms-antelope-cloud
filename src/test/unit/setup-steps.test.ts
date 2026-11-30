@@ -55,6 +55,7 @@ const READY: SetupFacts = {
   storage: { kind: "none" },
   repositoryLink: { kind: "unchecked" },
   lacks: { kind: "unchecked" },
+  failed: false,
 };
 
 const APPLIED: SetupFacts = {
@@ -126,6 +127,7 @@ const CASES: [string, SetupFacts, SetupStepId, string, string][] = [
       lacks: {
         kind: "read",
         environments: [{ name: "production", lacks: [{ kind: "app" }] }],
+        deploys: [],
       },
     },
     "plan",
@@ -151,6 +153,7 @@ const CASES: [string, SetupFacts, SetupStepId, string, string][] = [
             ],
           },
         ],
+        deploys: [],
       },
     },
     "done",

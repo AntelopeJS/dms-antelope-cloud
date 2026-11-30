@@ -3,6 +3,7 @@ import type { ConnectionView } from "../connection/view";
 import type { DashboardBuild } from "../dashboard/dockerfile";
 import type { AppAddress } from "../environments/address";
 import type { AppStorage } from "./storage";
+import type { EnvironmentDeploy } from "./deploy";
 import { blocking, type EnvironmentLacks, lacksText } from "./lacks";
 import type { StoredSetup } from "./store";
 
@@ -37,6 +38,8 @@ export type SetupLacks =
   | {
       readonly kind: "read";
       readonly environments: readonly EnvironmentLacks[];
+      /** What the apply asks AntelopeJS Cloud to build once the services exist. */
+      readonly deploys: readonly EnvironmentDeploy[];
     };
 
 /** What the first-run setup's steps are derived from. */
@@ -61,6 +64,8 @@ export interface SetupFacts {
   readonly repositoryLink: RepositoryLink;
   /** What the environments the plan fills still lack. */
   readonly lacks: SetupLacks;
+  /** Whether a step of the last apply failed. */
+  readonly failed: boolean;
 }
 
 /** Where a step stands: behind, the one to do now, or waiting on an earlier one. */
@@ -128,11 +133,13 @@ export function wasApplied({ connection, appliedTo }: SetupFacts): boolean {
 /**
  * Whether the plan was applied and AntelopeJS Cloud holds what it names: an
  * environment that lacks a service, a database or a variable it needs, or
- * that AntelopeJS Cloud did not answer for, is not done.
+ * that AntelopeJS Cloud did not answer for, is not done, nor is a plan whose
+ * last apply had a step refused.
  */
 function isApplied(facts: SetupFacts): boolean {
   return (
     wasApplied(facts) &&
+    !facts.failed &&
     facts.lacks.kind !== "unread" &&
     lackingOf(facts).length === 0
   );
@@ -140,9 +147,15 @@ function isApplied(facts: SetupFacts): boolean {
 
 /** Why an applied plan is not done: what AntelopeJS Cloud does not hold. */
 function unfinishedText(facts: SetupFacts): string {
-  return facts.lacks.kind === "unread"
-    ? "AntelopeJS Cloud did not answer, so what the environments hold is not confirmed"
-    : lacksText(lackingOf(facts));
+  if (facts.lacks.kind === "unread") {
+    return "AntelopeJS Cloud did not answer, so what the environments hold is not confirmed";
+  }
+  return [
+    lacksText(lackingOf(facts)),
+    facts.failed ? "AntelopeJS Cloud refused a step of the last apply" : "",
+  ]
+    .filter(Boolean)
+    .join(". ");
 }
 
 const STEPS = [

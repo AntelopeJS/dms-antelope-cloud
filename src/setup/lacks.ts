@@ -167,6 +167,10 @@ interface EnvironmentState {
   readonly diskOnly: boolean;
   /** The `envOverrides` keys no service of it reads, or that only a volume could feed. */
   readonly unneeded: ReadonlySet<string>;
+  /** The branch it builds, `null` when it builds none. */
+  readonly branch: string | null;
+  /** Whether a service that builds from the repository has no revision: AntelopeJS Cloud never deployed it. */
+  readonly undeployed: boolean;
 }
 
 function expectsDashboard({ dashboard }: Expected): boolean {
@@ -219,6 +223,12 @@ export async function readEnvironmentState(
     appVolume === null &&
     expected.noVolume.includes(detail.name);
   const unneeded = unneededVariables(expected.config, detail.branch);
+  const undeployed = detail.services.some(
+    ({ id, servingRevisionId, targetRevisionId }) =>
+      !roles.databases.has(id) &&
+      servingRevisionId === null &&
+      targetRevisionId === null,
+  );
   return {
     project,
     environment,
@@ -228,6 +238,8 @@ export async function readEnvironmentState(
     plan,
     appVolume,
     diskOnly,
+    branch: detail.branch,
+    undeployed,
     unneeded:
       diskOnly && storage.key !== null
         ? new Set([...unneeded, storage.key])
@@ -474,6 +486,41 @@ function lacksOf(
   ];
 }
 
+/** What the plan reads of one environment: what it lacks, and whether AntelopeJS Cloud built it. */
+export interface EnvironmentReading {
+  readonly lacks: EnvironmentLack[];
+  /** The branch it builds, `null` when it builds none. */
+  readonly branch: string | null;
+  /** Whether a service that builds from the repository has no revision: AntelopeJS Cloud never deployed it. */
+  readonly undeployed: boolean;
+}
+
+/**
+ * Reads what the environment `environmentId` of the project still lacks of
+ * what the plan puts there, and whether AntelopeJS Cloud ever built its
+ * services.
+ *
+ * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer
+ */
+export async function readEnvironment(
+  api: CloudApi,
+  projectId: string,
+  environmentId: string,
+  expected: Expected,
+): Promise<EnvironmentReading> {
+  const state = await readEnvironmentState(
+    api,
+    projectId,
+    environmentId,
+    expected,
+  );
+  return {
+    lacks: lacksOf(state, expected),
+    branch: state.branch,
+    undeployed: state.undeployed,
+  };
+}
+
 /**
  * Reads what the environment `environmentId` of the project still lacks of
  * what the plan puts there.
@@ -486,10 +533,7 @@ export async function readEnvironmentLacks(
   environmentId: string,
   expected: Expected,
 ): Promise<EnvironmentLack[]> {
-  return lacksOf(
-    await readEnvironmentState(api, projectId, environmentId, expected),
-    expected,
-  );
+  return (await readEnvironment(api, projectId, environmentId, expected)).lacks;
 }
 
 const SOURCE_TEXTS = {

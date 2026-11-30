@@ -27,7 +27,8 @@ import { appStorageOf } from "./storage";
 import { slugify } from "../slug";
 import { readProjectConfig } from "../variables/project-config";
 import { logPlan } from "../log";
-import { blocking, readEnvironmentLacks, readExpected } from "./lacks";
+import { type EnvironmentDeploy, plannedDeploy } from "./deploy";
+import { blocking, readEnvironment, readExpected } from "./lacks";
 import {
   type RepositoryLink,
   type SetupFacts,
@@ -253,22 +254,28 @@ async function readLacks(
         .filter(({ name }) => names.includes(name))
         .map(async ({ id, name }) => ({
           name,
-          lacks: await readEnvironmentLacks(
-            api,
-            stored.projectId,
-            id,
-            expected,
-          ),
+          reading: await readEnvironment(api, stored.projectId, id, expected),
         })),
     );
   });
   if (read.kind !== "ok") return { kind: "unread" };
-  for (const { name, lacks } of read.value) {
+  const deploys: EnvironmentDeploy[] = [];
+  for (const { name, reading } of read.value) {
+    const { lacks } = reading;
+    const deploy = await plannedDeploy(reading, "recent");
     logPlan(
-      `plan ${name}: lacks ${lacks.length}, ${blocking(lacks).length} that stop it`,
+      `plan ${name}: lacks ${lacks.length}, ${blocking(lacks).length} that stop it${deploy ? `, deploys ${deploy.commit}` : ""}`,
     );
+    if (deploy) deploys.push({ environment: name, ...deploy });
   }
-  return { kind: "read", environments: read.value };
+  return {
+    kind: "read",
+    environments: read.value.map(({ name, reading }) => ({
+      name,
+      lacks: reading.lacks,
+    })),
+    deploys,
+  };
 }
 
 /**
@@ -315,6 +322,7 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
     address: appAddressOf(config),
     dashboard,
     storage: appStorageOf(config),
+    failed: (setup?.failures.length ?? 0) > 0,
     ...(await readCloudFacts(stored, setup, repository)),
   };
   return { facts, setup, steps: setupSteps(facts) };

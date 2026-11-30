@@ -17,7 +17,11 @@ import {
   removeProjectConfig,
   writeProjectConfig,
 } from "./project";
-import { newGitHubRepository, writeFiles } from "./repository";
+import {
+  newGitHubRepository,
+  type TestRepository,
+  writeFiles,
+} from "./repository";
 
 export const PROJECT = MOCK_MANAGED_PROJECT_ID;
 export const API_PORT = 5010;
@@ -234,6 +238,14 @@ export function productionServices(cloud: MockCloud): unknown[][] {
     .filter(([environment]) => environment === "production");
 }
 
+let repository: TestRepository | undefined;
+
+/** The repository {@link withEmptyProduction} made for the test that runs. */
+export function productionRepository(): TestRepository {
+  if (!repository) throw new Error("No test runs on an empty Production");
+  return repository;
+}
+
 /**
  * Runs the mock cloud and the module as a development environment runs it, on
  * the project Cloud makes for a DMS: Development holds its app and its
@@ -243,7 +255,7 @@ export function withEmptyProduction(): () => MockCloud {
   const cloud = withMockCloud();
   withManagedConnection();
   beforeEach(async () => {
-    const repository = await newGitHubRepository();
+    repository = await newGitHubRepository();
     await writeFiles(repository.path, { [DASHBOARD_DOCKERFILE]: STARTER });
     await writeProjectConfig(MODULES, OVERRIDES);
     cloud().setCatalog(

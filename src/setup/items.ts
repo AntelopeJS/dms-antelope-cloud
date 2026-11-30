@@ -12,7 +12,8 @@ export type StepName =
   | "dashboard"
   | "resources"
   | "connection"
-  | "variables";
+  | "variables"
+  | "deploy";
 
 /**
  * What applying the plan did about the volume the app keeps its files on:
@@ -99,6 +100,24 @@ type VariablesItem = {
 };
 
 /**
+ * What applying the plan did to have AntelopeJS Cloud build an environment
+ * whose services it never deployed: it was asked to build `commit`, which
+ * `branch` holds on origin, `version` being the version tagged there (`started`);
+ * it had a deployment already (`existing`); or it still lacks what it needs to
+ * start, so nothing was asked (`not_ready`).
+ */
+type DeployItem =
+  | {
+      step: "deploy";
+      name: string;
+      outcome: "started";
+      branch: string;
+      commit: string;
+      version: string | null;
+    }
+  | { step: "deploy"; name: string; outcome: "existing" | "not_ready" };
+
+/**
  * A step AntelopeJS Cloud did not accept: the HTTP status and the error code
  * it answered, `null` where it sent none.
  */
@@ -146,6 +165,7 @@ export type RolloutItem =
   | ResourcesItem
   | ConnectionItem
   | VariablesItem
+  | DeployItem
   | FailedItem
   | SkippedItem
   | RemainingItem;
