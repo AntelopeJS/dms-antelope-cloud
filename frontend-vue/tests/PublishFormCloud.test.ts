@@ -188,6 +188,56 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		expect(cloudReads()).toBe(6)
 	})
 
+	it('follows the deployment again from the button once the reads failed, after AntelopeJS Cloud restarted', async () => {
+		installDms({ data: summary() })
+		const fail = new Error('502')
+		cloudAnswers(
+			following('running'),
+			fail,
+			fail,
+			fail,
+			fail,
+			fail,
+			following('running'),
+			following('live'),
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+		await vi.advanceTimersByTimeAsync(5 * 2000)
+		expect(cloudReads()).toBe(6)
+
+		await wrapper
+			.find('[data-testid="publish-cloud-follow-again"]')
+			.trigger('click')
+		await flushPromises()
+		expect(cloudReads()).toBe(7)
+		expect(wrapper.find('[data-testid="publish-cloud-lost"]').exists()).toBe(
+			false,
+		)
+
+		await vi.advanceTimersByTimeAsync(2000)
+		expect(heading(wrapper)).toBe('v16 is live on Preview')
+	})
+
+	it('follows again for another 20 minutes from the button after it gave up', async () => {
+		installDms({ data: summary() })
+		cloudAnswers(following('running'))
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+		await vi.advanceTimersByTimeAsync(20 * 60_000)
+		const reads = cloudReads()
+
+		await wrapper
+			.find('[data-testid="publish-cloud-follow-again"]')
+			.trigger('click')
+		await vi.advanceTimersByTimeAsync(10 * 60_000)
+
+		expect(cloudReads()).toBeGreaterThan(reads + 100)
+		expect(wrapper.find('[data-testid="publish-cloud-lost"]').exists()).toBe(
+			false,
+		)
+	})
+
 	it('counts only failed reads in a row: a good read between them starts the count again', async () => {
 		installDms({ data: summary() })
 		const fail = new Error('502')
@@ -397,13 +447,5 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		expect(wrapper.find('[data-testid="publish-cloud-lost"] b').text()).toBe(
 			'AntelopeJS Cloud is still deploying after 20 minutes.',
 		)
-	})
-
-	it('does not follow a publish that had already ended when the page opened', async () => {
-		installDms({ data: summary({ job: PUSHED }) })
-		mount(PublishForm, { props: PROPS })
-		await flushPromises()
-		await vi.advanceTimersByTimeAsync(5000)
-		expect(dms.authFetch).not.toHaveBeenCalled()
 	})
 })

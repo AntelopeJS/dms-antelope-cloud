@@ -17,6 +17,7 @@ export const CHANGES_PAGE_PATH = '/modules/antelope-cloud/changes'
 
 export const IDLE_POLL_MS = 15_000
 export const RUNNING_POLL_MS = 750
+export const RECONNECT_POLL_MS = 3_000
 export const CLOUD_POLL_MS = 2_000
 export const CLOUD_FOLLOW_MS = 20 * 60_000
 
