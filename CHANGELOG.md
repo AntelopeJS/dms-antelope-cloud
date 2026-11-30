@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.1.1
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.1.0...v0.1.1)
+
+### 🩹 Fixes
+
+- **connection:** Name the environment's token when AntelopeJS Cloud refuses a managed one ([#92](https://github.com/AntelopeJS/dms-antelope-cloud/pull/92))
+
+### 📖 Documentation
+
+- **readme:** Select the 0.1.0 package version in the install example ([#94](https://github.com/AntelopeJS/dms-antelope-cloud/pull/94))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.16 ([#79](https://github.com/AntelopeJS/dms-antelope-cloud/pull/79))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+- dada-sudo
+
 ## v0.1.0
 
 ### 🚀 Enhancements
