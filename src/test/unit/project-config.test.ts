@@ -9,6 +9,7 @@ import {
   loadFileConfig,
   moduleKeysOf,
   parseProjectConfig,
+  unneededVariables,
 } from "../../variables/project-config";
 
 const PLAYGROUND_LIKE = {
@@ -324,5 +325,32 @@ await new Promise(() => setInterval(() => {}, 1000));`,
       delete process.env.ANTELOPE_CLOUD_TEST_SECRET;
       await rm(project, { recursive: true, force: true });
     }
+  });
+
+  it("leaves out of an environment that builds a branch the variables that feed only this module's config", () => {
+    const config = parseProjectConfig({
+      modules: {
+        cloud: {
+          source: {
+            type: "package",
+            package: "@antelopejs/dms-antelope-cloud",
+          },
+          config: {},
+        },
+        dms: { source: { type: "package", package: "@antelopejs/dms" } },
+      },
+      envOverrides: {
+        CLOUD_SECRET: "modules.cloud.config.secretKey",
+        CLOUD_AND_DMS: ["modules.cloud.config.apiUrl", "modules.dms.config.x"],
+        DMS_SECRET: "modules.dms.config.auth.jwtSecret",
+        NOT_A_MODULE: "somewhere.else",
+      },
+    });
+
+    assert.deepEqual(
+      [...unneededVariables(config, "env/production")],
+      ["CLOUD_SECRET"],
+    );
+    assert.deepEqual([...unneededVariables(config, null)], []);
   });
 });

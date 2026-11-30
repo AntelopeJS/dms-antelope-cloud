@@ -42,6 +42,10 @@ const MODULES = {
 };
 
 const OVERRIDES = {
+  ANTELOPE_CLOUD_API_URL: "modules.antelope-cloud.config.apiUrl",
+  ANTELOPE_CLOUD_PROJECT_ID: "modules.antelope-cloud.config.managed.projectId",
+  ANTELOPE_CLOUD_SECRET_KEY: "modules.antelope-cloud.config.secretKey",
+  ANTELOPE_CLOUD_TOKEN: "modules.antelope-cloud.config.managed.token",
   MONGODB_URL: "modules.mongodb.config.url",
   API_PUBLIC_BASE_URL: "modules.api.config.publicBaseUrl",
   AUTH_JWT_SECRET: "modules.dms.config.auth.jwtSecret",

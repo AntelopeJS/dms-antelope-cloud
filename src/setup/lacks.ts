@@ -35,6 +35,7 @@ import {
 import {
   type ProjectConfig,
   readProjectConfig,
+  unneededVariables,
 } from "../variables/project-config";
 import { volumeOf } from "../variables/read";
 import { type AppStorage, appStorageOf } from "./storage";
@@ -144,6 +145,8 @@ interface EnvironmentState {
   readonly plan: ResourcePlan | null;
   /** Where its one app mounts its volume, `null` for none, or no app. */
   readonly appVolume: string | null;
+  /** The `envOverrides` keys no service of it reads. */
+  readonly unneeded: ReadonlySet<string>;
 }
 
 function dashboardDockerfileOf({ dashboard }: Expected): string | null {
@@ -164,11 +167,15 @@ export async function readEnvironmentState(
   environmentId: string,
   expected: Expected,
 ): Promise<EnvironmentState> {
-  const project = await api.readProject(projectId);
+  const [project, details] = await Promise.all([
+    api.readProject(projectId),
+    api.environments.list(projectId),
+  ]);
   const environment = project.environments.find(
     ({ id }) => id === environmentId,
   );
-  if (!environment) {
+  const detail = details.find(({ id }) => id === environmentId);
+  if (!environment || !detail) {
     throw new CloudApiError(404, "cloud.errors.project.unknown_environment");
   }
   const [{ resources }, { variables }, plan] = await Promise.all([
@@ -195,6 +202,7 @@ export async function readEnvironmentState(
     roles,
     plan,
     appVolume,
+    unneeded: unneededVariables(expected.config, detail.branch),
   };
 }
 
@@ -284,6 +292,7 @@ function decidedRead(
       dashboard,
       expectsDashboard: wantsDashboard,
       appVolume,
+      unneeded: state.unneeded,
       held: new Set(
         variables.map(({ serviceId, key }) => `${serviceId} ${key}`),
       ),

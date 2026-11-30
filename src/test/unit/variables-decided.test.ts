@@ -54,6 +54,7 @@ function facts(over: Partial<DecidedFacts> = {}): DecidedFacts {
     dashboard: DASHBOARD,
     expectsDashboard: true,
     appVolume: null,
+    unneeded: new Set(),
     held: new Set(),
     followable: new Set(),
     ...over,
