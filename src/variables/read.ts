@@ -75,7 +75,7 @@ interface Listed extends EnvironmentVariables {
  * @throws The `CloudApiError` of a read answered with a refused token or a
  * server error
  */
-async function volumeOf(
+export async function volumeOf(
   api: CloudApi,
   serviceId: string | null,
 ): Promise<string | null> {

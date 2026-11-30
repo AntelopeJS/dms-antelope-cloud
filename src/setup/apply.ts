@@ -26,6 +26,7 @@ import {
 import { readPublishedRepository } from "../connection/repository";
 import { connections } from "../connection/store";
 import { defaultBranch } from "../environments/pipeline";
+import { failuresOf } from "./items";
 import {
   applyRollout,
   type RolloutItem,
@@ -53,6 +54,7 @@ const CREATION_IN_PROGRESS = "cloud.errors.projects.creation_in_progress";
 const IN_PROGRESS_WAITS = 5;
 const IN_PROGRESS_WAIT_MS = 1000;
 const REPOSITORY_NOT_VISIBLE = unprocessable("repository_not_visible");
+const REPOSITORY_MISMATCH = conflict("repository_mismatch");
 const NOT_GRANTED = "cloud.errors.projects.repository_not_granted";
 const PRODUCTION = "production";
 
@@ -181,6 +183,7 @@ async function applyRepository(
     REPOSITORY_REFUSALS,
   );
   if (linked?.toLowerCase() !== repository.toLowerCase()) {
+    if (isManaged(connection)) throw refuse(REPOSITORY_MISMATCH);
     const link = await callCloud(connection, (api) =>
       api.projectRepository.link(projectId, repository),
     );
@@ -204,7 +207,9 @@ async function applyRepository(
  * the stages so that they copy it. A project the plan links keeps the
  * services and the network settings it has. The project a connection
  * AntelopeJS Cloud manages reaches is never created or chosen here, and its
- * Production gets the address and the dashboard of a created one. Each step reads
+ * repository is never linked: Cloud keeps that to the workspace's members, so
+ * a project that builds another repository stops the run. Its Production is
+ * filled with its app, its dashboard, its databases and its variables. Each step reads
  * what exists first, so a run after a failed one creates only what is
  * missing. Every run of the plan creates its new project under one stored
  * `Idempotency-Key`, and publishes only the project AntelopeJS Cloud answers
@@ -254,6 +259,12 @@ export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
     tenantId,
     { at: new Date(), projectId },
     rollout.notOnPlan,
+    failuresOf(rollout.items).map(({ step, name, status, code }) => ({
+      step,
+      name,
+      status: status ?? 0,
+      code: code ?? "",
+    })),
   );
   await announceProject(tenantId);
   return [project, repository, ...rollout.items];

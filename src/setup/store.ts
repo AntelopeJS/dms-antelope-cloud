@@ -43,6 +43,19 @@ const appliedSchema = z.object({ at: z.date(), projectId: z.string() });
 /** When the plan was last applied, and the project it put online. */
 export type Applied = z.infer<typeof appliedSchema>;
 
+const failureSchema = z.object({
+  step: z.string(),
+  name: z.string(),
+  status: z.number(),
+  code: z.string(),
+});
+
+/**
+ * A step of the last apply that AntelopeJS Cloud did not accept: the step, the
+ * environment it was for, and the HTTP status and error code it answered.
+ */
+export type StoredFailure = z.infer<typeof failureSchema>;
+
 const setupSchema = z.object({
   _id: z.string(),
   project: projectDraftSchema,
@@ -51,6 +64,7 @@ const setupSchema = z.object({
   notOnPlan: z.array(extraStageSchema),
   creationKey: z.string().nullable().default(null),
   repositoryNotVisible: z.boolean().default(false),
+  failures: z.array(failureSchema).default([]),
 });
 
 /**
@@ -95,6 +109,9 @@ class SetupRow extends Table {
 
   @Field("boolean")
   declare repositoryNotVisible: boolean;
+
+  @Field([{ step: "string", name: "string", status: "number", code: "string" }])
+  declare failures: StoredFailure[];
 }
 
 /** Reads and writes the first-run setup of each tenant. */
@@ -120,6 +137,7 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
           notOnPlan: [],
           creationKey: null,
           repositoryNotVisible: false,
+          failures: [],
         },
         { conflict: "update" },
       )
@@ -189,20 +207,29 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
         ),
         applied: null,
         notOnPlan: [],
+        failures: [],
       })
       .run();
     return true;
   }
 
-  /** Records the plan as applied, to which project, and the stages it refused. */
+  /**
+   * Records the plan as applied, to which project, the stages it refused, and
+   * the steps AntelopeJS Cloud did not accept.
+   */
   async markApplied(
     tenantId: string,
     applied: Applied,
     notOnPlan: readonly ExtraStage[],
+    failures: readonly StoredFailure[],
   ): Promise<void> {
     await this.table
       .get(tenantId)
-      .update({ applied, notOnPlan: [...notOnPlan] })
+      .update({
+        applied,
+        notOnPlan: [...notOnPlan],
+        failures: [...failures],
+      })
       .run();
   }
 

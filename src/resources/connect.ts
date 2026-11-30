@@ -6,10 +6,13 @@ import type {
 import { variableKeySchema } from "../variables/model";
 import { moduleKeysOf, type ProjectConfig } from "../variables/project-config";
 
-/** A database of an environment, as a connection names it. */
-type Database = Pick<
+/**
+ * A database of an environment, as a connection names it: one it runs, or
+ * one a plan is about to create, whose `serviceId` is then not one yet.
+ */
+export type Database = Pick<
   EnvironmentResource,
-  "serviceId" | "label" | "connectionVariable"
+  "serviceId" | "label" | "connectionVariable" | "module"
 >;
 
 /**
@@ -46,8 +49,8 @@ export interface Connections {
 
 /** What {@link plannedConnections} reads of an environment. */
 export interface ConnectionFacts {
-  /** The databases the environment runs. */
-  readonly resources: readonly EnvironmentResource[];
+  /** The databases the environment runs, or is planned to run. */
+  readonly resources: readonly Database[];
   /**
    * The ids of the services that may read a database: its apps, databases
    * included or not. The dashboard of the project reads none and is left

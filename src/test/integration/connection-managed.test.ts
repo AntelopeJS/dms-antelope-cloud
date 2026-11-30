@@ -219,7 +219,7 @@ describe("First-run setup of a DMS in an AntelopeJS Cloud development environmen
     assert.deepEqual(workspaceRequests(cloud()), []);
   });
 
-  it("applies the plan to the managed project as to a created one: opens Production's app, adds the stage, creates no project", async () => {
+  it("applies the plan to the managed project: fills Production, adds the stage that copies it, creates no project", async () => {
     await writeProjectConfig({ ...PROJECT_MODULES, api: apiModule(API_PORT) });
     cloud().setEnvironments(PROJECT, [
       { id: "env-production", name: "production", services: ["app"] },
@@ -241,10 +241,18 @@ describe("First-run setup of a DMS in an AntelopeJS Cloud development environmen
       [
         ["project", "existing"],
         ["repository", "linked"],
+        ["app", "existing"],
         ["address", "opened"],
+        ["resources", "created"],
+        ["connection", "existing"],
+        ["variables", "existing"],
         ["environment", "existing"],
         ["environment", "created"],
+        ["app", "existing"],
         ["address", "existing"],
+        ["resources", "existing"],
+        ["connection", "existing"],
+        ["variables", "existing"],
       ],
     );
     assert.deepEqual(

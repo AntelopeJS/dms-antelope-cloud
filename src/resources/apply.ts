@@ -50,7 +50,7 @@ const CLIENT_ERRORS = { from: 400, to: 499 };
 const HTTP_UNAUTHORIZED = 401;
 
 /** An environment of the project and its services. */
-interface EnvironmentServices {
+export interface EnvironmentServices {
   readonly id: string;
   readonly services: readonly { readonly id: string; readonly name: string }[];
 }
@@ -58,8 +58,39 @@ interface EnvironmentServices {
 /**
  * Connects the apps of an environment to its databases: each app service
  * gets the variables it lacks, following what its databases publish.
- * A variable AntelopeJS Cloud refuses leaves the databases as they are, and
- * reads as `unconnected`.
+ *
+ * @returns How many variables it added
+ * @throws The `CloudApiError` of a read or a variable AntelopeJS Cloud refuses
+ */
+export async function connectEnvironment(
+  api: CloudApi,
+  projectId: string,
+  environment: EnvironmentServices,
+  config: ProjectConfig,
+  dashboardDockerfile: string | null = null,
+): Promise<number> {
+  const [{ resources }, { variables }] = await Promise.all([
+    api.environmentResources(projectId, environment.id),
+    api.listVariables(projectId, environment.id),
+  ]);
+  const { apps: serviceIds } = await rolesAmong(
+    api,
+    environment.services,
+    new Set(resources.map(({ serviceId }) => serviceId)),
+    dashboardDockerfile,
+  );
+  const { missing } = plannedConnections(
+    { resources, serviceIds, variables },
+    config,
+  );
+  await connect(api, missing);
+  return missing.length;
+}
+
+/**
+ * Connects the apps of an environment to its databases. A variable
+ * AntelopeJS Cloud refuses leaves the databases as they are, and reads as
+ * `unconnected`.
  */
 async function tryConnect(
   api: CloudApi,
@@ -68,20 +99,7 @@ async function tryConnect(
   config: ProjectConfig,
 ): Promise<ApplyAnswer> {
   try {
-    const [{ resources }, { variables }] = await Promise.all([
-      api.environmentResources(projectId, environment.id),
-      api.listVariables(projectId, environment.id),
-    ]);
-    const { apps: serviceIds } = await rolesAmong(
-      api,
-      environment.services,
-      new Set(resources.map(({ serviceId }) => serviceId)),
-    );
-    const { missing } = plannedConnections(
-      { resources, serviceIds, variables },
-      config,
-    );
-    await connect(api, missing);
+    await connectEnvironment(api, projectId, environment, config);
     return { kind: "applied" };
   } catch (error) {
     const isRefused =
