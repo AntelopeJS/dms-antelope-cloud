@@ -18,25 +18,44 @@ export interface CloudCallLog {
   readonly code: string | null;
 }
 
+/** POST requests that only read: the plan of the databases an apply would create. */
+const READING_POSTS = [/\/resource-plan$/u];
+
+/** The answers a sign-in poll gets while it waits, which are not refusals. */
+const EXPECTED_ANSWERS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["/api/cloud/cli/token", new Set(["authorization_pending", "slow_down"])],
+]);
+
+function isRead({ method, path }: CloudCallLog): boolean {
+  return (
+    method === "GET" ||
+    (method === "POST" && READING_POSTS.some((reading) => reading.test(path)))
+  );
+}
+
+function isExpected({ path, code }: CloudCallLog): boolean {
+  return code !== null && EXPECTED_ANSWERS.get(path)?.has(code) === true;
+}
+
 /**
  * Logs one call of the Cloud API in a line: `POST /path 409 error.code`. A
  * call that gave no answer or a refusal is a warning, a write is information,
- * a read that succeeded is debug output.
+ * a read that succeeded, a POST that only reads and an answer the call waits
+ * for, such as a sign-in nobody approved yet, are debug output.
  */
-export function logCloudCall({
-  method,
-  path,
-  status,
-  code,
-}: CloudCallLog): void {
+export function logCloudCall(call: CloudCallLog): void {
+  const { method, path, status, code } = call;
   if (status === null) {
     channel.Warn(`${method} ${path} no answer`);
     return;
   }
-  const line = [method, path, status, code].filter((part) => part !== null);
-  if (status >= HTTP_ERROR) channel.Warn(line.join(" "));
-  else if (method === "GET") channel.Debug(line.join(" "));
-  else channel.Info(line.join(" "));
+  const line = [method, path, status, code]
+    .filter((part) => part !== null)
+    .join(" ");
+  if (isExpected(call)) channel.Debug(line);
+  else if (status >= HTTP_ERROR) channel.Warn(line);
+  else if (isRead(call)) channel.Debug(line);
+  else channel.Info(line);
 }
 
 /**
