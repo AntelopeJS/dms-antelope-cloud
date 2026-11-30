@@ -2,7 +2,7 @@
 
 ## Leak check
 
-The repository will become public. `pnpm leaks` fails when the working tree, the `pnpm pack` tarball, or any commit message or added line reachable from `HEAD` names one of these hosts:
+The repository is public. `pnpm leaks` fails when the working tree, the `pnpm pack` tarball, or any commit message or added line reachable from `HEAD` names one of these hosts:
 
 - a host with `staging` in its name;
 - a Kubernetes in-cluster service host: under the cluster-local domain, or a URL host ending in `.svc`;

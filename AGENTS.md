@@ -19,7 +19,7 @@ Module pages require platform-owner access.
 
 No test and no CI job calls a real AntelopeJS Cloud. Point the module at `src/test/mock-cloud.ts`, and give the mock a route when a page needs a new cloud endpoint.
 
-The repository will become public. Never write a non-production cloud host in code, tests, fixtures, docs or commit messages. `pnpm leaks` fails on a host with `staging` in its name, a Kubernetes in-cluster service host, and an `antelopejs.cloud` subdomain other than `api.antelopejs.cloud`. The word `staging` alone, as an environment name, is fine. A test that needs a forbidden host uses a made-up one under `example.test`.
+The repository is public. Never write a non-production cloud host in code, tests, fixtures, docs or commit messages. `pnpm leaks` fails on a host with `staging` in its name, a Kubernetes in-cluster service host, and an `antelopejs.cloud` subdomain other than `api.antelopejs.cloud`. The word `staging` alone, as an environment name, is fine. A test that needs a forbidden host uses a made-up one under `example.test`.
 
 ## Checks
 

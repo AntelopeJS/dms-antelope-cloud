@@ -19,7 +19,7 @@ src/
 ├── index.ts                 # lifecycle: parses the options, and loads the rest only when a secretKey is set
 ├── lifecycle.ts             # the configured module: registers pages, the table and the frontend
 ├── configured.ts            # whether the project set a secretKey, and what the module prints when it did not
-├── config.ts                # the apiUrl, secretKey and repositoryPath options
+├── config.ts                # the module options: apiUrl, secretKey, repositoryPath, promotionFollow and managed
 ├── cloud-status.ts          # the health probe and the rows the Connection page shows
 ├── connection/              # the stored sign-in, its encryption, the device-flow poller, the refusals, the page's content
 ├── environments/            # the release pipeline, promotion, creation and deletion, the app's address, what each service is, the Environments page's content
@@ -59,7 +59,7 @@ In a second terminal, once the backend prints its API address, start the dashboa
 pnpm frontend:dev
 ```
 
-Open the URL the dashboard prints, complete onboarding to create the owner, then open **Modules → AntelopeJS Cloud**. The backend listens on port 5010 and the dashboard on port 3001.
+Open the URL the dashboard prints, complete onboarding to create the owner, then open **AntelopeJS Cloud** under **Modules**. The backend listens on port 5010 and the dashboard on port 3001.
 
 The playground reads its options from these environment variables:
 

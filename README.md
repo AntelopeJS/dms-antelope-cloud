@@ -15,7 +15,7 @@
 ## What it does
 
 - Signs a DMS workspace in to AntelopeJS Cloud with a device code, and keeps the token encrypted on the DMS backend.
-- Puts a new project online with a first-run setup that creates the project, links its GitHub repository, and starts the API, the dashboard and the stages beside Production.
+- Puts a new project online with a first-run setup that creates the project, links its GitHub repository, and creates the API, the dashboard and the stages beside Production.
 - Publishes the project's git repository as numbered versions, and follows each deployment until it serves or fails.
 - Promotes a version from Preview to Staging to Production, and rolls an environment back to an earlier deployment.
 - Shows each environment's databases, variables and live logs, and sets the variables AntelopeJS Cloud can decide.
@@ -47,7 +47,7 @@ The module runs only where `secretKey` is set. Set it on the machine you publish
 export ANTELOPE_CLOUD_SECRET_KEY="$(openssl rand -hex 32)"
 ```
 
-Restart the backend, then the frontend, and open **Modules → AntelopeJS Cloud** (`/modules/antelope-cloud`). The first-run setup signs the workspace in, plans the project and applies the plan. Then publish the working copy from **Unpublished changes**, and promote it from **Environments**.
+Restart the backend, then the frontend, and open **AntelopeJS Cloud** under **Modules** (`/modules/antelope-cloud`). The first-run setup signs the workspace in, plans the project and applies the plan. Then publish the working copy from **Unpublished changes**, and promote it from **Environments**.
 
 Keep the key. The module encrypts the stored AntelopeJS Cloud token with it, and a new key makes each workspace sign in again.
 
