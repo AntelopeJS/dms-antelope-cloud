@@ -67,7 +67,6 @@ export async function connectEnvironment(
   projectId: string,
   environment: EnvironmentServices,
   config: ProjectConfig,
-  dashboardDockerfile: string | null = null,
 ): Promise<number> {
   const [{ resources }, { variables }] = await Promise.all([
     api.environmentResources(projectId, environment.id),
@@ -77,7 +76,6 @@ export async function connectEnvironment(
     api,
     environment.services,
     new Set(resources.map(({ serviceId }) => serviceId)),
-    dashboardDockerfile,
   );
   const { missing } = plannedConnections(
     { resources, serviceIds, variables },

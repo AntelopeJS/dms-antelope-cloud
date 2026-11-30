@@ -9,11 +9,28 @@ const API = { id: "svc-app", name: "app" };
 const DASHBOARD = { id: "svc-dashboard", name: "dashboard" };
 
 describe("What the services of an environment are", () => {
-  it("takes one service alone for the app, whatever builds it", () => {
+  it("takes one service alone for the app, unless the dashboard's Dockerfile builds it", () => {
     assert.equal(dashboardAmong([]), null);
     assert.equal(
-      dashboardAmong([{ ...DASHBOARD, dockerfile: "frontend.Dockerfile" }]),
+      dashboardAmong([{ ...API, dockerfile: "dev.Dockerfile" }]),
       null,
+    );
+    assert.equal(dashboardAmong([{ ...API, dockerfile: null }]), null);
+    assert.equal(
+      dashboardAmong([{ ...API, dockerfile: undefined }]),
+      null,
+      "a lone service that AntelopeJS Cloud does not tell the Dockerfile of is the dashboard only by its name",
+    );
+  });
+
+  it("takes for the dashboard the one service frontend.Dockerfile builds, even alone", () => {
+    assert.equal(
+      dashboardAmong([{ ...DASHBOARD, dockerfile: "frontend.Dockerfile" }]),
+      DASHBOARD.id,
+    );
+    assert.equal(
+      dashboardAmong([{ ...DASHBOARD, dockerfile: undefined }]),
+      DASHBOARD.id,
     );
   });
 
@@ -59,20 +76,30 @@ describe("What the services of an environment are", () => {
     );
   });
 
-  it("tells two services that name a Dockerfile apart by the name, and takes none when it does not settle it", () => {
+  it("tells two services that name another Dockerfile apart by the name, and takes none when it does not settle it", () => {
     assert.equal(
       dashboardAmong([
         { ...API, dockerfile: "api.Dockerfile" },
-        { ...DASHBOARD, dockerfile: "frontend.Dockerfile" },
+        { ...DASHBOARD, dockerfile: "ui.Dockerfile" },
       ]),
       DASHBOARD.id,
     );
     assert.equal(
       dashboardAmong([
         { ...API, dockerfile: "api.Dockerfile" },
-        { id: "svc-ui", name: "ui", dockerfile: "frontend.Dockerfile" },
+        { id: "svc-ui", name: "ui", dockerfile: "ui.Dockerfile" },
       ]),
       null,
+    );
+  });
+
+  it("lets frontend.Dockerfile settle which of two services that name a Dockerfile is the dashboard", () => {
+    assert.equal(
+      dashboardAmong([
+        { ...API, dockerfile: "api.Dockerfile" },
+        { id: "svc-ui", name: "ui", dockerfile: "frontend.Dockerfile" },
+      ]),
+      "svc-ui",
     );
   });
 

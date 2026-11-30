@@ -94,7 +94,7 @@ export async function ensureDashboard(
   environment: EnvironmentDetail,
 ): Promise<DashboardOutcome> {
   const [{ dashboard }, project] = await Promise.all([
-    serviceRolesOf(api, projectId, environment, DASHBOARD_DOCKERFILE),
+    serviceRolesOf(api, projectId, environment),
     api.readProject(projectId),
   ]);
   if (dashboard === null) {

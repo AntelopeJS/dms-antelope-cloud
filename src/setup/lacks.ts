@@ -7,7 +7,6 @@ import {
 } from "@antelopejs/cloud-sdk";
 import { CLIENT_IP_VARIABLE, DASHBOARD_KEYS } from "../dashboard/variables";
 import {
-  DASHBOARD_DOCKERFILE,
   type DashboardBuild,
   readDashboardBuild,
 } from "../dashboard/dockerfile";
@@ -149,8 +148,8 @@ interface EnvironmentState {
   readonly unneeded: ReadonlySet<string>;
 }
 
-function dashboardDockerfileOf({ dashboard }: Expected): string | null {
-  return dashboard?.kind === "public" ? DASHBOARD_DOCKERFILE : null;
+function expectsDashboard({ dashboard }: Expected): boolean {
+  return dashboard?.kind === "public";
 }
 
 /**
@@ -189,7 +188,6 @@ export async function readEnvironmentState(
     api,
     environment.services,
     new Set(resources.map(({ serviceId }) => serviceId)),
-    dashboardDockerfileOf(expected),
   );
   const app = appOf(roles);
   const appVolume =
@@ -255,7 +253,7 @@ function decidedRead(
   comes: boolean,
 ): DecidedRead {
   const { roles, variables } = state;
-  const wantsDashboard = dashboardDockerfileOf(expected) !== null;
+  const wantsDashboard = expectsDashboard(expected);
   const runningApp =
     roles.apps.length === 1 ? serviceOf(state, roles.apps[0]) : null;
   const app =
@@ -405,7 +403,7 @@ function serviceLacks(
       lacks.push({ kind: "app_volume" });
     }
   }
-  if (dashboardDockerfileOf(expected) !== null) {
+  if (expectsDashboard(expected)) {
     if (roles.dashboard === null) {
       lacks.push({ kind: "dashboard" });
     } else if (

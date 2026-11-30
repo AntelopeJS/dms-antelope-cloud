@@ -10,7 +10,6 @@ import {
   refuseCloud,
   unprocessable,
 } from "../connection/refusals";
-import { DASHBOARD_DOCKERFILE } from "../dashboard/dockerfile";
 import { ensureDashboard } from "../dashboard/service";
 import { logDecision } from "../log";
 import { openEnvironment } from "../environments/address";
@@ -39,11 +38,6 @@ interface Run {
   readonly expected: Expected;
   readonly items: RolloutItem[];
   readonly failed: Set<StepName>;
-}
-
-/** The Dockerfile that builds the dashboard, `null` for a project without one. */
-function dashboardDockerfileOf({ dashboard }: Expected): string | null {
-  return dashboard?.kind === "public" ? DASHBOARD_DOCKERFILE : null;
 }
 
 async function freshEnvironment(
@@ -111,12 +105,7 @@ async function ensureApp(
 ): Promise<Extract<RolloutItem, { step: "app" }>["outcome"]> {
   const { projectId, environmentId, expected } = run;
   const environment = await freshEnvironment(api, run);
-  const roles = await serviceRolesOf(
-    api,
-    projectId,
-    environment,
-    dashboardDockerfileOf(expected),
-  );
+  const roles = await serviceRolesOf(api, projectId, environment);
   if (roles.apps.length > 1) return "not_one_app";
   if (roles.apps.length === 1) return "existing";
   const { slug } = await api.readProject(projectId);
@@ -153,7 +142,6 @@ async function ensureConnection(
     run.projectId,
     environment,
     run.expected.config,
-    dashboardDockerfileOf(run.expected),
   );
   return connected === 0 ? "existing" : "connected";
 }

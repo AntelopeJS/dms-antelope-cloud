@@ -1,4 +1,5 @@
 import { type CloudApi, CloudApiError } from "@antelopejs/cloud-sdk";
+import { DASHBOARD_DOCKERFILE } from "../dashboard/dockerfile";
 
 /** The name of the dashboard service the module creates. */
 export const DASHBOARD_SERVICE = "dashboard";
@@ -102,38 +103,34 @@ function looksLikeDashboard({ name, dockerfile }: Candidate): boolean {
 }
 
 /**
- * The one service the Dockerfile `builtBy` builds, or, where AntelopeJS Cloud
- * does not say what builds a service, the one named `dashboard`.
+ * The one service that {@link DASHBOARD_DOCKERFILE} builds, or, where
+ * AntelopeJS Cloud does not say what builds a service, the one named
+ * `dashboard`.
  */
-function builtByDockerfile(
+function builtByDashboardDockerfile(
   candidates: readonly Candidate[],
-  builtBy: string,
 ): string | null {
   const built = candidates.filter(({ name, dockerfile }) =>
     dockerfile === undefined
       ? name === DASHBOARD_SERVICE
-      : dockerfile === builtBy,
+      : dockerfile === DASHBOARD_DOCKERFILE,
   );
   return built.length === 1 ? built[0].id : null;
 }
 
 /**
  * The dashboard among the services of an environment that are not databases.
- * One service alone is the app, whatever builds it. Of several, the
- * dashboard is the one a Dockerfile it names builds; when AntelopeJS Cloud
- * does not say what builds a service, the one named `dashboard`. Several
- * such services are told apart by that name, and none is the dashboard when
- * it does not settle it.
- *
- * @param builtBy The Dockerfile that builds the dashboard of a project that
- * has one: the one service it builds is the dashboard, even when it is alone
+ * The one service {@link DASHBOARD_DOCKERFILE} builds is the dashboard, even
+ * when it is alone: the environment then runs no app. Otherwise one service
+ * alone is the app, whatever builds it. Of several, the dashboard is the one
+ * a Dockerfile it names builds; when AntelopeJS Cloud does not say what builds
+ * a service, the one named `dashboard`. Several such services are told apart
+ * by that name, and none is the dashboard when it does not settle it.
  */
 export function dashboardAmong(
   candidates: readonly Candidate[],
-  builtBy: string | null = null,
 ): string | null {
-  const known =
-    builtBy === null ? null : builtByDockerfile(candidates, builtBy);
+  const known = builtByDashboardDockerfile(candidates);
   if (known !== null) return known;
   if (candidates.length < 2) return null;
   const dashboards = candidates.filter(looksLikeDashboard);
@@ -144,12 +141,10 @@ export function dashboardAmong(
 
 /**
  * What each of `services` is, given the databases among them. The Dockerfile
- * of a service is read only when several services are not databases, or when
- * the project has a dashboard to tell from its app: with one service and
- * none, there is nothing to tell apart.
+ * of every service that is not a database is read, since the one that
+ * builds the dashboard is not the app even when it is alone.
  *
  * @param databases The ids of the databases AntelopeJS Cloud runs for the environment
- * @param dashboardDockerfile The Dockerfile that builds the dashboard of a project that has one
  * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer, or
  * answers with a refused token
  */
@@ -157,20 +152,16 @@ export async function rolesAmong(
   api: CloudApi,
   services: readonly ListedService[],
   databases: ReadonlySet<string>,
-  dashboardDockerfile: string | null = null,
 ): Promise<ServiceRoles> {
   const others = services.filter(({ id }) => !databases.has(id));
-  const reads = others.length >= (dashboardDockerfile === null ? 2 : 1);
-  const candidates = !reads
-    ? []
-    : await Promise.all(
-        others.map(async ({ id, name }) => ({
-          id,
-          name,
-          dockerfile: await dockerfileOf(api, id),
-        })),
-      );
-  const dashboard = dashboardAmong(candidates, dashboardDockerfile);
+  const candidates = await Promise.all(
+    others.map(async ({ id, name }) => ({
+      id,
+      name,
+      dockerfile: await dockerfileOf(api, id),
+    })),
+  );
+  const dashboard = dashboardAmong(candidates);
   return {
     databases,
     apps: others.flatMap(({ id }) => (id === dashboard ? [] : [id])),
@@ -189,7 +180,6 @@ export async function serviceRolesOf(
   api: CloudApi,
   projectId: string,
   environment: ListedEnvironment,
-  dashboardDockerfile: string | null = null,
 ): Promise<ServiceRoles> {
   const { resources } = await api.environmentResources(
     projectId,
@@ -199,7 +189,6 @@ export async function serviceRolesOf(
     api,
     environment.services,
     new Set(resources.map(({ serviceId }) => serviceId)),
-    dashboardDockerfile,
   );
 }
 
