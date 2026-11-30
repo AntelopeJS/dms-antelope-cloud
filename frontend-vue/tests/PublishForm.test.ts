@@ -106,6 +106,32 @@ describe('PublishForm', () => {
 		expect(form(wrapper).submit.attributes('disabled')).toBeUndefined()
 	})
 
+	it('links to the page that fills what an environment lacks when the refusal names it', async () => {
+		installDms({ data: summary() })
+		dms.authFetch.mockRejectedValue(
+			fetchError(409, {
+				refusal: {
+					code: 'environment_incomplete',
+					message: 'Production cannot start yet: it lacks the app service.',
+					environment: 'production',
+					lacks: ['the app service'],
+					fix: {
+						label: 'First-run setup',
+						to: '/modules/antelope-cloud/setup',
+					},
+				},
+			}),
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await form(wrapper).message.setValue('Go')
+		await wrapper.find('form').trigger('submit')
+		await flushPromises()
+
+		const fix = wrapper.find('[data-testid="publish-refusal-fix"]')
+		expect(fix.text()).toBe('First-run setup')
+		expect(fix.attributes('href')).toBe('/modules/antelope-cloud/setup')
+	})
+
 	it('shows the message of a 400 refusal inline', async () => {
 		installDms({ data: summary() })
 		dms.authFetch.mockRejectedValue(
