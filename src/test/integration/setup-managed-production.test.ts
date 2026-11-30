@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import logEvents, {
+  type Log,
+} from "@antelopejs/interface-core/logging/listener";
 import {
   APP,
   APP_ADDRESS,
@@ -23,11 +26,12 @@ import {
   withEmptyProduction,
   writesOf,
 } from "../helpers/managed-production";
-import { readRoute } from "../helpers/pages";
+import { postTo, readRoute } from "../helpers/pages";
 import { PUBLISH_REQUEST, requestPublish } from "../helpers/publishing";
 import { GITHUB_REPOSITORY } from "../helpers/repository";
 import { listRows } from "../helpers/variables";
 import type { MockCloud } from "../mock-cloud";
+import { z } from "zod";
 
 const SECRET = /^[0-9a-f]{64}$/;
 const SERVICE_LIMIT = "cloud.errors.resources.over_service_limit";
@@ -53,6 +57,7 @@ const EXPECTED_LACKS: [string, string][] = [
   ["Production · app · API_PUBLIC_BASE_URL", "Public address"],
   ["Production · app · DMS_HTML_RENDER_SECRET", "Generated secret"],
   ["Production · app · FILE_STORAGE_PATH", "Folder on the volume"],
+  ["Production · app · DMS_SETUP_TOKEN", "Generated secret"],
   ["Production · dashboard · DMS_API_BASE_URL", "Public address"],
   ["Production · dashboard · DMS_CLIENT_BASE_URL", "Public address"],
   ["Production · dashboard · DMS_SESSION_SECRET", "Generated secret"],
@@ -70,6 +75,7 @@ const FILLED_APP = {
   API_PUBLIC_BASE_URL: APP_ADDRESS,
   DMS_HTML_RENDER_SECRET: "secret",
   FILE_STORAGE_PATH: "/data/files",
+  DMS_SETUP_TOKEN: "secret",
 };
 
 const FILLED_DASHBOARD = {
@@ -188,6 +194,78 @@ describe("First-run setup of a managed project whose Production is empty", () =>
       (await readRoute("setup", "/step", bannerSchema))?.title,
       "acme-shop is ready on AntelopeJS Cloud",
     );
+  });
+});
+
+/** What the module answered and logged while `run` ran. */
+async function answeredAndLogged(
+  run: () => Promise<string[]>,
+): Promise<string[]> {
+  const logs: Log[] = [];
+  const keep = (log: Log): void => {
+    logs.push(log);
+  };
+  logEvents.register(keep);
+  try {
+    return [
+      ...(await run()),
+      ...logs.map(({ args }) => args.map(String).join(" ")),
+    ];
+  } finally {
+    logEvents.unregister(keep);
+  }
+}
+
+describe("First-run setup of a managed project gives Production's app its setup token", () => {
+  const cloud = withEmptyProduction();
+  const TOKEN = "DMS_SETUP_TOKEN";
+
+  it("sets it as a secret, and never answers nor logs its value", async () => {
+    const texts = await answeredAndLogged(async () => {
+      const applied = await (await postTo("setup", "/apply")).text();
+      const pages = await Promise.all(
+        ["/plan", "/steps", "/step"].map(async (path) =>
+          JSON.stringify(await readRoute("setup", path, z.unknown())),
+        ),
+      );
+      return [applied, ...pages];
+    });
+    const token = secretOf(cloud(), APP, TOKEN) ?? "";
+
+    assert.equal(held(cloud(), APP)[TOKEN], "secret");
+    assert.match(token, SECRET);
+    assert.equal(held(cloud(), DASHBOARD)[TOKEN], undefined);
+    assert.ok(texts.length > 4, "the module logged");
+    assert.deepEqual(
+      texts.filter((text) => text.includes(token)),
+      [],
+    );
+  });
+
+  it("adds a token the app lost on the next apply and leaves every other secret as it was", async () => {
+    await apply();
+    const before = cloud().variables.filter((one) => one.key !== TOKEN);
+    await removeVariable(cloud(), APP, TOKEN);
+
+    assert.deepEqual(await lacksOnThePlan(), [
+      ["Production · app · DMS_SETUP_TOKEN", "Generated secret"],
+    ]);
+    await apply();
+
+    assert.match(secretOf(cloud(), APP, TOKEN) ?? "", SECRET);
+    assert.deepEqual(
+      cloud().variables.filter((one) => one.key !== TOKEN),
+      before,
+    );
+  });
+
+  it("never replaces a token the app holds, which an admin may have used", async () => {
+    await apply();
+    const token = secretOf(cloud(), APP, TOKEN);
+    await apply();
+
+    assert.match(token ?? "", SECRET);
+    assert.equal(secretOf(cloud(), APP, TOKEN), token);
   });
 });
 
