@@ -143,6 +143,19 @@ export interface MockState {
   network: NetworkState;
   /** The one project the managed token reaches. */
   managedProjectId: string;
+  /** The requests that answer an error instead of acting, `null` for none. */
+  failure: RequestFailure | null;
+}
+
+/**
+ * Requests the mock refuses without acting on them: each one `when` says
+ * yes to, given its `"METHOD /path"` and the requests received before it,
+ * answers `status` with the error `code`, or without one for `null`.
+ */
+export interface RequestFailure {
+  readonly when: (request: string, earlier: readonly string[]) => boolean;
+  readonly status: number;
+  readonly code: string | null;
 }
 
 /** A project creation sent with an `Idempotency-Key`. */
@@ -504,6 +517,12 @@ export function cloudReply(
   method: string,
   request: MockRequest,
 ): Reply | null {
+  const { failure, requests } = state;
+  if (failure?.when(`${method} ${request.path}`, requests.slice(0, -1))) {
+    return failure.code === null
+      ? { status: failure.status, body: { error: "unavailable" } }
+      : { status: failure.status, text: JSON.stringify(failure.code) };
+  }
   const reply = routeReply(state, method, request);
   if (state.lostAnswers === 0) return reply;
   state.lostAnswers -= 1;

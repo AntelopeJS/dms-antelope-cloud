@@ -1,9 +1,14 @@
-import { readCloud } from "../connection/cloud";
+import { answerOf, answerText, callCloud } from "../connection/cloud";
 import { isManaged, readConnection } from "../connection/current";
 import { logDecision } from "../log";
 import { readPublishedRepository } from "../connection/repository";
 import { environmentLabel } from "../environments/pipeline";
-import { environmentIncomplete, type Refusal } from "../git/refusal";
+import {
+  environmentIncomplete,
+  environmentUnconfirmed,
+  type Refusal,
+  unknownEnvironment,
+} from "../git/refusal";
 import { SETUP_PAGE_SLUG } from "../pages/slugs";
 import {
   blocking,
@@ -19,27 +24,52 @@ const FIRST_RUN_SETUP = "First-run setup";
  * Why a publish to the environment `name` must not push yet: a project that
  * AntelopeJS Cloud manages, whose environment lacks a service, a database or
  * a variable the plan puts there, would build a version that crashes or
- * answers nothing. `null` when the environment holds all of it, when
- * AntelopeJS Cloud did not answer, and for any project this module does not
- * fill.
+ * answers nothing; so would one whose state AntelopeJS Cloud cannot confirm.
+ * A refused read, an unreachable AntelopeJS Cloud and an environment it no
+ * longer lists refuse too. `null` when the environment holds all of it, when
+ * AntelopeJS Cloud refused the environment's token, which the pages already
+ * show, and for any project this module does not fill.
  */
 export async function incompleteRefusal(
   tenantId: string,
   name: string,
 ): Promise<Refusal | null> {
   const stored = await readConnection(tenantId);
-  if (stored?.state !== "connected" || !isManaged(stored)) return null;
+  if (stored?.state !== "connected" || !isManaged(stored)) {
+    logDecision(`publish ${name}: not checked, this module does not fill it`);
+    return null;
+  }
   const { remote } = await readPublishedRepository();
-  if (!remote?.webUrl) return null;
+  if (!remote?.webUrl) {
+    logDecision(`publish ${name}: not checked, the project has no repository`);
+    return null;
+  }
   const expected = await readExpected(remote.label);
-  const read = await readCloud(stored, async (api) => {
+  const read = await callCloud(stored, async (api) => {
     const environments = await api.environments.list(stored.projectId);
     const environment = environments.find((one) => one.name === name);
     return environment
       ? readEnvironmentLacks(api, stored.projectId, environment.id, expected)
-      : [];
+      : null;
   });
-  if (read.kind !== "ok") return null;
+  if (read.kind === "revoked") {
+    logDecision(
+      `publish ${name}: not checked, AntelopeJS Cloud refused the token`,
+    );
+    return null;
+  }
+  const label = environmentLabel(name);
+  if (read.kind !== "ok") {
+    const answer = answerOf(read);
+    logDecision(
+      `publish ${name}: refused, AntelopeJS Cloud could not confirm it can start: ${answerText(answer)}`,
+    );
+    return environmentUnconfirmed(name, label, answer);
+  }
+  if (read.value === null) {
+    logDecision(`publish ${name}: refused, AntelopeJS Cloud does not list it`);
+    return unknownEnvironment(name, label);
+  }
   const blocked = blocking(read.value);
   const lacks = blocked.map(lackSentence);
   logDecision(
@@ -50,7 +80,7 @@ export async function incompleteRefusal(
   if (lacks.length === 0) return null;
   return environmentIncomplete(
     name,
-    `${environmentLabel(name)} cannot start yet: it lacks ${lacksSummary(blocked)}. Nothing was pushed. Open ${FIRST_RUN_SETUP} and apply the plan: it creates what is missing.`,
+    `${label} cannot start yet: it lacks ${lacksSummary(blocked)}. Nothing was pushed. Open ${FIRST_RUN_SETUP} and apply the plan: it creates what is missing.`,
     lacks,
     { label: FIRST_RUN_SETUP, to: SETUP_PAGE_SLUG },
   );

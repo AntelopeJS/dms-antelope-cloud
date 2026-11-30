@@ -3,7 +3,7 @@ import {
   CloudApiError,
   type EnvironmentDetail,
 } from "@antelopejs/cloud-sdk";
-import { answerOf, callCloud } from "../connection/cloud";
+import { answerOf, answerText, callCloud } from "../connection/cloud";
 import type { ActiveConnection } from "../connection/current";
 import {
   type CloudRefusals,
@@ -95,7 +95,7 @@ async function step<T>(
     code,
   });
   logDecision(
-    `apply ${run.name}: ${name} failed, AntelopeJS Cloud answered ${[status, code].filter((part) => part !== null).join(" ")}`,
+    `apply ${run.name}: ${name} failed, AntelopeJS Cloud answered ${answerText({ status, code })}`,
   );
 }
 

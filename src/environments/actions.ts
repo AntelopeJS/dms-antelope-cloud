@@ -43,7 +43,6 @@ const NO_NEXT_STAGE = conflict("no_next_stage");
 const NOTHING_TO_PROMOTE = conflict("nothing_to_promote");
 const ENVIRONMENT_NAME_REQUIRED = badRequest("environment_name_required");
 const ALREADY_SERVING = conflict("already_serving");
-const INCOMPLETE = conflict("environment_incomplete");
 const UNDER_WAY = new Set<EnvironmentDeployment["status"]>([
   "queued",
   "building",
@@ -258,8 +257,9 @@ export async function promote(
   if (!commit) throw refuse(NOTHING_TO_PROMOTE);
   const incomplete = await incompleteRefusal(tenantId, to.name);
   if (incomplete) {
-    throw new HTTPResult(INCOMPLETE.status, {
-      error: INCOMPLETE.error,
+    const { status, error } = conflict(incomplete.code);
+    throw new HTTPResult(status, {
+      error,
       message: incomplete.message,
       refusal: incomplete,
     });

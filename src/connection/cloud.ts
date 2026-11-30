@@ -47,6 +47,13 @@ export interface CloudAnswer {
   readonly code: string | null;
 }
 
+/** What AntelopeJS Cloud answered, in a few words: `503 cloud.errors.unavailable`, or `no answer`. */
+export function answerText({ status, code }: CloudAnswer): string {
+  return status === null
+    ? "no answer"
+    : [status, code].filter((part) => part !== null).join(" ");
+}
+
 const UNREACHABLE: Extract<CloudFailure, { kind: "unreachable" }> = {
   kind: "unreachable",
 };

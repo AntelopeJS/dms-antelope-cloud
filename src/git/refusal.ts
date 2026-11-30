@@ -23,6 +23,22 @@ export type Refusal =
       readonly fix: { readonly label: string; readonly to: string };
     }
   | {
+      readonly code: "environment_unconfirmed";
+      readonly message: string;
+      /** The environment whose start AntelopeJS Cloud could not confirm. */
+      readonly environment: string;
+      /** The HTTP status AntelopeJS Cloud answered, `null` for no answer. */
+      readonly status: number | null;
+      /** The error code it answered, `null` for none. */
+      readonly cloudCode: string | null;
+    }
+  | {
+      readonly code: "unknown_environment";
+      readonly message: string;
+      /** The environment AntelopeJS Cloud does not list. */
+      readonly environment: string;
+    }
+  | {
       readonly code: "invalid_input";
       readonly message: string;
       readonly field: string;
@@ -110,4 +126,39 @@ export function environmentIncomplete(
   fix: { readonly label: string; readonly to: string },
 ): Refusal {
   return { code: "environment_incomplete", message, environment, lacks, fix };
+}
+
+/**
+ * AntelopeJS Cloud failed a read of what the environment holds, so nobody
+ * knows whether a push would build a version that starts. `status` and
+ * `cloudCode` are what it answered, `null` where it sent none.
+ */
+export function environmentUnconfirmed(
+  environment: string,
+  label: string,
+  { status, code }: { status: number | null; code: string | null },
+): Refusal {
+  const answer =
+    status === null
+      ? "gave no answer"
+      : `answered ${[status, code].filter((part) => part !== null).join(" ")}`;
+  return {
+    code: "environment_unconfirmed",
+    message: `AntelopeJS Cloud could not confirm that ${label} can start: it ${answer}. Nothing was pushed. Try again in a moment.`,
+    environment,
+    status,
+    cloudCode: code,
+  };
+}
+
+/** AntelopeJS Cloud no longer lists the environment a publish or a promotion targets. */
+export function unknownEnvironment(
+  environment: string,
+  label: string,
+): Refusal {
+  return {
+    code: "unknown_environment",
+    message: `AntelopeJS Cloud does not list ${label}: it was deleted or renamed. Nothing was pushed. Reload the page and choose an environment it lists.`,
+    environment,
+  };
 }
