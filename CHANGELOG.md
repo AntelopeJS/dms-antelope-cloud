@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.1.2
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.1.1...v0.1.2)
+
+### 🩹 Fixes
+
+- **setup:** Fill a managed project's empty Production and say ready only when Cloud holds it ([#96](https://github.com/AntelopeJS/dms-antelope-cloud/pull/96))
+- **setup:** A volume Cloud refuses stops Production until an apply gives it one ([#99](https://github.com/AntelopeJS/dms-antelope-cloud/pull/99))
+- **setup:** Give Production's app a sealed DMS_SETUP_TOKEN so the console's admin link carries it ([#100](https://github.com/AntelopeJS/dms-antelope-cloud/pull/100))
+- **deps:** Peer @antelopejs/core ~1.25.0 and declare mocha ([#101](https://github.com/AntelopeJS/dms-antelope-cloud/pull/101))
+
+### 🏡 Chore
+
+- **deps:** Update mongo docker tag to v8.3 ([#91](https://github.com/AntelopeJS/dms-antelope-cloud/pull/91))
+- **deps:** Update dependency @types/node to ^24.19.4 ([#97](https://github.com/AntelopeJS/dms-antelope-cloud/pull/97))
+- **deps:** Update non-major dependencies ([#98](https://github.com/AntelopeJS/dms-antelope-cloud/pull/98))
+- **deps:** Update dependency @antelopejs/nodemailer to ^0.0.16 ([#90](https://github.com/AntelopeJS/dms-antelope-cloud/pull/90))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.1.1
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.1.0...v0.1.1)
