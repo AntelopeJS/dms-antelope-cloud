@@ -298,8 +298,8 @@ async function applyOnce(tenantId: string): Promise<ApplyItem[]> {
     failuresOf(rollout.items).map(({ step, name, status, code }) => ({
       step,
       name,
-      status: status ?? 0,
-      code: code ?? "",
+      status,
+      code,
     })),
     volumeRefusedOn(rollout.items),
   );

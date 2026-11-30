@@ -47,10 +47,7 @@ export function failureText({
   name,
   status,
   code,
-}: Pick<StoredFailure, "step" | "name"> & {
-  readonly status: number | null;
-  readonly code: string | null;
-}): string {
+}: StoredFailure): string {
   const action = STEP_ACTIONS.get(step) ?? step;
   return `${environmentLabel(name)}: ${action} failed, AntelopeJS Cloud answered ${answerText({ status, code })}.`;
 }

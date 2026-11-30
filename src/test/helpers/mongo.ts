@@ -50,3 +50,27 @@ export async function clearModuleDocuments(): Promise<void> {
 export function moduleDocuments(): Promise<Document[]> {
   return readCollections((name) => name.startsWith(MODULE_SCHEMA));
 }
+
+/**
+ * Writes a document into the table of the module's own schema whose name ends
+ * in `table`, as an earlier version of the module may have stored it.
+ */
+export async function insertModuleDocument(
+  table: string,
+  document: Document,
+): Promise<void> {
+  const url = process.env[MONGO_URL_VARIABLE];
+  if (!url) throw new Error(`${MONGO_URL_VARIABLE} is not set`);
+  const client = await MongoClient.connect(url);
+  try {
+    const database = client.db(TEST_DATABASE);
+    const collections = await database.listCollections().toArray();
+    const found = collections.find(
+      ({ name }) => name.startsWith(MODULE_SCHEMA) && name.endsWith(table),
+    );
+    if (!found) throw new Error(`The module has no ${table} table`);
+    await database.collection(found.name).insertOne(document);
+  } finally {
+    await client.close();
+  }
+}

@@ -46,13 +46,21 @@ export type Applied = z.infer<typeof appliedSchema>;
 const failureSchema = z.object({
   step: z.string(),
   name: z.string(),
-  status: z.number(),
-  code: z.string(),
+  status: z
+    .number()
+    .nullable()
+    .transform((status) => (status === 0 ? null : status)),
+  code: z
+    .string()
+    .nullable()
+    .transform((code) => (code === "" ? null : code)),
 });
 
 /**
  * A step of the last apply that AntelopeJS Cloud did not accept: the step, the
- * environment it was for, and the HTTP status and error code it answered.
+ * environment it was for, and the HTTP status and error code it answered,
+ * `null` where it sent none. A row an earlier version stored with `0` or an
+ * empty code, for an answer it did not have, reads as `null` too.
  */
 export type StoredFailure = z.infer<typeof failureSchema>;
 
