@@ -13,6 +13,7 @@ import type {
 	PublishJob,
 	PublishNote,
 	PublishSteps,
+	Refusal,
 } from '../types/publishing'
 import {
 	CLOUD_FOLLOW_MS,
@@ -24,6 +25,7 @@ import {
 	isRetry,
 	pendingNotice,
 	publishHeading,
+	RECONNECT_POLL_MS,
 	refusalOf,
 	RUNNING_POLL_MS,
 } from '../utils/publish-state'
@@ -37,8 +39,12 @@ import PublishRoute from './PublishRoute.vue'
  * again, the form asks only for the environment. Submitting posts to
  * `publishUrl`, opens the route of the job in a dialog and reads `statusUrl`
  * until the job is over. A publish already running when the page opens is
- * read the same way. Once such a publish pushed, the dialog follows its
- * AntelopeJS Cloud steps from `cloudStepsUrl` until they end.
+ * read the same way, with its dialog open. Once such a publish pushed, the
+ * dialog follows its AntelopeJS Cloud steps from `cloudStepsUrl` until they
+ * end; a page that opens after the push, while AntelopeJS Cloud still
+ * deploys, follows them again. While the DMS does not answer, the dialog says
+ * it is reconnecting and keeps reading; steps that could not be read can be
+ * followed again from a button.
  */
 const props = defineProps<{
 	summaryUrl: string
@@ -78,6 +84,7 @@ const versionName = ref('')
 const releaseNotes = ref('')
 const chosenEnvironment = ref<string | null>(null)
 const refusalMessage = ref<string | null>(null)
+const refusalFix = ref<Refusal['fix'] | null>(null)
 const isInterrupted = ref(false)
 const job = ref<PublishJob | null>(null)
 const isDialogOpen = ref(false)
@@ -86,6 +93,7 @@ const cloud = ref<PublishSteps | null>(null)
 const follow = shallowRef<CloudFollow | null>(null)
 const isFollowing = computed(() => follow.value !== null)
 const cloudLost = ref<keyof typeof CLOUD_LOST | null>(null)
+const isReconnecting = ref(false)
 
 const environment = computed({
 	get: () =>
@@ -156,6 +164,7 @@ const isBusy = computed(() => isRunning.value || isFollowing.value)
 
 let pollTimer: ReturnType<typeof setTimeout> | undefined
 let isMounted = true
+let shownId: string | null = null
 
 onBeforeUnmount(() => {
 	isMounted = false
@@ -189,6 +198,15 @@ async function readCloud(
 ): Promise<void> {
 	const answer = await readSteps(current.url)
 	if (follow.value !== current) return
+	continueCloud(current, answer, failures)
+}
+
+/** Takes the answer of one read of the Cloud steps, and reads again unless the follow is over. */
+function continueCloud(
+	current: CloudFollow,
+	answer: PublishSteps | null,
+	failures: number,
+): void {
 	if (answer !== null) cloud.value = answer
 	const failed = answer === null ? failures + 1 : 0
 	if (answer !== null && isCloudSettled(answer)) {
@@ -219,22 +237,65 @@ function forgetCloud(): void {
 function showNew(next: PublishJob): void {
 	forgetCloud()
 	job.value = next
+	shownId = next.id
+}
+
+function cloudFollowOf(
+	pushed: PublishJob,
+	deadline: number,
+): CloudFollow | null {
+	if (pushed.status !== 'succeeded' || pushed.commit === null) return null
+	const query = new URLSearchParams({
+		environment: pushed.environment,
+		commit: pushed.commit,
+	})
+	return {
+		url: `${props.cloudStepsUrl}?${query.toString()}`,
+		deadline,
+	}
 }
 
 /** Follows the Cloud steps of a publish this form saw push its commit. */
 function followCloud(pushed: PublishJob): void {
 	forgetCloud()
-	if (pushed.status !== 'succeeded' || pushed.commit === null) return
-	const query = new URLSearchParams({
-		environment: pushed.environment,
-		commit: pushed.commit,
-	})
-	const started: CloudFollow = {
-		url: `${props.cloudStepsUrl}?${query.toString()}`,
-		deadline: Date.now() + CLOUD_FOLLOW_MS,
-	}
+	const started = cloudFollowOf(pushed, Date.now() + CLOUD_FOLLOW_MS)
+	if (started === null) return
 	follow.value = started
 	void readCloud(started, 0)
+}
+
+/** Follows the Cloud steps again for another 20 minutes, after they could not be read or after the 20 minutes. */
+function followAgain(): void {
+	if (job.value) followCloud(job.value)
+}
+
+/**
+ * When the follow of a publish that pushed before the page opened ends, 20
+ * minutes after its push, or `null` once that is past or it did not push.
+ */
+function followDeadline(pushed: PublishJob): number | null {
+	if (pushed.status !== 'succeeded' || pushed.finishedAt === null) return null
+	const deadline = Date.parse(pushed.finishedAt) + CLOUD_FOLLOW_MS
+	return deadline > Date.now() ? deadline : null
+}
+
+/**
+ * Shows again a publish that pushed before the page opened, when AntelopeJS
+ * Cloud has not finished deploying it: its dialog opens on the Cloud steps.
+ * A deployment that already ended leaves the page as it is.
+ */
+async function resumeCloud(pushed: PublishJob): Promise<void> {
+	const deadline = followDeadline(pushed)
+	const started = deadline === null ? null : cloudFollowOf(pushed, deadline)
+	if (started === null) return
+	shownId = pushed.id
+	const first = await readSteps(started.url)
+	if (!isMounted || shownId !== pushed.id) return
+	if (first !== null && isCloudSettled(first)) return
+	showNew(pushed)
+	isDialogOpen.value = true
+	follow.value = started
+	continueCloud(started, first, 0)
 }
 
 function buildInput(name: string): PublishInput {
@@ -265,8 +326,18 @@ async function readJob(): Promise<PublishJob | null> {
 	return answer.job
 }
 
+/**
+ * Reads the job again: soon while it answers, then every few seconds once
+ * {@link MAX_POLL_FAILURES} reads failed in a row, which the dialog says as
+ * reconnecting. The publish itself goes on in the DMS.
+ */
 function schedulePoll(failures: number): void {
-	pollTimer = setTimeout(() => void poll(failures), RUNNING_POLL_MS)
+	const isLost = failures >= MAX_POLL_FAILURES
+	isReconnecting.value = isLost
+	pollTimer = setTimeout(
+		() => void poll(failures),
+		isLost ? RECONNECT_POLL_MS : RUNNING_POLL_MS,
+	)
 }
 
 async function interrupt(): Promise<void> {
@@ -281,6 +352,7 @@ async function poll(failures: number): Promise<void> {
 	try {
 		const latest = await readJob()
 		if (!isMounted) return
+		isReconnecting.value = false
 		if (latest === null) {
 			await interrupt()
 			return
@@ -289,17 +361,19 @@ async function poll(failures: number): Promise<void> {
 		if (latest.status === 'running') schedulePoll(0)
 		else await finish()
 	} catch {
-		if (failures + 1 < MAX_POLL_FAILURES) schedulePoll(failures + 1)
-		else
-			refusalMessage.value =
-				'Lost track of the publish. Reload the page to see where it stands.'
+		schedulePoll(failures + 1)
 	}
 }
 
 function adopt(latest: PublishJob | null | undefined): void {
-	if (latest?.status !== 'running' || isRunning.value) return
+	if (!latest || latest.id === shownId || isRunning.value) return
+	if (latest.status !== 'running') {
+		void resumeCloud(latest)
+		return
+	}
 	showNew(latest)
 	isInterrupted.value = false
+	isDialogOpen.value = true
 	schedulePoll(0)
 }
 
@@ -311,6 +385,7 @@ async function submit(): Promise<void> {
 	if (!canSubmit.value || name === null) return
 	isSubmitting.value = true
 	refusalMessage.value = null
+	refusalFix.value = null
 	isInterrupted.value = false
 	stopFollowing()
 	try {
@@ -323,8 +398,10 @@ async function submit(): Promise<void> {
 		if (answer.job.status === 'running') schedulePoll(0)
 		else await finish()
 	} catch (error) {
+		const refusal = refusalOf(error)
 		refusalMessage.value =
-			refusalOf(error)?.message ?? 'The publish request failed. Try again.'
+			refusal?.message ?? 'The publish request failed. Try again.'
+		refusalFix.value = refusal?.fix ?? null
 		await refreshSummary()
 	} finally {
 		isSubmitting.value = false
@@ -439,7 +516,18 @@ async function submit(): Promise<void> {
 				icon="i-ph-warning-circle-light"
 				:title="refusalMessage"
 				data-testid="publish-refusal"
-			/>
+			>
+				<template v-if="refusalFix" #description>
+					<DmsLink
+						:to="refusalFix.to"
+						class="text-primary inline-flex items-center gap-1 text-[12.5px] font-medium"
+						data-testid="publish-refusal-fix"
+					>
+						{{ refusalFix.label }}
+						<UIcon name="i-ph-arrow-right-light" class="size-3.5" />
+					</DmsLink>
+				</template>
+			</UAlert>
 			<div class="flex flex-wrap items-center gap-2">
 				<UButton
 					type="submit"
@@ -449,17 +537,18 @@ async function submit(): Promise<void> {
 					:loading="isSubmitting"
 					data-testid="publish-submit"
 				/>
-				<UButton
-					v-if="job && !isDialogOpen"
-					color="neutral"
-					variant="ghost"
-					icon="i-ph-list-checks-light"
-					:label="isBusy ? 'Show progress' : 'Show last publish'"
-					data-testid="publish-show"
-					@click="isDialogOpen = true"
-				/>
 			</div>
 		</form>
+
+		<UButton
+			v-if="job && !isDialogOpen"
+			color="neutral"
+			variant="ghost"
+			icon="i-ph-list-checks-light"
+			:label="isBusy ? 'Show progress' : 'Show last publish'"
+			data-testid="publish-show"
+			@click="isDialogOpen = true"
+		/>
 
 		<UModal
 			v-model:open="isDialogOpen"
@@ -468,6 +557,15 @@ async function submit(): Promise<void> {
 		>
 			<template #body>
 				<div class="flex flex-col gap-3">
+					<UAlert
+						v-if="isReconnecting"
+						color="warning"
+						variant="subtle"
+						icon="i-ph-wifi-slash-light"
+						title="Lost the connection to the DMS. Reconnecting…"
+						description="The publish goes on. This reads it again as soon as the DMS answers."
+						data-testid="publish-reconnecting"
+					/>
 					<PublishRoute v-if="job" :job="job" :cloud="cloud" />
 					<UAlert
 						v-if="cloudLost"
@@ -478,14 +576,25 @@ async function submit(): Promise<void> {
 						data-testid="publish-cloud-lost"
 					>
 						<template #description>
-							<DmsLink
-								:to="props.deploymentsUrl"
-								class="text-primary inline-flex items-center gap-1 text-[12.5px] font-medium"
-								data-testid="publish-cloud-deployments"
-							>
-								Follow it on Deployments
-								<UIcon name="i-ph-arrow-right-light" class="size-3.5" />
-							</DmsLink>
+							<div class="flex flex-wrap items-center gap-3">
+								<UButton
+									color="neutral"
+									variant="outline"
+									size="xs"
+									icon="i-ph-arrow-clockwise-light"
+									label="Follow again"
+									data-testid="publish-cloud-follow-again"
+									@click="followAgain"
+								/>
+								<DmsLink
+									:to="props.deploymentsUrl"
+									class="text-primary inline-flex items-center gap-1 text-[12.5px] font-medium"
+									data-testid="publish-cloud-deployments"
+								>
+									Follow it on Deployments
+									<UIcon name="i-ph-arrow-right-light" class="size-3.5" />
+								</DmsLink>
+							</div>
 						</template>
 					</UAlert>
 				</div>

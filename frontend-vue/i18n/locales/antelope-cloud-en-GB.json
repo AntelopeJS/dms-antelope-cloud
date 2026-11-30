@@ -59,6 +59,7 @@
 			"publish_parameters_missing": "Name the environment and the commit of the publish.",
 			"publish_running": "A publish is running. Wait for it to finish, then promote again.",
 			"push_refused": "Origin refused to move the next environment's branch: it moved since this server read it, or this server cannot push there. Promote again.",
+			"repository_mismatch": "This project builds another repository in AntelopeJS Cloud than the one this DMS works on. A member of the workspace fixes it in the AntelopeJS Cloud console: First-run setup names both repositories.",
 			"repository_not_visible": "AntelopeJS Cloud can't see this repository yet: install the AntelopeJS Cloud GitHub App on it, then apply the plan again.",
 			"resources": {
 				"apply_in_progress": "AntelopeJS Cloud is already applying resources to this environment. Try again in a moment.",

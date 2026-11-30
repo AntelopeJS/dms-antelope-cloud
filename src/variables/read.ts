@@ -21,6 +21,7 @@ import {
   feedsOf,
   type ProjectConfig,
   readProjectConfig,
+  unneededVariables,
 } from "./project-config";
 
 const HTTP_UNAUTHORIZED = 401;
@@ -75,7 +76,7 @@ interface Listed extends EnvironmentVariables {
  * @throws The `CloudApiError` of a read answered with a refused token or a
  * server error
  */
-async function volumeOf(
+export async function volumeOf(
   api: CloudApi,
   serviceId: string | null,
 ): Promise<string | null> {
@@ -104,6 +105,7 @@ async function listEnvironment(
   projectId: string,
   { id, name, services }: ProjectEnvironment,
   readsVolume: boolean,
+  unneeded: ReadonlySet<string>,
 ): Promise<Listed> {
   const [{ variables }, { resources }] = await Promise.all([
     api.listVariables(projectId, id),
@@ -124,6 +126,7 @@ async function listEnvironment(
       })),
     },
     variables,
+    unneeded,
     roles,
     resources,
     appVolume: readsVolume ? await volumeOf(api, appOf(roles)) : null,
@@ -161,6 +164,7 @@ function factsOf(
     dashboard: serviceOf(listed, dashboard),
     expectsDashboard,
     appVolume: listed.appVolume,
+    unneeded: listed.unneeded ?? new Set(),
     held: new Set(variables.map(({ serviceId, key }) => `${serviceId} ${key}`)),
     followable: new Set(
       missing.map(({ serviceId, variable }) => `${serviceId} ${variable}`),
@@ -183,10 +187,22 @@ export async function readVariables(
   const readsVolume = appStorageOf(config).kind === "local_disk";
   const [listed, build] = await Promise.all([
     readCloud(stored, async (api) => {
-      const { environments } = await api.readProject(projectId);
+      const [{ environments }, details] = await Promise.all([
+        api.readProject(projectId),
+        api.environments.list(projectId),
+      ]);
       return Promise.all(
         environments.map((environment) =>
-          listEnvironment(api, projectId, environment, readsVolume),
+          listEnvironment(
+            api,
+            projectId,
+            environment,
+            readsVolume,
+            unneededVariables(
+              config,
+              details.find(({ id }) => id === environment.id)?.branch ?? null,
+            ),
+          ),
         ),
       );
     }),

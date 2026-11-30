@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { z } from "zod";
 import { MONGODB } from "../catalog.mjs";
 import { environmentRow, openPage, TALL_VIEWPORT } from "../pipeline.mjs";
+import { heldByService, heldSchema } from "../held.mjs";
 import { E2E_PROJECT } from "../stack.mjs";
 import {
   asStarter,
@@ -26,38 +27,9 @@ import {
 
 const MOUNT_PATH = "/data/files";
 
-const heldSchema = z.object({
-  variables: z.array(
-    z.object({
-      kind: z.string(),
-      serviceId: z.string(),
-      key: z.string(),
-      value: z.string().optional(),
-    }),
-  ),
-});
-
 const volumesSchema = z.object({
   volumes: z.array(z.object({ serviceId: z.string(), mountPath: z.string() })),
 });
-
-/**
- * What the services of the mock hold, by service name: each variable's
- * name, and its value.
- *
- * @returns {Promise<Record<"app" | "dashboard", Map<string, string>>>}
- */
-async function heldByService() {
-  const { variables } = heldSchema.parse(await mockState("variables"));
-  /** @param {string} name */
-  const of = (name) =>
-    new Map(
-      variables.flatMap(({ serviceId, key, value }) =>
-        serviceId.endsWith(`-${name}`) ? [[key, value ?? ""]] : [],
-      ),
-    );
-  return { app: of("app"), dashboard: of("dashboard") };
-}
 
 /**
  * Plans a new project in the first-run setup, from Connect to the plan.

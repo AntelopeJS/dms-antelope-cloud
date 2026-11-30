@@ -37,14 +37,13 @@ import { applySetup } from "../setup/apply";
 import {
   type ApplyAnswer,
   applyAnswer,
-  newProjectDialog,
   planItems,
   SETUP_ROUTES,
   setupRoute,
-  stagesDialog,
   stepBanner,
   stepItems,
 } from "../setup/content";
+import { newProjectDialog, stagesDialog } from "../setup/dialogs";
 import { slugify } from "../slug";
 import { navigationEntry } from "./navigation";
 import { OverviewPage } from "./overview";

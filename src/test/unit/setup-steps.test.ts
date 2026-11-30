@@ -53,6 +53,9 @@ const READY: SetupFacts = {
   address: { kind: "public", port: 5010 },
   dashboard: null,
   storage: { kind: "none" },
+  repositoryLink: { kind: "unchecked" },
+  lacks: { kind: "unchecked" },
+  failed: false,
 };
 
 const APPLIED: SetupFacts = {
@@ -116,6 +119,60 @@ const CASES: [string, SetupFacts, SetupStepId, string, string][] = [
     "plan",
     "dddcbb",
     "Review what AntelopeJS Cloud creates",
+  ],
+  [
+    "an applied plan whose Production still lacks its app is back at Plan, and not ready",
+    {
+      ...APPLIED,
+      lacks: {
+        kind: "read",
+        environments: [{ name: "production", lacks: [{ kind: "app" }] }],
+        deploys: [],
+      },
+    },
+    "plan",
+    "dddcbb",
+    "Production lacks its app.",
+  ],
+  [
+    "an applied plan whose Production lacks only a variable the person sets is done",
+    {
+      ...APPLIED,
+      lacks: {
+        kind: "read",
+        environments: [
+          {
+            name: "production",
+            lacks: [
+              {
+                kind: "variable",
+                serviceName: "app",
+                key: "STRIPE_SECRET_KEY",
+                source: "yours",
+              },
+            ],
+          },
+        ],
+        deploys: [],
+      },
+    },
+    "done",
+    "dddddd",
+    "acme-shop is ready on AntelopeJS Cloud",
+  ],
+  [
+    "an applied plan whose environments AntelopeJS Cloud did not answer for is not confirmed",
+    { ...APPLIED, lacks: { kind: "unread" } },
+    "plan",
+    "dddcbb",
+    "AntelopeJS Cloud did not answer, so what the environments hold is not confirmed",
+  ],
+  [
+    "a project that builds another repository than this DMS works on is stuck at Repository",
+    { ...READY, repositoryLink: { kind: "differs", linked: "acme/other" } },
+    "repository",
+    "ddcbbb",
+    "AntelopeJS Cloud builds acme/other, this DMS works on acme/acme-shop",
   ],
   [
     "an applied plan whose workspace signed out is back at Connect",

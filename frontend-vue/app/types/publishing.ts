@@ -15,6 +15,8 @@ export interface Refusal {
 	message: string
 	field?: string
 	branch?: string
+	/** The page that fills what an environment lacks, when the refusal names one. */
+	fix?: { label: string; to: string }
 }
 
 /** A branch a version can be published to. */

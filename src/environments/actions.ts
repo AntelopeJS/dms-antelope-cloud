@@ -3,6 +3,7 @@ import type {
   EnvironmentDeployment,
   EnvironmentDetail,
 } from "@antelopejs/cloud-sdk";
+import { HTTPResult } from "@antelopejs/interface-api";
 import { z } from "zod";
 import { cloudSettings } from "../config";
 import { PROJECT_REFUSALS } from "../connection/actions";
@@ -25,6 +26,7 @@ import {
 import { moveEnvironmentBranch } from "../git/promotion";
 import { type CommitId, commitId, environmentBranch } from "../git/refs";
 import { inPromotionTurn } from "../git/write-lock";
+import { incompleteRefusal } from "../setup/guard";
 import { slugify } from "../slug";
 import { followPromotion, isFollowing } from "./follower";
 import { defaultBranch, promotionRoute, promotionTarget } from "./pipeline";
@@ -232,8 +234,10 @@ async function reachNextStage(
  * @throws The refusal of an environment that is the last stage, outside the
  * pipeline, or that serves no version a full commit id names; of a next stage
  * that tracks a branch other than its own `env/<name>`, or one another
- * environment tracks too, or that serves the commit already; and of a branch
- * the repository cannot move on origin.
+ * environment tracks too, or that serves the commit already; of a next stage
+ * of a project AntelopeJS Cloud manages that lacks a service, a database or a
+ * variable it needs to start, before anything is written; and of a branch the
+ * repository cannot move on origin.
  */
 export async function promote(
   tenantId: string,
@@ -251,6 +255,15 @@ export async function promote(
   if (!to) throw refuse(NO_NEXT_STAGE);
   const commit = commitId(from.serving?.commit);
   if (!commit) throw refuse(NOTHING_TO_PROMOTE);
+  const incomplete = await incompleteRefusal(tenantId, to.name);
+  if (incomplete) {
+    const { status, error } = conflict(incomplete.code);
+    throw new HTTPResult(status, {
+      error,
+      message: incomplete.message,
+      refusal: incomplete,
+    });
+  }
   const answer = await reachNextStage(project, environments, to, commit);
   if (!isFollowedAlready(answer)) followPromotion(tenantId, to, commit);
   await announceProject(tenantId);

@@ -1,7 +1,45 @@
 import { type CloudApi, CloudApiError } from "@antelopejs/cloud-sdk";
+import { DASHBOARD_DOCKERFILE } from "../dashboard/dockerfile";
 
 /** The name of the dashboard service the module creates. */
 export const DASHBOARD_SERVICE = "dashboard";
+
+/** The name of the app service, as AntelopeJS Cloud names the first one of a project and the module names the one it creates. */
+export const APP_SERVICE = "app";
+
+const PRODUCTION = "production";
+/** AntelopeJS Cloud takes application names of at most this many characters. */
+const MAX_APP_NAME_LENGTH = 40;
+/** How much of an environment's name an application name keeps. */
+const MAX_ENVIRONMENT_PART = 14;
+
+function clipped(slug: string, length: number): string {
+  return slug.slice(0, length).replace(/-+$/, "");
+}
+
+/**
+ * The application name a service of the module is created under, which is
+ * where its address starts: the project's name and `-<service>` on
+ * Production, with the environment's name in between elsewhere, as
+ * AntelopeJS Cloud names the services it copies. The project's name is cut
+ * first, then a long environment name, so that the whole fits the length
+ * AntelopeJS Cloud takes and two environments of a project keep different
+ * names.
+ */
+export function serviceAppName(
+  projectSlug: string,
+  environmentName: string,
+  service: string,
+): string {
+  const suffix = `-${service}`;
+  const room = MAX_APP_NAME_LENGTH - suffix.length;
+  if (environmentName === PRODUCTION) {
+    return `${clipped(projectSlug, room)}${suffix}`;
+  }
+  const environment = clipped(environmentName, MAX_ENVIRONMENT_PART);
+  const project = clipped(projectSlug, room - environment.length - 1);
+  return `${project}-${environment}${suffix}`;
+}
 
 const HTTP_UNAUTHORIZED = 401;
 
@@ -65,16 +103,35 @@ function looksLikeDashboard({ name, dockerfile }: Candidate): boolean {
 }
 
 /**
+ * The one service that {@link DASHBOARD_DOCKERFILE} builds, or, where
+ * AntelopeJS Cloud does not say what builds a service, the one named
+ * `dashboard`.
+ */
+function builtByDashboardDockerfile(
+  candidates: readonly Candidate[],
+): string | null {
+  const built = candidates.filter(({ name, dockerfile }) =>
+    dockerfile === undefined
+      ? name === DASHBOARD_SERVICE
+      : dockerfile === DASHBOARD_DOCKERFILE,
+  );
+  return built.length === 1 ? built[0].id : null;
+}
+
+/**
  * The dashboard among the services of an environment that are not databases.
- * One service alone is the app, whatever builds it. Of several, the
- * dashboard is the one a Dockerfile it names builds; when AntelopeJS Cloud
- * does not say what builds a service, the one named `dashboard`. Several
- * such services are told apart by that name, and none is the dashboard when
- * it does not settle it.
+ * The one service {@link DASHBOARD_DOCKERFILE} builds is the dashboard, even
+ * when it is alone: the environment then runs no app. Otherwise one service
+ * alone is the app, whatever builds it. Of several, the dashboard is the one
+ * a Dockerfile it names builds; when AntelopeJS Cloud does not say what builds
+ * a service, the one named `dashboard`. Several such services are told apart
+ * by that name, and none is the dashboard when it does not settle it.
  */
 export function dashboardAmong(
   candidates: readonly Candidate[],
 ): string | null {
+  const known = builtByDashboardDockerfile(candidates);
+  if (known !== null) return known;
   if (candidates.length < 2) return null;
   const dashboards = candidates.filter(looksLikeDashboard);
   if (dashboards.length === 1) return dashboards[0].id;
@@ -84,8 +141,8 @@ export function dashboardAmong(
 
 /**
  * What each of `services` is, given the databases among them. The Dockerfile
- * of a service is read only when several services are not databases: with
- * one, there is nothing to tell apart.
+ * of every service that is not a database is read, since the one that
+ * builds the dashboard is not the app even when it is alone.
  *
  * @param databases The ids of the databases AntelopeJS Cloud runs for the environment
  * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer, or
@@ -97,16 +154,13 @@ export async function rolesAmong(
   databases: ReadonlySet<string>,
 ): Promise<ServiceRoles> {
   const others = services.filter(({ id }) => !databases.has(id));
-  const candidates =
-    others.length < 2
-      ? []
-      : await Promise.all(
-          others.map(async ({ id, name }) => ({
-            id,
-            name,
-            dockerfile: await dockerfileOf(api, id),
-          })),
-        );
+  const candidates = await Promise.all(
+    others.map(async ({ id, name }) => ({
+      id,
+      name,
+      dockerfile: await dockerfileOf(api, id),
+    })),
+  );
   const dashboard = dashboardAmong(candidates);
   return {
     databases,

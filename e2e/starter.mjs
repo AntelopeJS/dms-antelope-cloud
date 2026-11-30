@@ -6,17 +6,39 @@ import { join } from "node:path";
  */
 
 /**
+ * The `envOverrides` and the module of this module, as a project that a Cloud
+ * development environment runs configures them: the four variables feed its
+ * config alone.
+ */
+const OWN_OVERRIDES = `    ANTELOPE_CLOUD_API_URL: "modules.antelope-cloud.config.apiUrl",
+    ANTELOPE_CLOUD_PROJECT_ID: "modules.antelope-cloud.config.managed.projectId",
+    ANTELOPE_CLOUD_SECRET_KEY: "modules.antelope-cloud.config.secretKey",
+    ANTELOPE_CLOUD_TOKEN: "modules.antelope-cloud.config.managed.token",
+`;
+
+const OWN_MODULE = `    "antelope-cloud": {
+      source: { type: "package", package: "@antelopejs/dms-antelope-cloud", version: ">=0.1.0 <0.2.0" },
+      config: {},
+    },
+`;
+
+/**
  * The `antelope.config.ts` of the DMS starter, AntelopeJS/template-dms at
  * main: its modules, as packages, and the `envOverrides` its production
- * reads. The module reads it as the project's config, so its plan, its
- * apply and its Variables are the starter's.
+ * reads, with this module and its variables when `managed`. The module reads
+ * it as the project's config, so its plan, its apply and its Variables are
+ * the starter's.
+ *
+ * @param {boolean} managed Whether the project also configures this module from variables
+ * @returns {string} The file's text
  */
-const STARTER_CONFIG = `import { defineConfig } from "@antelopejs/interface-core/config";
+function starterConfig(managed) {
+  return `import { defineConfig } from "@antelopejs/interface-core/config";
 
 export default defineConfig({
   name: "template-dms",
   envOverrides: {
-    MONGODB_URL: "modules.mongodb.config.url",
+${managed ? OWN_OVERRIDES : ""}    MONGODB_URL: "modules.mongodb.config.url",
     JWT_SECRET: "modules.dms.config.auth.jwtSecret",
     AUTH_JWT_SECRET: "modules.auth-jwt.config.secret",
     DMS_BOOTSTRAP_SECRET: "modules.dms.config.frontend.bootstrapSecret",
@@ -26,7 +48,7 @@ export default defineConfig({
     FILE_STORAGE_PATH: "modules.file-storage-local.config.storagePath",
   },
   modules: {
-    dms: {
+${managed ? OWN_MODULE : ""}    dms: {
       source: { type: "package", package: "@antelopejs/dms", version: ">=0.25.0 <0.26.0" },
       config: { auth: { jwtSecret: "dev" }, frontend: { bootstrapSecret: "" } },
     },
@@ -49,6 +71,7 @@ export default defineConfig({
   },
 });
 `;
+}
 
 /**
  * The variables each service of a starter's environment must hold for its
@@ -93,13 +116,14 @@ CMD ["/app/node_modules/.bin/ajs-dms", "start"]
  *
  * @param {Ctx} ctx The journey
  * @param {() => Promise<void>} body What the journey does on the starter
+ * @param {{ managed?: boolean }} [options] `managed`: the starter of a project a Cloud development environment runs
  * @returns {Promise<void>}
  */
-export async function asStarter(ctx, body) {
+export async function asStarter(ctx, body, { managed = false } = {}) {
   const file = join(ctx.state.runPlayground ?? "", "antelope.config.ts");
   const own = await readFile(file, "utf8");
   try {
-    await writeFile(file, STARTER_CONFIG);
+    await writeFile(file, starterConfig(managed));
     await body();
   } finally {
     await writeFile(file, own);

@@ -32,6 +32,7 @@ import {
 import { currentJob, startPublish } from "../git/publisher";
 import type { Refusal } from "../git/refusal";
 import { RESOURCES_ROUTES, resourcesRoute } from "../resources/routes";
+import { incompleteRefusal } from "../setup/guard";
 import { DEPLOYMENTS_ROUTES } from "./deployments";
 import { navigationEntry } from "./navigation";
 import { modulePageSlug } from "./slugs";
@@ -149,6 +150,11 @@ export class ChangesPage extends PageController(
       parsed.data.environment,
     );
     if (refusal) return new HTTPResult(400, { refusal });
+    const incomplete = await incompleteRefusal(
+      this.tenantId,
+      parsed.data.environment,
+    );
+    if (incomplete) return new HTTPResult(409, { refusal: incomplete });
     const answer = await startPublish(
       cloudSettings().repositoryPath,
       parsed.data,

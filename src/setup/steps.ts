@@ -3,6 +3,8 @@ import type { ConnectionView } from "../connection/view";
 import type { DashboardBuild } from "../dashboard/dockerfile";
 import type { AppAddress } from "../environments/address";
 import type { AppStorage } from "./storage";
+import type { EnvironmentDeploy } from "./deploy";
+import { blocking, type EnvironmentLacks, lacksText } from "./lacks";
 import type { StoredSetup } from "./store";
 
 /** The project the first-run setup puts online, as its steps name it. */
@@ -13,6 +15,32 @@ export interface SetupProject {
   /** Whether applying the plan creates it. */
   readonly isNew: boolean;
 }
+
+/**
+ * What the project builds on AntelopeJS Cloud, against the repository this
+ * DMS works on, for a connection AntelopeJS Cloud manages, whose repository
+ * only a member of the workspace can change: it matches (`matches`), or it
+ * is another one or none (`differs`, `linked` being `null` for none). A
+ * connection that links the repository itself has nothing to check
+ * (`unchecked`).
+ */
+export type RepositoryLink =
+  | { readonly kind: "unchecked" | "matches" }
+  | { readonly kind: "differs"; readonly linked: string | null };
+
+/**
+ * What AntelopeJS Cloud holds of what the plan puts in the environments it
+ * fills: the plan fills none (`unchecked`), AntelopeJS Cloud did not say
+ * (`unread`), or what each environment still lacks (`read`).
+ */
+export type SetupLacks =
+  | { readonly kind: "unchecked" | "unread" }
+  | {
+      readonly kind: "read";
+      readonly environments: readonly EnvironmentLacks[];
+      /** What the apply asks AntelopeJS Cloud to build once the services exist. */
+      readonly deploys: readonly EnvironmentDeploy[];
+    };
 
 /** What the first-run setup's steps are derived from. */
 export interface SetupFacts {
@@ -32,6 +60,12 @@ export interface SetupFacts {
   readonly dashboard: DashboardBuild | null;
   /** What the project's app keeps its files on, as its config says. */
   readonly storage: AppStorage;
+  /** Whether the project builds the repository this DMS works on. */
+  readonly repositoryLink: RepositoryLink;
+  /** What the environments the plan fills still lack. */
+  readonly lacks: SetupLacks;
+  /** Whether a step of the last apply failed. */
+  readonly failed: boolean;
 }
 
 /** Where a step stands: behind, the one to do now, or waiting on an earlier one. */
@@ -70,18 +104,58 @@ function projectSummary({ project }: SetupFacts): string {
     .join(" · ");
 }
 
-function repositorySummary({ repository }: SetupFacts): string {
+function repositorySummary({ repository, repositoryLink }: SetupFacts): string {
   const { remote, branch } = repository;
   if (!remote?.webUrl) return "No GitHub remote";
+  if (repositoryLink.kind === "differs") {
+    return `AntelopeJS Cloud builds ${repositoryLink.linked ?? "no repository"}, this DMS works on ${remote.label}`;
+  }
   return branch ? `${remote.label} · ${branch}` : remote.label;
 }
 
-function isApplied({ connection, appliedTo }: SetupFacts): boolean {
+/** The environments that lack something that stops them. */
+export function lackingOf({ lacks }: SetupFacts): EnvironmentLacks[] {
+  if (lacks.kind !== "read") return [];
+  return lacks.environments
+    .map(({ name, lacks: found }) => ({ name, lacks: blocking(found) }))
+    .filter(({ lacks: found }) => found.length > 0);
+}
+
+/** Whether the plan was applied to the project the connection reaches. */
+export function wasApplied({ connection, appliedTo }: SetupFacts): boolean {
   return (
     connection.state === "connected" &&
     appliedTo !== null &&
     appliedTo === connection.projectId
   );
+}
+
+/**
+ * Whether the plan was applied and AntelopeJS Cloud holds what it names: an
+ * environment that lacks a service, a database or a variable it needs, or
+ * that AntelopeJS Cloud did not answer for, is not done, nor is a plan whose
+ * last apply had a step refused.
+ */
+function isApplied(facts: SetupFacts): boolean {
+  return (
+    wasApplied(facts) &&
+    !facts.failed &&
+    facts.lacks.kind !== "unread" &&
+    lackingOf(facts).length === 0
+  );
+}
+
+/** Why an applied plan is not done: what AntelopeJS Cloud does not hold. */
+function unfinishedText(facts: SetupFacts): string {
+  if (facts.lacks.kind === "unread") {
+    return "AntelopeJS Cloud did not answer, so what the environments hold is not confirmed";
+  }
+  return [
+    lacksText(lackingOf(facts)),
+    facts.failed ? "AntelopeJS Cloud refused a step of the last apply" : "",
+  ]
+    .filter(Boolean)
+    .join(". ");
 }
 
 const STEPS = [
@@ -100,33 +174,47 @@ const STEPS = [
   {
     id: "repository",
     label: "Repository",
-    isDone: ({ repository }) => Boolean(repository.remote?.webUrl),
+    isDone: ({ repository, repositoryLink }) =>
+      Boolean(repository.remote?.webUrl) && repositoryLink.kind !== "differs",
     summary: repositorySummary,
   },
   {
     id: "plan",
     label: "Plan",
     isDone: isApplied,
-    summary: (facts) =>
-      isApplied(facts) ? "Applied" : "Review what AntelopeJS Cloud creates",
+    summary: (facts) => {
+      if (isApplied(facts)) return "Applied";
+      return wasApplied(facts)
+        ? unfinishedText(facts)
+        : "Review what AntelopeJS Cloud creates";
+    },
   },
   {
     id: "apply",
     label: "Apply",
     isDone: isApplied,
-    summary: (facts) =>
-      isApplied(facts)
-        ? "Done: running it again creates only what is missing"
-        : "Creates the project, its environments and the repository link",
+    summary: (facts) => {
+      if (isApplied(facts)) {
+        return "Done: running it again creates only what is missing";
+      }
+      return wasApplied(facts)
+        ? `Applied: run it again to create what is missing. ${unfinishedText(facts)}`
+        : "Creates the project, its environments and the repository link";
+    },
   },
   {
     id: "done",
     label: "Done",
     isDone: isApplied,
-    summary: (facts) =>
-      isApplied(facts) && facts.project
-        ? `${facts.project.slug} is ready on AntelopeJS Cloud`
-        : "Once the plan is applied",
+    summary: (facts) => {
+      if (!facts.project) return "Once the plan is applied";
+      if (isApplied(facts)) {
+        return `${facts.project.slug} is ready on AntelopeJS Cloud`;
+      }
+      return wasApplied(facts)
+        ? `${facts.project.slug} is not ready. ${unfinishedText(facts)}`
+        : "Once the plan is applied";
+    },
   },
 ] as const satisfies readonly StepDefinition[];
 

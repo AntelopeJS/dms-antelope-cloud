@@ -17,6 +17,7 @@ export const CHANGES_PAGE_PATH = '/modules/antelope-cloud/changes'
 
 export const IDLE_POLL_MS = 15_000
 export const RUNNING_POLL_MS = 750
+export const RECONNECT_POLL_MS = 3_000
 export const CLOUD_POLL_MS = 2_000
 export const CLOUD_FOLLOW_MS = 20 * 60_000
 
@@ -262,6 +263,17 @@ export function errorStatus(error: unknown): number | undefined {
 	return undefined
 }
 
+function isFix(value: unknown): value is NonNullable<Refusal['fix']> {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		'label' in value &&
+		'to' in value &&
+		typeof value.label === 'string' &&
+		typeof value.to === 'string'
+	)
+}
+
 function isRefusal(value: unknown): value is Refusal {
 	return (
 		typeof value === 'object' &&
@@ -269,7 +281,8 @@ function isRefusal(value: unknown): value is Refusal {
 		'code' in value &&
 		'message' in value &&
 		typeof value.code === 'string' &&
-		typeof value.message === 'string'
+		typeof value.message === 'string' &&
+		(!('fix' in value) || isFix(value.fix))
 	)
 }
 

@@ -8,16 +8,10 @@ import {
 import {
   DASHBOARD_SERVICE,
   serviceAddress,
+  serviceAppName,
   serviceRolesOf,
 } from "../environments/roles";
 import { DASHBOARD_DOCKERFILE } from "./dockerfile";
-
-const PRODUCTION = "production";
-/** AntelopeJS Cloud takes application names of at most this many characters. */
-const MAX_APP_NAME_LENGTH = 40;
-const APP_NAME_SUFFIX = `-${DASHBOARD_SERVICE}`;
-/** How much of an environment's name an application name keeps. */
-const MAX_ENVIRONMENT_PART = 14;
 
 /**
  * What giving an environment its dashboard did: the service was created,
@@ -72,29 +66,15 @@ export interface DashboardSource {
   readonly port: number;
 }
 
-function clipped(slug: string, length: number): string {
-  return slug.slice(0, length).replace(/-+$/, "");
-}
-
 /**
  * The application name a dashboard is created under, which is where its
- * address starts: the project's name and `-dashboard` on Production, with
- * the environment's name in between elsewhere, as AntelopeJS Cloud names the
- * services it copies. The project's name is cut first, then a long
- * environment name, so that the whole fits the length AntelopeJS Cloud takes
- * and two environments of a project keep different names.
+ * address starts: see {@link serviceAppName}.
  */
 export function dashboardAppName(
   projectSlug: string,
   environmentName: string,
 ): string {
-  const room = MAX_APP_NAME_LENGTH - APP_NAME_SUFFIX.length;
-  if (environmentName === PRODUCTION) {
-    return `${clipped(projectSlug, room)}${APP_NAME_SUFFIX}`;
-  }
-  const environment = clipped(environmentName, MAX_ENVIRONMENT_PART);
-  const project = clipped(projectSlug, room - environment.length - 1);
-  return `${project}-${environment}${APP_NAME_SUFFIX}`;
+  return serviceAppName(projectSlug, environmentName, DASHBOARD_SERVICE);
 }
 
 /**

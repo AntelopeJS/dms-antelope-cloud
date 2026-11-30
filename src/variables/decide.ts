@@ -133,6 +133,51 @@ async function takeBack(
   }
 }
 
+/** What writing the values of a plan did: those written, and how it ended. */
+export interface DecidedWrites {
+  readonly written: readonly Sent[];
+  readonly outcome: Outcome;
+}
+
+/**
+ * Writes the values of a plan on an environment, one after the other. When
+ * one is refused, the members of its shared secret already written are taken
+ * back, and the writes stop there.
+ *
+ * @param sendOne How a write is sent: {@link send} turns a refusal into the
+ * outcome, a sender that does not catch lets the `CloudApiError` through
+ * @throws What `sendOne` throws, once the shared secret is taken back
+ */
+export async function writeDecided(
+  api: CloudApi,
+  at: { readonly projectId: string; readonly environmentId: string },
+  plan: DecidedPlan,
+  sendOne: (write: () => Promise<void>) => Promise<Outcome>,
+): Promise<DecidedWrites> {
+  const written: Sent[] = [];
+  for (const sent of inSendOrder(valuesOf(plan))) {
+    const { serviceId, key } = sent.planned;
+    let outcome: Outcome;
+    try {
+      outcome = await sendOne(async () => {
+        await api.setVariable(at.projectId, at.environmentId, serviceId, key, {
+          value: sent.value,
+          secret: sent.isSecret,
+        });
+      });
+    } catch (error) {
+      await takeBack(api, at, written, sent);
+      throw error;
+    }
+    if (outcome !== "written") {
+      await takeBack(api, at, written, sent);
+      return { written, outcome };
+    }
+    written.push(sent);
+  }
+  return { written, outcome: "written" };
+}
+
 /**
  * Sets the values AntelopeJS Cloud can decide on an environment of the
  * project the tenant publishes: the addresses of its app and its dashboard,
@@ -159,25 +204,17 @@ export async function setDecided(
   );
   if (!decided) throw refuse(UNKNOWN_ENVIRONMENT);
   if (decided.plan.sets.length === 0) throw refuse(NOTHING_TO_DECIDE);
-  const values = inSendOrder(valuesOf(decided.plan));
   const { environmentId } = decided;
   const written: Sent[] = [];
   await write(tenantId, async (api, projectId): Promise<Outcome> => {
-    for (const sent of values) {
-      const { serviceId, key } = sent.planned;
-      const outcome = await send(async () => {
-        await api.setVariable(projectId, environmentId, serviceId, key, {
-          value: sent.value,
-          secret: sent.isSecret,
-        });
-      });
-      if (outcome !== "written") {
-        await takeBack(api, { projectId, environmentId }, written, sent);
-        return outcome;
-      }
-      written.push(sent);
-    }
-    return "written";
+    const writes = await writeDecided(
+      api,
+      { projectId, environmentId },
+      decided.plan,
+      send,
+    );
+    written.push(...writes.written);
+    return writes.outcome;
   });
   const token = written.find(
     ({ planned }) => planned.content.kind === "setup_token",

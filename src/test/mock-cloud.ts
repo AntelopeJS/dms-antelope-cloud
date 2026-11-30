@@ -24,6 +24,7 @@ import {
   type MockState,
   NO_LATENCY,
   type Reply,
+  type RequestFailure,
 } from "./mock-cloud-api";
 import { holdCreation, holdProjectCreations } from "./mock-cloud-projects";
 import { defaultNetwork } from "./mock-cloud-services";
@@ -76,6 +77,7 @@ export type {
   HealthAnswer,
   MockLatency,
   MockProject,
+  RequestFailure,
 } from "./mock-cloud-api";
 export type { MockEnvironmentInput } from "./mock-cloud-environment-controls";
 export type { MockServiceVolume } from "./mock-cloud-volumes";
@@ -188,6 +190,11 @@ export interface MockCloud {
    * it returns releases them all.
    */
   holdProjectCreations(): () => void;
+  /**
+   * Answers each request `failure` says yes to with its status and error
+   * code, without acting on it; `null` lifts it. `reset` lifts it too.
+   */
+  failRequests(failure: RequestFailure | null): void;
   /** The environments of a project, as the mock holds them now. */
   environmentsOf(projectId: string): EnvironmentDetail[];
   /** The repository a project links, `null` for none. */
@@ -273,6 +280,7 @@ function initialState(origin: string): MockState {
     grantedRepositories: [...DEFAULT_GRANTED_REPOSITORIES],
     network: defaultNetwork(),
     managedProjectId: MOCK_MANAGED_PROJECT_ID,
+    failure: null,
   };
 }
 
@@ -437,6 +445,7 @@ function environmentMethods(
   | "push"
   | "loseAnswers"
   | "holdProjectCreations"
+  | "failRequests"
   | "environmentsOf"
   | "linkedRepository"
   | "servicesOf"
@@ -467,6 +476,9 @@ function environmentMethods(
     },
     holdProjectCreations() {
       return holdProjectCreations(state);
+    },
+    failRequests(failure) {
+      state.failure = failure;
     },
     environmentsOf(projectId) {
       return (projectOf(state, projectId)?.environments ?? []).map(

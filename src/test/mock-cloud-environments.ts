@@ -242,6 +242,16 @@ function createEnvironment(
     state.network,
     copies.map(([service, copy]) => [service.id, copy]),
   );
+  const sourceResources = state.resources.resources.get(source?.id ?? "") ?? [];
+  if (sourceResources.length > 0) {
+    state.resources.resources.set(
+      id,
+      sourceResources.map((resource) => ({
+        ...resource,
+        serviceId: `svc-${id}-${resource.name}`,
+      })),
+    );
+  }
   project.environments = [
     ...environments,
     {

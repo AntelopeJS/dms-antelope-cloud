@@ -33,6 +33,8 @@ export interface EnvironmentVariables {
    * missing when no service of the environment holds it.
    */
   readonly roles?: EnvironmentRoles;
+  /** The `envOverrides` keys no service of the environment reads, so none is missing. */
+  readonly unneeded?: ReadonlySet<string>;
 }
 
 export type RowRef =
@@ -217,7 +219,7 @@ function missingOn(
 
 /** The `envOverrides` keys none of `holders` holds, as rows. */
 function missingOverrides(
-  { environment, variables }: EnvironmentVariables,
+  { environment, variables, unneeded }: EnvironmentVariables,
   feeds: ReadonlyMap<string, readonly string[]>,
   holders: readonly string[] | undefined,
 ): MissingRow[] {
@@ -231,7 +233,10 @@ function missingOverrides(
   const [only] = holders?.length === 1 ? holders : [];
   return [...feeds]
     .filter(
-      ([key]) => !heldKeys.has(key) && variableKeySchema.safeParse(key).success,
+      ([key]) =>
+        !heldKeys.has(key) &&
+        !unneeded?.has(key) &&
+        variableKeySchema.safeParse(key).success,
     )
     .map(([key, paths]): MissingRow =>
       only === undefined

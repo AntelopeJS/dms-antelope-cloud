@@ -116,6 +116,8 @@ export interface DecidedFacts {
   readonly expectsDashboard: boolean;
   /** Where its app mounts its volume, `null` when it has none. */
   readonly appVolume: string | null;
+  /** The `envOverrides` keys no service of it reads, so none is planned. */
+  readonly unneeded: ReadonlySet<string>;
   /** What its services hold, as `<serviceId> <key>`. */
   readonly held: ReadonlySet<string>;
   /**
@@ -199,7 +201,9 @@ function appWants(facts: DecidedFacts, config: ProjectConfig): Wanted[] {
   const { app } = facts;
   if (app === null) return [];
   return Object.entries(config.envOverrides).flatMap(([key, paths]) =>
-    variableKeySchema.safeParse(key).success && !isHeld(facts, app, key)
+    variableKeySchema.safeParse(key).success &&
+    !facts.unneeded.has(key) &&
+    !isHeld(facts, app, key)
       ? [{ service: app, key, decision: decisionOf(config, paths) }]
       : [],
   );

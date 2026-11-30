@@ -112,6 +112,35 @@ export function moduleKeysOf(config: ProjectConfig, name: string): string[] {
   );
 }
 
+/** The npm package of this module. */
+const OWN_PACKAGE = "@antelopejs/dms-antelope-cloud";
+
+/**
+ * The `envOverrides` variables an environment does not need: those that
+ * feed only the config of this module, when the environment builds a branch.
+ * The module runs only where its `secretKey` is set, which is a development
+ * environment, and such an environment builds no branch of its own.
+ *
+ * @param branch The branch the environment builds, `null` for none
+ */
+export function unneededVariables(
+  config: ProjectConfig,
+  branch: string | null,
+): ReadonlySet<string> {
+  if (branch === null) return new Set();
+  const prefixes = moduleKeysOf(config, OWN_PACKAGE).map(
+    (key) => `modules.${key}.config.`,
+  );
+  return new Set(
+    Object.entries(config.envOverrides).flatMap(([name, paths]) =>
+      paths.length > 0 &&
+      paths.every((path) => prefixes.some((prefix) => path.startsWith(prefix)))
+        ? [name]
+        : [],
+    ),
+  );
+}
+
 /**
  * The port the project's API answers on: the first `http` server of its
  * `@antelopejs/api` module, as `servers: [{ protocol: "http", port }]`

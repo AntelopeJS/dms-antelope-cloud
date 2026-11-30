@@ -1,6 +1,7 @@
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import { PROJECT_REFUSALS } from "../connection/actions";
-import { callCloud } from "../connection/cloud";
+import { answerOf, answerText, callCloud } from "../connection/cloud";
+import { logDecision } from "../log";
 import type { ActiveConnection } from "../connection/current";
 import { callOrRefuse, refuseCloud } from "../connection/refusals";
 import {
@@ -9,7 +10,6 @@ import {
 } from "../dashboard/dockerfile";
 import {
   DASHBOARD_REFUSALS,
-  type DashboardOutcome,
   type DashboardSource,
   ensureDashboard,
 } from "../dashboard/service";
@@ -17,84 +17,34 @@ import {
   ADDRESS_REFUSALS,
   type AppAddress,
   appAddressOf,
-  type OpenOutcome,
   openEnvironment,
 } from "../environments/address";
 import { defaultBranch } from "../environments/pipeline";
 import { readProjectConfig } from "../variables/project-config";
 import { type AppStorage, appStorageOf } from "./storage";
-import { giveAppVolume, VOLUME_REFUSALS, type VolumeOutcome } from "./volume";
+import { convergeEnvironment } from "./converge";
+import {
+  type AddressItem,
+  type DashboardItem,
+  type RolloutItem,
+  type StorageItem,
+  storageItemOf,
+  volumeRefusedOn,
+} from "./items";
+import {
+  blocking,
+  type Expected,
+  readEnvironmentLacks,
+  readExpected,
+} from "./lacks";
+import { giveAppVolume, VOLUME_REFUSALS } from "./volume";
 import type { ExtraStage, ProjectDraft } from "./store";
+
+export type { RolloutItem, StorageItem } from "./items";
 
 const ENVIRONMENT_LIMIT = "cloud.errors.limits.environments_per_project";
 const ENVIRONMENT_NAME_TAKEN = "cloud.errors.project.environment_name_taken";
 const PRODUCTION = "production";
-
-/**
- * What applying the plan did to an environment, to the address of its app or
- * to its dashboard.
- */
-export type RolloutItem =
-  | {
-      step: "environment";
-      name: string;
-      outcome: "created" | "existing" | "not_on_plan";
-    }
-  | AddressItem
-  | DashboardItem
-  | StorageItem;
-
-/**
- * What applying the plan did about the volume the app keeps its files on:
- * for each environment, that its app got one or had one at `mountPath`, or
- * why it has none, `key` being the variable to point at one; or, once for
- * the project, that no `envOverrides` variable feeds the folder the files go
- * to, so the volume has nothing to point at it.
- */
-export type StorageItem =
-  | {
-      step: "storage";
-      name: string;
-      outcome: "attached" | "existing";
-      mountPath: string;
-    }
-  | {
-      step: "storage";
-      name: string;
-      outcome: "not_on_plan" | "not_one_app";
-      key: string | null;
-    }
-  | { step: "storage"; outcome: "no_variable" };
-
-/**
- * What applying the plan did about the dashboard of the project: for each
- * environment, that its dashboard was created, opened or left as it is, on
- * `port`; or, once for the project, that none was created, its Dockerfile
- * exposing a port AntelopeJS Cloud runs no service on.
- */
-type DashboardItem =
-  | {
-      step: "dashboard";
-      name: string;
-      outcome: DashboardOutcome;
-      port: number;
-    }
-  | { step: "dashboard"; outcome: "port_out_of_range"; port: number };
-
-/**
- * What applying the plan did about the address of the app: for each
- * environment, that its app was opened to the internet on `port`, or why it
- * was left as it is; or, once for the project, why no environment was
- * opened, the config naming no usable port.
- */
-type AddressItem =
-  | { step: "address"; name: string; outcome: "opened"; port: number }
-  | {
-      step: "address";
-      name: string;
-      outcome: Exclude<OpenOutcome, "opened">;
-    }
-  | { step: "address"; outcome: Exclude<AppAddress["kind"], "public"> };
 
 type StageOutcome = Extract<RolloutItem, { step: "environment" }>["outcome"];
 
@@ -219,21 +169,6 @@ async function applyDashboards(
   return items;
 }
 
-function storageItem(
-  name: string,
-  outcome: VolumeOutcome,
-  key: string | null,
-): StorageItem {
-  return outcome.kind === "attached" || outcome.kind === "existing"
-    ? {
-        step: "storage",
-        name,
-        outcome: outcome.kind,
-        mountPath: outcome.mountPath,
-      }
-    : { step: "storage", name, outcome: outcome.kind, key };
-}
-
 /**
  * Gives the app of each of `names` that `environments` lists the volume its
  * files go to, unless it has one.
@@ -255,7 +190,7 @@ async function applyVolumes(
       (api) => giveAppVolume(api, projectId, environment),
       VOLUME_REFUSALS,
     );
-    items.push(storageItem(environment.name, outcome, key));
+    items.push(storageItemOf(environment.name, outcome, key));
   }
   return items;
 }
@@ -339,6 +274,82 @@ async function reachStages(
   );
 }
 
+/**
+ * Fills each of `names` that `environments` lists with what the plan puts in
+ * it: see {@link convergeEnvironment}.
+ */
+async function convergeEnvironments(
+  connection: ActiveConnection,
+  projectId: string,
+  expected: Expected,
+  environments: readonly EnvironmentDetail[],
+  names: readonly string[],
+): Promise<RolloutItem[]> {
+  const items: RolloutItem[] = [];
+  for (const { id, name } of environments) {
+    if (!names.includes(name)) continue;
+    items.push(
+      ...(await convergeEnvironment(connection, projectId, id, name, expected)),
+    );
+  }
+  return items;
+}
+
+/** The names of the stages the apply created or found, which it fills too. */
+function stagesOf({ items }: EnvironmentsApplied): string[] {
+  return items.flatMap((item) =>
+    item.step === "environment" &&
+    item.name !== PRODUCTION &&
+    item.outcome !== "not_on_plan"
+      ? [item.name]
+      : [],
+  );
+}
+
+/**
+ * What each of `names` still lacks, that stops it, once the apply ran: an
+ * environment AntelopeJS Cloud does not answer for is reported as not
+ * confirmed, with what it answered, and never as lacking nothing.
+ */
+async function remainingOf(
+  connection: ActiveConnection,
+  projectId: string,
+  expected: Expected,
+  names: readonly string[],
+): Promise<RolloutItem[]> {
+  const items: RolloutItem[] = [];
+  for (const { id, name } of await listEnvironments(connection, projectId)) {
+    if (!names.includes(name)) continue;
+    const read = await callCloud(connection, (api) =>
+      readEnvironmentLacks(api, projectId, id, expected),
+    );
+    if (read.kind !== "ok") {
+      const answer = answerOf(read);
+      logDecision(
+        `apply ${name}: could not confirm what it holds, AntelopeJS Cloud answered ${answerText(answer)}`,
+      );
+      items.push({
+        step: "remaining",
+        name,
+        outcome: "unconfirmed",
+        ...answer,
+      });
+      continue;
+    }
+    const lacks = blocking(read.value);
+    logDecision(`apply ${name}: ${lacks.length} lacks that stop it remain`);
+    if (lacks.length > 0) {
+      items.push({
+        step: "remaining",
+        name,
+        outcome: "lacks",
+        lacks,
+      });
+    }
+  }
+  return items;
+}
+
 /** What a plan gives the project it creates beside its environments. */
 export interface RolloutPlan {
   /** The address its config lets its app have, `null` for a project the plan links. */
@@ -350,6 +361,12 @@ export interface RolloutPlan {
   } | null;
   /** What its app keeps its files on, `null` for a project the plan links. */
   readonly storage: AppStorage | null;
+  /**
+   * What the plan fills each environment it reaches with, services, databases
+   * and variables, `null` for a project the plan creates, whose Production
+   * AntelopeJS Cloud fills with its app, or links.
+   */
+  readonly fill: Expected | null;
 }
 
 function reachOf(projectId: string, plan: RolloutPlan): Reach {
@@ -398,6 +415,10 @@ function leftAsItIs({
  * Production gets the dashboard, then each chosen stage is created with the
  * services of Production, their volume declared empty, and a stage still
  * without an address, a volume or a dashboard gets one.
+ * A plan that fills the environments goes further: Production and each stage
+ * also get the app, the databases the modules need, the connection to them
+ * and the variables AntelopeJS Cloud decides, and the apply reports what each
+ * still lacks.
  * With no port to open the apps on, or a dashboard AntelopeJS Cloud cannot
  * run, the rest is done and the reason is reported once; a plan that links a
  * project opens and creates nothing.
@@ -409,44 +430,84 @@ export async function applyRollout(
   plan: RolloutPlan,
 ): Promise<EnvironmentsApplied> {
   const listed = await listEnvironments(connection, projectId);
-  const reach = reachOf(projectId, plan);
-  const production = await reachEnvironments(
-    connection,
-    projectId,
-    reach,
-    listed,
-    [PRODUCTION],
-  );
+  const { fill } = plan;
+  const production =
+    fill === null
+      ? await reachEnvironments(
+          connection,
+          projectId,
+          reachOf(projectId, plan),
+          listed,
+          [PRODUCTION],
+        )
+      : await convergeEnvironments(connection, projectId, fill, listed, [
+          PRODUCTION,
+        ]);
   const applied = await applyEnvironments(
     connection,
     projectId,
     stages,
     listed,
   );
-  const staged = await reachStages(connection, projectId, reach, applied);
+  const reached = stagesOf(applied);
+  const staged =
+    fill === null
+      ? await reachStages(
+          connection,
+          projectId,
+          reachOf(projectId, plan),
+          applied,
+        )
+      : await convergeEnvironments(
+          connection,
+          projectId,
+          fill,
+          reached.length === 0
+            ? []
+            : await listEnvironments(connection, projectId),
+          reached,
+        );
+  const remaining =
+    fill === null
+      ? []
+      : await remainingOf(
+          connection,
+          projectId,
+          { ...fill, noVolume: volumeRefusedOn([...production, ...staged]) },
+          [PRODUCTION, ...reached],
+        );
   return {
-    items: [...production, ...applied.items, ...staged, ...leftAsItIs(plan)],
+    items: [
+      ...production,
+      ...applied.items,
+      ...staged,
+      ...remaining,
+      ...leftAsItIs(plan),
+    ],
     notOnPlan: applied.notOnPlan,
   };
 }
 
 /**
  * Whether the plan gives Production's services their address and dashboard
- * (`give`), as for a project it creates or the project AntelopeJS Cloud made
- * for a development environment, or leaves the services of a project it
- * links as they are (`keep`).
+ * (`give`), as for a project it creates, fills each environment with its
+ * services, databases and variables (`fill`), as for the project AntelopeJS
+ * Cloud made for a development environment, whose Production holds nothing,
+ * or leaves the services of a project it links as they are (`keep`).
  */
-export type ServicesPlan = "give" | "keep";
+export type ServicesPlan = "give" | "fill" | "keep";
 
 /**
  * What the plan does with Production's services: it gives them to a project
- * it creates and to the managed project, and keeps those of a project it links.
+ * it creates, fills the managed project's, and keeps those of a project it
+ * links.
  */
 export function servicesPlanOf(
   draft: ProjectDraft | undefined,
   managed: boolean,
 ): ServicesPlan {
-  return draft?.kind === "new" || managed ? "give" : "keep";
+  if (managed) return "fill";
+  return draft?.kind === "new" ? "give" : "keep";
 }
 
 /**
@@ -459,15 +520,17 @@ export async function rolloutPlan(
   repository: string,
 ): Promise<RolloutPlan> {
   if (services === "keep") {
-    return { address: null, dashboard: null, storage: null };
+    return { address: null, dashboard: null, storage: null, fill: null };
   }
-  const [config, build] = await Promise.all([
+  const [config, build, fill] = await Promise.all([
     readProjectConfig(),
     readDashboardBuild(),
+    services === "fill" ? readExpected(repository) : null,
   ]);
   return {
     address: appAddressOf(config),
     dashboard: build === null ? null : { build, repository },
     storage: appStorageOf(config),
+    fill,
   };
 }

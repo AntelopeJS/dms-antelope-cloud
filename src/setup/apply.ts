@@ -25,7 +25,9 @@ import {
 } from "../connection/refusals";
 import { readPublishedRepository } from "../connection/repository";
 import { connections } from "../connection/store";
+import { logDecision } from "../log";
 import { defaultBranch } from "../environments/pipeline";
+import { failuresOf, volumeRefusedOn } from "./items";
 import {
   applyRollout,
   type RolloutItem,
@@ -53,6 +55,7 @@ const CREATION_IN_PROGRESS = "cloud.errors.projects.creation_in_progress";
 const IN_PROGRESS_WAITS = 5;
 const IN_PROGRESS_WAIT_MS = 1000;
 const REPOSITORY_NOT_VISIBLE = unprocessable("repository_not_visible");
+const REPOSITORY_MISMATCH = conflict("repository_mismatch");
 const NOT_GRANTED = "cloud.errors.projects.repository_not_granted";
 const PRODUCTION = "production";
 
@@ -181,6 +184,7 @@ async function applyRepository(
     REPOSITORY_REFUSALS,
   );
   if (linked?.toLowerCase() !== repository.toLowerCase()) {
+    if (isManaged(connection)) throw refuse(REPOSITORY_MISMATCH);
     const link = await callCloud(connection, (api) =>
       api.projectRepository.link(projectId, repository),
     );
@@ -189,6 +193,31 @@ async function applyRepository(
     }
   }
   return { step: "repository", repository, outcome: "linked" };
+}
+
+const lastApply = new Map<string, Promise<unknown>>();
+
+function ignore(): void {}
+
+/**
+ * Runs `apply` once every apply the tenant asked for before it has ended: two
+ * runs that read an environment together would each create what it lacks and
+ * generate their own secrets.
+ */
+async function inApplyTurn<T>(
+  tenantId: string,
+  apply: () => Promise<T>,
+): Promise<T> {
+  const before = lastApply.get(tenantId);
+  if (before) logDecision("apply: another apply runs, this one waits for it");
+  const turn = (before ?? Promise.resolve()).then(apply);
+  const ended = turn.then(ignore, ignore);
+  lastApply.set(tenantId, ended);
+  try {
+    return await turn;
+  } finally {
+    if (lastApply.get(tenantId) === ended) lastApply.delete(tenantId);
+  }
 }
 
 /**
@@ -204,7 +233,9 @@ async function applyRepository(
  * the stages so that they copy it. A project the plan links keeps the
  * services and the network settings it has. The project a connection
  * AntelopeJS Cloud manages reaches is never created or chosen here, and its
- * Production gets the address and the dashboard of a created one. Each step reads
+ * repository is never linked: Cloud keeps that to the workspace's members, so
+ * a project that builds another repository stops the run. Its Production is
+ * filled with its app, its dashboard, its databases and its variables. Each step reads
  * what exists first, so a run after a failed one creates only what is
  * missing. Every run of the plan creates its new project under one stored
  * `Idempotency-Key`, and publishes only the project AntelopeJS Cloud answers
@@ -213,10 +244,17 @@ async function applyRepository(
  * and a project someone else created under the planned name is refused. A
  * stage the plan does not include is reported, and the run goes on.
  *
+ * Applies of one tenant take their turn one after the other in the server: a
+ * second click waits for the first, then finds what it created.
+ *
  * @returns What each step did, in order.
  * @throws The refusal of the first step that failed: the run stops there.
  */
-export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
+export function applySetup(tenantId: string): Promise<ApplyItem[]> {
+  return inApplyTurn(tenantId, () => applyOnce(tenantId));
+}
+
+async function applyOnce(tenantId: string): Promise<ApplyItem[]> {
   const connection = await readConnection(tenantId);
   if (connection?.state !== "connected") throw refuse(NOT_CONNECTED);
   const model = setups();
@@ -241,6 +279,9 @@ export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
     await model.markRepositoryNotVisible(tenantId, false);
   }
   const { projectId } = project;
+  logDecision(
+    `apply: project ${projectId} ${project.outcome}, ${servicesPlanOf(draft, isManaged(connection))} its services, stages ${(stored?.environments ?? []).join(" ") || "none"}`,
+  );
   const rollout = await applyRollout(
     connection,
     projectId,
@@ -254,7 +295,17 @@ export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
     tenantId,
     { at: new Date(), projectId },
     rollout.notOnPlan,
+    failuresOf(rollout.items).map(({ step, name, status, code }) => ({
+      step,
+      name,
+      status,
+      code,
+    })),
+    volumeRefusedOn(rollout.items),
   );
   await announceProject(tenantId);
+  logDecision(
+    `apply: ${rollout.items.length} steps, ${failuresOf(rollout.items).length} failed`,
+  );
   return [project, repository, ...rollout.items];
 }

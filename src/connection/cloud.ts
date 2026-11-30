@@ -5,6 +5,7 @@ import {
 } from "@antelopejs/cloud-sdk";
 import { cloudSettings } from "../config";
 import { type ActiveConnection, isManaged } from "./current";
+import { loggedFetch } from "./logged-fetch";
 import { open } from "./seal";
 
 const CLOUD_TIMEOUT_MS = 10_000;
@@ -20,9 +21,9 @@ const CLOUD_TIMEOUT_MS = 10_000;
 export type CloudRead<T> =
   | { kind: "ok"; value: T }
   | { kind: "revoked"; managed: boolean }
-  | { kind: "missing" }
+  | { kind: "missing"; code?: string }
   | { kind: "forbidden"; code: string }
-  | { kind: "unreachable" };
+  | { kind: "unreachable"; status?: number; code?: string };
 
 /**
  * What a call of the Cloud API gave: what a read gives, or a request
@@ -35,6 +36,23 @@ export type CloudCall<T> =
 
 /** A call of the Cloud API that gave no value. */
 export type CloudFailure = Exclude<CloudCall<unknown>, { kind: "ok" }>;
+
+/**
+ * What AntelopeJS Cloud answered to a call that gave no value: its HTTP
+ * status and error code, `null` where it sent none, as when it did not
+ * answer at all.
+ */
+export interface CloudAnswer {
+  readonly status: number | null;
+  readonly code: string | null;
+}
+
+/** What AntelopeJS Cloud answered, in a few words: `503 cloud.errors.unavailable`, or `no answer`. */
+export function answerText({ status, code }: CloudAnswer): string {
+  return status === null
+    ? "no answer"
+    : [status, code].filter((part) => part !== null).join(" ");
+}
 
 const UNREACHABLE: Extract<CloudFailure, { kind: "unreachable" }> = {
   kind: "unreachable",
@@ -54,11 +72,27 @@ function failureOf(
   connection: ActiveConnection,
 ): CloudFailure {
   if (status === HTTP_UNAUTHORIZED) return revoked(connection);
-  if (status === HTTP_NOT_FOUND) return { kind: "missing" };
+  if (status === HTTP_NOT_FOUND) return { kind: "missing", code };
   if (status === HTTP_FORBIDDEN) return { kind: "forbidden", code };
   return status >= CLIENT_ERRORS.from && status <= CLIENT_ERRORS.to
     ? { kind: "refused", status, code }
-    : UNREACHABLE;
+    : { kind: "unreachable", status, code };
+}
+
+/** What AntelopeJS Cloud answered to a failed call, as far as it did. */
+export function answerOf(failure: CloudFailure): CloudAnswer {
+  switch (failure.kind) {
+    case "revoked":
+      return { status: HTTP_UNAUTHORIZED, code: null };
+    case "forbidden":
+      return { status: HTTP_FORBIDDEN, code: failure.code };
+    case "missing":
+      return { status: HTTP_NOT_FOUND, code: failure.code ?? null };
+    case "refused":
+      return { status: failure.status, code: failure.code };
+    case "unreachable":
+      return { status: failure.status ?? null, code: failure.code ?? null };
+  }
 }
 
 /** How a read reaches the cloud. Without a signal, each answer has 10 s. */
@@ -70,15 +104,17 @@ export interface CloudReadOptions {
   readonly signal?: AbortSignal;
 }
 
-const timedFetch: typeof fetch = (input, init) =>
-  fetch(input, { ...init, signal: AbortSignal.timeout(CLOUD_TIMEOUT_MS) });
+const timedFetch: typeof fetch = loggedFetch((input, init) =>
+  fetch(input, { ...init, signal: AbortSignal.timeout(CLOUD_TIMEOUT_MS) }),
+);
 
 function boundFetch(signal: AbortSignal): typeof fetch {
-  return (input, init) =>
+  return loggedFetch((input, init) =>
     fetch(input, {
       ...init,
       signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal,
-    });
+    }),
+  );
 }
 
 /**

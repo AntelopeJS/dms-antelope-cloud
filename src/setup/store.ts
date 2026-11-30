@@ -43,6 +43,27 @@ const appliedSchema = z.object({ at: z.date(), projectId: z.string() });
 /** When the plan was last applied, and the project it put online. */
 export type Applied = z.infer<typeof appliedSchema>;
 
+const failureSchema = z.object({
+  step: z.string(),
+  name: z.string(),
+  status: z
+    .number()
+    .nullable()
+    .transform((status) => (status === 0 ? null : status)),
+  code: z
+    .string()
+    .nullable()
+    .transform((code) => (code === "" ? null : code)),
+});
+
+/**
+ * A step of the last apply that AntelopeJS Cloud did not accept: the step, the
+ * environment it was for, and the HTTP status and error code it answered,
+ * `null` where it sent none. A row an earlier version stored with `0` or an
+ * empty code, for an answer it did not have, reads as `null` too.
+ */
+export type StoredFailure = z.infer<typeof failureSchema>;
+
 const setupSchema = z.object({
   _id: z.string(),
   project: projectDraftSchema,
@@ -51,6 +72,8 @@ const setupSchema = z.object({
   notOnPlan: z.array(extraStageSchema),
   creationKey: z.string().nullable().default(null),
   repositoryNotVisible: z.boolean().default(false),
+  failures: z.array(failureSchema).default([]),
+  noVolume: z.array(z.string()).default([]),
 });
 
 /**
@@ -62,7 +85,9 @@ const setupSchema = z.object({
  * project, `null` until the first run asks for it and again once the plan or
  * the published project changes. `repositoryNotVisible` says the last apply
  * stopped because AntelopeJS Cloud cannot see the repository, until an apply
- * gets past it or the project changes.
+ * gets past it or the project changes. `noVolume` names the environments
+ * whose app the workspace's plan gave no volume at the last apply: they keep
+ * its files on the app's own disk.
  */
 export type StoredSetup = z.infer<typeof setupSchema>;
 
@@ -95,6 +120,12 @@ class SetupRow extends Table {
 
   @Field("boolean")
   declare repositoryNotVisible: boolean;
+
+  @Field([{ step: "string", name: "string", status: "number", code: "string" }])
+  declare failures: StoredFailure[];
+
+  @Field(["string"])
+  declare noVolume: string[];
 }
 
 /** Reads and writes the first-run setup of each tenant. */
@@ -120,6 +151,8 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
           notOnPlan: [],
           creationKey: null,
           repositoryNotVisible: false,
+          failures: [],
+          noVolume: [],
         },
         { conflict: "update" },
       )
@@ -189,20 +222,33 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
         ),
         applied: null,
         notOnPlan: [],
+        failures: [],
+        noVolume: [],
       })
       .run();
     return true;
   }
 
-  /** Records the plan as applied, to which project, and the stages it refused. */
+  /**
+   * Records the plan as applied, to which project, the stages it refused, the
+   * steps AntelopeJS Cloud did not accept, and the environments whose app its
+   * plan gave no volume.
+   */
   async markApplied(
     tenantId: string,
     applied: Applied,
     notOnPlan: readonly ExtraStage[],
+    failures: readonly StoredFailure[],
+    noVolume: readonly string[],
   ): Promise<void> {
     await this.table
       .get(tenantId)
-      .update({ applied, notOnPlan: [...notOnPlan] })
+      .update({
+        applied,
+        notOnPlan: [...notOnPlan],
+        failures: [...failures],
+        noVolume: [...noVolume],
+      })
       .run();
   }
 

@@ -1,19 +1,13 @@
-import type { CloudApi } from "@antelopejs/cloud-sdk";
 import type {
   BannerButtonAction,
   BannerContent,
 } from "@antelopejs/interface-dms/base/banner";
-import { serializeConfirmDialog } from "@antelopejs/interface-dms/base/confirm-dialog";
-import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/default-types";
 import { Form } from "@antelopejs/interface-dms/base/form";
 import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-list";
 import { HttpMethod } from "@antelopejs/interface-dms/base/types/http";
 import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
-import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
-import type { CloudRead } from "../connection/cloud";
 import { connectionBanner } from "../connection/content";
-import { revokedNotice } from "../connection/revoked";
 import {
   DASHBOARD_DOCKERFILE,
   type DashboardBuild,
@@ -22,6 +16,16 @@ import type { AppAddress } from "../environments/address";
 import { defaultBranch, environmentLabel } from "../environments/pipeline";
 import { modulePageSlug, SETUP_PAGE_SLUG } from "../pages/slugs";
 import type { ApplyItem } from "./apply";
+import { failuresOf, storageItemsOf } from "./items";
+import { lacksText } from "./lacks";
+import {
+  failureText,
+  deployItems,
+  unconfirmedText,
+  lackItems,
+  repositoryDiffersStep,
+  unfinishedStep,
+} from "./progress-content";
 import {
   currentStep,
   type SetupState,
@@ -29,8 +33,14 @@ import {
   type StepStatus,
 } from "./steps";
 import { servicesPlanOf } from "./rollout";
-import { type AppStorage, notesOf, plannedNotes, storageItem } from "./storage";
-import { EXTRA_STAGES, type ExtraStage, type StoredSetup } from "./store";
+import {
+  type AppStorage,
+  noVolumeNotes,
+  notesOf,
+  plannedNotes,
+  storageItem,
+} from "./storage";
+import type { ExtraStage } from "./store";
 
 /** The routes of the First-run setup page, relative to it. */
 export const SETUP_ROUTES = {
@@ -229,13 +239,16 @@ interface Planned {
   readonly storage: AppStorage | null;
 }
 
-function unreachedOf({ address, dashboard, storage }: Planned): Unreached {
+function unreachedOf(
+  { address, dashboard, storage }: Planned,
+  noVolume: readonly string[],
+): Unreached {
   return {
     unopened:
       address === null || address.kind === "public" ? undefined : address.kind,
     dashboardPort:
       dashboard?.kind === "port_out_of_range" ? dashboard.port : undefined,
-    storageNotes: plannedNotes(storage),
+    storageNotes: [...plannedNotes(storage), ...noVolumeNotes(noVolume)],
   };
 }
 
@@ -251,13 +264,15 @@ function readyText({ address, dashboard }: Planned): string {
 function doneStep(
   slug: string,
   notOnPlan: readonly ExtraStage[],
+  noVolume: readonly string[],
   planned: Planned,
 ): BannerContent {
   return {
     tone: "success",
     icon: "i-ph-check-circle",
     title: `${slug} is ready on AntelopeJS Cloud`,
-    description: leftOut(notOnPlan, unreachedOf(planned)) ?? readyText(planned),
+    description:
+      leftOut(notOnPlan, unreachedOf(planned, noVolume)) ?? readyText(planned),
     actions: [{ label: "Open Overview", to: modulePageSlug("overview") }],
   };
 }
@@ -289,11 +304,26 @@ export function applyAnswer(checklist: ApplyItem[]): ApplyAnswer {
       ? [item.port]
       : [],
   );
-  const storageNotes = notesOf(
-    checklist.flatMap((item) => (item.step === "storage" ? [item] : [])),
+  const storageNotes = notesOf(storageItemsOf(checklist));
+  const lacking = checklist.flatMap((item) =>
+    item.step === "remaining" && item.outcome === "lacks"
+      ? [{ name: item.name, lacks: item.lacks }]
+      : [],
   );
-  const warning = leftOut(notOnPlan, { unopened, dashboardPort, storageNotes });
-  return warning === undefined ? { checklist } : { checklist, warning };
+  const unconfirmed = checklist.flatMap((item) =>
+    item.step === "remaining" && item.outcome === "unconfirmed"
+      ? [unconfirmedText(item)]
+      : [],
+  );
+  const notes = [
+    ...failuresOf(checklist).map(failureText),
+    ...(lacking.length === 0 ? [] : [lacksText(lacking)]),
+    ...unconfirmed,
+    leftOut(notOnPlan, { unopened, dashboardPort, storageNotes }),
+  ].filter((note) => note !== undefined);
+  return notes.length === 0
+    ? { checklist }
+    : { checklist, warning: notes.join(" ") };
 }
 
 /**
@@ -306,7 +336,7 @@ function plannedOf({
 }: Pick<SetupState, "facts" | "setup">): Planned {
   const managed =
     facts.connection.state === "connected" && facts.connection.managed;
-  return servicesPlanOf(setup?.project, managed) === "give"
+  return servicesPlanOf(setup?.project, managed) !== "keep"
     ? {
         address: facts.address,
         dashboard: facts.dashboard,
@@ -324,17 +354,24 @@ export function stepBanner({
   const step = currentStep(steps);
   if (step === "connect") return connectionBanner(facts.connection, undefined);
   if (step === "project") return PROJECT_STEP;
+  if (step === "repository" && facts.repositoryLink.kind === "differs") {
+    return repositoryDiffersStep(
+      facts.repositoryLink.linked,
+      facts.repository.remote?.label ?? "this repository",
+    );
+  }
   if (step === "plan") {
     return setup?.repositoryNotVisible
       ? repositoryNotVisibleStep(
           facts.repository.remote?.label ?? "this repository",
         )
-      : PLAN_STEP;
+      : (unfinishedStep(facts, setup, PLAN_STEP.actions) ?? PLAN_STEP);
   }
   if (step === "done" && facts.project) {
     return doneStep(
       facts.project.slug,
       setup?.notOnPlan ?? [],
+      setup?.noVolume ?? [],
       plannedOf({ facts, setup }),
     );
   }
@@ -406,11 +443,13 @@ function stageItem(
 }
 
 /** What applying the plan creates or links on AntelopeJS Cloud, in order. */
-export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
+export function planItems(state: SetupState): KeyValueListItem[] {
+  const { facts, setup } = state;
   const { project, repository } = facts;
   if (!project) return [];
   const remote = repository.remote?.webUrl ? repository.remote : null;
-  const { address, dashboard, storage } = plannedOf({ facts, setup });
+  const planned = plannedOf({ facts, setup });
+  const { address, dashboard, storage } = planned;
   return [
     {
       id: "project",
@@ -433,6 +472,8 @@ export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
     ...(address === null ? [] : [addressItem(address)]),
     ...(dashboard === null ? [] : [dashboardItem(dashboard)]),
     ...(storage?.kind === "local_disk" ? [storageItem(storage.key)] : []),
+    ...lackItems(state, planned),
+    ...deployItems(state),
     remote
       ? {
           id: "repository",
@@ -450,120 +491,4 @@ export function planItems({ facts, setup }: SetupState): KeyValueListItem[] {
           tone: "warning",
         },
   ];
-}
-
-/** What AntelopeJS Cloud lets a new project be, as it answers it. */
-export type Onboarding = Awaited<ReturnType<CloudApi["onboardingState"]>>;
-
-const UNAVAILABLE = {
-  missing: {
-    title: "AntelopeJS Cloud did not say where projects go",
-    description: "Try again in a moment.",
-  },
-  forbidden: {
-    title: "AntelopeJS Cloud does not allow this token here",
-    description: "Its access does not reach where projects go.",
-  },
-  unreachable: {
-    title: "AntelopeJS Cloud did not answer",
-    description: "Try again in a moment.",
-  },
-} as const;
-
-/** The dialog that plans a new project: its name, from the folder's, and its region. */
-export function newProjectDialog(
-  onboarding: CloudRead<Onboarding> | undefined,
-  suggestedSlug: string,
-): ConfirmDialogSerialized {
-  if (onboarding === undefined) {
-    return serializeConfirmDialog({
-      title: "Not connected to AntelopeJS Cloud",
-      description: "Connect this DMS before you plan a project.",
-      blocked: true,
-    });
-  }
-  if (onboarding.kind === "revoked") {
-    return serializeConfirmDialog({
-      ...revokedNotice(onboarding, {
-        description: "Sign in again on the Connection page.",
-      }),
-      blocked: true,
-    });
-  }
-  if (onboarding.kind !== "ok") {
-    return serializeConfirmDialog({
-      ...UNAVAILABLE[onboarding.kind],
-      blocked: true,
-    });
-  }
-  const { canCreateProjects, regions, defaultRegion } = onboarding.value;
-  if (!canCreateProjects) {
-    return serializeConfirmDialog({
-      title: "This workspace can't create a project",
-      description: "Link a project it has instead.",
-      blocked: true,
-    });
-  }
-  return serializeConfirmDialog({
-    title: "Create a project",
-    description:
-      "Nothing is created on AntelopeJS Cloud before you apply the plan.",
-    icon: "i-ph-plus",
-    confirmLabel: "Plan this project",
-    fields: [
-      {
-        id: "slug",
-        label: "Project name",
-        required: true,
-        hint: "From the folder name. Its addresses start with it.",
-        type: new DefaultDataTypes.StringType(),
-        defaultValue: suggestedSlug,
-      },
-      {
-        id: "region",
-        label: "Region",
-        required: true,
-        hint: "Can't be changed later.",
-        type: new DefaultDataTypes.SelectType({
-          items: regions.map((region) => ({ label: region, value: region })),
-        }),
-        defaultValue: defaultRegion,
-      },
-    ],
-  });
-}
-
-const STAGE_TEXTS = {
-  preview: "Receives your publishes first, to try a version.",
-  staging: "Checks a version before it reaches Production.",
-} as const satisfies Record<ExtraStage, string>;
-
-/** The dialog that plans the stages beside Production. */
-export function stagesDialog(
-  setup: StoredSetup | undefined,
-): ConfirmDialogSerialized {
-  if (!setup) {
-    return serializeConfirmDialog({
-      title: "Choose the project first",
-      description: "The environments are planned for a project.",
-      blocked: true,
-    });
-  }
-  return serializeConfirmDialog({
-    title: "Environments",
-    description:
-      "Production comes with the project. Each stage you add promotes to the next one.",
-    icon: "i-ph-stack",
-    confirmLabel: "Save environments",
-    fields: EXTRA_STAGES.map((stage) => ({
-      id: stage,
-      type: new DefaultDataTypes.BooleanType({
-        display: "card",
-        icon: "i-ph-git-branch",
-        label: `${environmentLabel(stage)} · ${defaultBranch(stage)}`,
-        description: STAGE_TEXTS[stage],
-      }),
-      defaultValue: setup.environments.includes(stage),
-    })),
-  });
 }

@@ -5,6 +5,7 @@ import { readCloud } from "../connection/cloud";
 import {
   type CurrentConnection,
   isManaged,
+  type ManagedConnection,
   readConnection,
 } from "../connection/current";
 import {
@@ -15,15 +16,23 @@ import {
   NOT_CONNECTED,
   refuse,
 } from "../connection/refusals";
-import { readPublishedRepository } from "../connection/repository";
+import {
+  readPublishedRepository,
+  type Repository,
+} from "../connection/repository";
 import { toView } from "../connection/view";
 import { readDashboardBuild } from "../dashboard/dockerfile";
 import { appAddressOf } from "../environments/address";
 import { appStorageOf } from "./storage";
 import { slugify } from "../slug";
 import { readProjectConfig } from "../variables/project-config";
+import { logPlan } from "../log";
+import { type EnvironmentDeploy, plannedDeploy } from "./deploy";
+import { blocking, readEnvironment, readExpected } from "./lacks";
 import {
+  type RepositoryLink,
   type SetupFacts,
+  type SetupLacks,
   type SetupProject,
   type SetupState,
   setupSteps,
@@ -189,6 +198,8 @@ export async function readSetup(
     notOnPlan: [],
     creationKey: null,
     repositoryNotVisible: false,
+    failures: [],
+    noVolume: [],
     ...stored,
     _id: tenantId,
     project: existingDraft(current.projectId),
@@ -209,6 +220,84 @@ async function resolveProject(
   return project.kind === "ok"
     ? { slug: project.value.slug, region: project.value.region, isNew: false }
     : { slug: projectId, region: null, isNew: false };
+}
+
+const UNCHECKED = { kind: "unchecked" } as const;
+const PRODUCTION = "production";
+
+/** The repository a connection AntelopeJS Cloud manages builds, against the one this DMS works on. */
+async function readRepositoryLink(
+  stored: ManagedConnection,
+  repository: string,
+): Promise<RepositoryLink> {
+  const linked = await readCloud(stored, (api) =>
+    api.projectRepository.read(stored.projectId),
+  );
+  if (linked.kind !== "ok") return UNCHECKED;
+  return linked.value?.toLowerCase() === repository.toLowerCase()
+    ? { kind: "matches" }
+    : { kind: "differs", linked: linked.value };
+}
+
+/** What each environment the plan fills still lacks of what it puts there. */
+async function readLacks(
+  stored: ManagedConnection,
+  setup: StoredSetup | undefined,
+  repository: string,
+): Promise<SetupLacks> {
+  const expected = await readExpected(repository, setup?.noVolume);
+  const names = [PRODUCTION, ...(setup?.environments ?? [])];
+  const read = await readCloud(stored, async (api) => {
+    const environments = await api.environments.list(stored.projectId);
+    return Promise.all(
+      environments
+        .filter(({ name }) => names.includes(name))
+        .map(async ({ id, name }) => ({
+          name,
+          reading: await readEnvironment(api, stored.projectId, id, expected),
+        })),
+    );
+  });
+  if (read.kind !== "ok") return { kind: "unread" };
+  const deploys: EnvironmentDeploy[] = [];
+  for (const { name, reading } of read.value) {
+    const { lacks } = reading;
+    const deploy = await plannedDeploy(reading, "recent");
+    logPlan(
+      `plan ${name}: lacks ${lacks.length}, ${blocking(lacks).length} that stop it${deploy ? `, deploys ${deploy.commit}` : ""}`,
+    );
+    if (deploy) deploys.push({ environment: name, ...deploy });
+  }
+  return {
+    kind: "read",
+    environments: read.value.map(({ name, reading }) => ({
+      name,
+      lacks: reading.lacks,
+    })),
+    deploys,
+  };
+}
+
+/**
+ * What a connection AntelopeJS Cloud manages reads of the project: which
+ * repository it builds, and what its environments lack. Any other
+ * connection links the repository and creates the project's services itself
+ * and reads nothing.
+ */
+async function readCloudFacts(
+  stored: CurrentConnection | undefined,
+  setup: StoredSetup | undefined,
+  repository: Repository,
+): Promise<Pick<SetupFacts, "repositoryLink" | "lacks">> {
+  const unchecked = { repositoryLink: UNCHECKED, lacks: UNCHECKED };
+  const label = repository.remote?.webUrl ? repository.remote.label : null;
+  if (stored?.state !== "connected" || !isManaged(stored) || label === null) {
+    return unchecked;
+  }
+  const repositoryLink = await readRepositoryLink(stored, label);
+  if (repositoryLink.kind === "differs")
+    return { repositoryLink, lacks: UNCHECKED };
+  return { repositoryLink, lacks: await readLacks(stored, setup, label) };
 }
 
 /**
@@ -233,6 +322,8 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
     address: appAddressOf(config),
     dashboard,
     storage: appStorageOf(config),
+    failed: (setup?.failures.length ?? 0) > 0,
+    ...(await readCloudFacts(stored, setup, repository)),
   };
   return { facts, setup, steps: setupSteps(facts) };
 }
