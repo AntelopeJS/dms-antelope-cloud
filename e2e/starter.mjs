@@ -49,7 +49,7 @@ ${managed ? OWN_OVERRIDES : ""}    MONGODB_URL: "modules.mongodb.config.url",
   },
   modules: {
 ${managed ? OWN_MODULE : ""}    dms: {
-      source: { type: "package", package: "@antelopejs/dms", version: ">=0.25.0 <0.26.0" },
+      source: { type: "package", package: "@antelopejs/dms", version: ">=0.25.7 <0.26.0" },
       config: { auth: { jwtSecret: "dev" }, frontend: { bootstrapSecret: "" } },
     },
     mongodb: {
