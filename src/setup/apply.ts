@@ -195,6 +195,31 @@ async function applyRepository(
   return { step: "repository", repository, outcome: "linked" };
 }
 
+const lastApply = new Map<string, Promise<unknown>>();
+
+function ignore(): void {}
+
+/**
+ * Runs `apply` once every apply the tenant asked for before it has ended: two
+ * runs that read an environment together would each create what it lacks and
+ * generate their own secrets.
+ */
+async function inApplyTurn<T>(
+  tenantId: string,
+  apply: () => Promise<T>,
+): Promise<T> {
+  const before = lastApply.get(tenantId);
+  if (before) logDecision("apply: another apply runs, this one waits for it");
+  const turn = (before ?? Promise.resolve()).then(apply);
+  const ended = turn.then(ignore, ignore);
+  lastApply.set(tenantId, ended);
+  try {
+    return await turn;
+  } finally {
+    if (lastApply.get(tenantId) === ended) lastApply.delete(tenantId);
+  }
+}
+
 /**
  * Puts the tenant's project online as the first-run setup planned it: the
  * project, created when new with a Production that builds `env/production` of
@@ -219,10 +244,17 @@ async function applyRepository(
  * and a project someone else created under the planned name is refused. A
  * stage the plan does not include is reported, and the run goes on.
  *
+ * Applies of one tenant take their turn one after the other in the server: a
+ * second click waits for the first, then finds what it created.
+ *
  * @returns What each step did, in order.
  * @throws The refusal of the first step that failed: the run stops there.
  */
-export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
+export function applySetup(tenantId: string): Promise<ApplyItem[]> {
+  return inApplyTurn(tenantId, () => applyOnce(tenantId));
+}
+
+async function applyOnce(tenantId: string): Promise<ApplyItem[]> {
   const connection = await readConnection(tenantId);
   if (connection?.state !== "connected") throw refuse(NOT_CONNECTED);
   const model = setups();

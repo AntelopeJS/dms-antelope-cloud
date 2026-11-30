@@ -71,7 +71,7 @@ async function applyTwiceAtOnce(cloud: MockCloud): Promise<string[]> {
   const applies = [postTo("setup", "/apply"), postTo("setup", "/apply")];
   await eventually(
     async () => cloud.requests.filter((key) => key === CREATION).length,
-    (count) => count === 2,
+    (count) => count === 1,
   );
   release();
   return Promise.all((await Promise.all(applies)).map(described));
@@ -243,25 +243,31 @@ describe("First-run setup apply, while AntelopeJS Cloud is still creating the pr
     );
   });
 
-  it("says AntelopeJS Cloud is still creating the project when another run's creation outlasts the apply's wait", async () => {
+  it("says AntelopeJS Cloud is still creating the project when a creation another run started outlasts the apply's wait", async () => {
     await signIn(cloud());
     await planNewProject();
     const release = cloud().holdProjectCreations();
-    const first = postTo("setup", "/apply");
+    const other = fetch(`${cloud().origin}/api/cloud/projects/`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${cloud().tokens[0]}`,
+        "content-type": "application/json",
+        "idempotency-key": "another-run",
+      },
+      body: JSON.stringify({ slug: SLUG, region: "eu-central" }),
+    });
     await eventually(
       async () => cloud().requests.filter((key) => key === CREATION).length,
       (count) => count === 1,
     );
 
-    const second = await described(await postTo("setup", "/apply"));
+    const applied = await described(await postTo("setup", "/apply"));
     release();
+    await other;
 
-    assert.deepEqual(
-      [second, (await first).status],
-      [
-        "409 AntelopeJS Cloud is still creating this project. Apply the plan again in a moment.",
-        200,
-      ],
+    assert.equal(
+      applied,
+      "409 AntelopeJS Cloud is still creating this project. Apply the plan again in a moment.",
     );
   });
 });
