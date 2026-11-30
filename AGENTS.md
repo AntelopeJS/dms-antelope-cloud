@@ -1,11 +1,11 @@
 # AntelopeJS Cloud DMS module
 
-`@antelopejs/dms-antelope-cloud` is the DMS module `antelope-cloud`, shown as "AntelopeJS Cloud" in the sidebar. It connects a DMS project to AntelopeJS Cloud and publishes it. Its frontend package is `@antelopejs/dms-antelope-cloud-frontend-vue`, with the component prefix `AntelopeCloud`. The package is published to npm by `.github/workflows/release.yml`, which a maintainer dispatches for a stable version (README, "Package release"). An agent never publishes, dispatches that workflow, adds the `preview` label or pushes a `v*` tag.
+`@antelopejs/dms-antelope-cloud` is the DMS module `antelope-cloud`, shown as "AntelopeJS Cloud" in the sidebar. It connects a DMS project to AntelopeJS Cloud and publishes it. Its frontend package is `@antelopejs/dms-antelope-cloud-frontend-vue`, with the component prefix `AntelopeCloud`. The package is published to npm by `.github/workflows/release.yml`, which a maintainer dispatches for a stable version (CONTRIBUTING.md, "Release the package"). An agent never publishes, dispatches that workflow, adds the `preview` label or pushes a `v*` tag.
 
 ## Layout
 
 - `src/` is the backend module: `index.ts` holds the lifecycle, `pages/` the DMS pages, and `frontend-module.ts` the frontend registration that `dmsFrontend` in `package.json` names for `ajs dms`. Keep that file free of runtime imports beyond Node built-ins and `configured.ts`, which imports nothing: `ajs dms` loads it without the backend. Register the frontend in `startModule()` after DMS connects.
-- A project that sets no `secretKey` does not run the module (README, "Where the module runs"). `index.ts` imports only `config.ts`, `configured.ts` and the logging interface, and loads `lifecycle.ts` once the key is set: importing `lifecycle.ts` or a page declares the module's table and routes, so nothing `index.ts` imports statically may reach them.
+- A project that sets no `secretKey` does not run the module (`docs/1.introduction.md`, "Where the module runs"). `index.ts` imports only `config.ts`, `configured.ts` and the logging interface, and loads `lifecycle.ts` once the key is set: importing `lifecycle.ts` or a page declares the module's table and routes, so nothing `index.ts` imports statically may reach them.
 - `src/pages/navigation.ts` registers the module and holds the sidebar as one table of groups and pages. A page not built yet is an entry with a `stub` text. To build it, remove the `stub`, add a page file that takes its options from `navigationEntry(id)`, and import that file in `construct()`.
 - `src/config.ts` parses the `apiUrl` option once, in `construct()`. Code after it reads `cloudSettings()` and does not validate again.
 - `src/test/` holds the backend tests that `pnpm test:backend` runs with `ajs module test`, their harness `harness.ts`, and the mock AntelopeJS Cloud API `mock-cloud.ts`. `tsconfig.json` leaves `src/test/` out of the published build: `src/test/tsconfig.json` compiles it to `dist-test/`.
@@ -36,7 +36,7 @@ Finish every change with `pnpm run checks`: typecheck, lint (oxlint, the fronten
 
 ## DMS guidance
 
-For DMS architecture, page or component changes, load the `dms`, `dms-module` and `dms-pages` skills shipped with the installed `@antelopejs/dms` package. For frontend SDK changes, read the [frontend module guide](https://github.com/AntelopeJS/dms/blob/main/packages/dms/docs/02.building/08.frontend-layer.md); for the development workflow, use `dms-project` and this repository's README.
+For DMS architecture, page or component changes, load the `dms`, `dms-module` and `dms-pages` skills shipped with the installed `@antelopejs/dms` package. For frontend SDK changes, read the [frontend module guide](https://github.com/AntelopeJS/dms/blob/main/packages/dms/docs/02.building/08.frontend-layer.md); for the development workflow, use `dms-project` and this repository's CONTRIBUTING.md. The module's guide lives in `docs/`, one Diátaxis mode per page, and the DMS site publishes it.
 
 If these skills are missing, install the [AntelopeJS agent skills plugin](https://github.com/AntelopeJS/agent-skills). Claude Code can run `/antelopejs:sync-skills`; Codex can run `npx -y github:AntelopeJS/agent-skills sync --target codex` from the module root after dependency installation.
 

@@ -20,7 +20,7 @@ None: `e2e/journeys/module.mjs` exports an empty list. The run's playground alwa
 
 ## Driving it
 
-Run `pnpm services:up`, `pnpm dev` and `pnpm frontend:dev` against the mock cloud API, as the README's "Run the playground" section describes, twice. With the key (the playground falls back to a development key): the sidebar has the AntelopeJS Cloud entry. With `ANTELOPE_CLOUD_SECRET_KEY=` empty and the playground's fallback removed, which needs a local edit of `playground/antelope.config.ts` you do not commit: no entry, `/dms/pages/modules/antelope-cloud/...` answers 404, and the backend logs the line on the `antelope-cloud` channel.
+Run `pnpm services:up`, `pnpm dev` and `pnpm frontend:dev` against the mock cloud API, as the "Run the playground" section of CONTRIBUTING.md describes, twice. With the key (the playground falls back to a development key): the sidebar has the AntelopeJS Cloud entry. With `ANTELOPE_CLOUD_SECRET_KEY=` empty and the playground's fallback removed, which needs a local edit of `playground/antelope.config.ts` you do not commit: no entry, `/dms/pages/modules/antelope-cloud/...` answers 404, and the backend logs the line on the `antelope-cloud` channel.
 
 ## Gotchas
 

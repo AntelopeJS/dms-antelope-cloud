@@ -36,6 +36,7 @@ jobs:
       affected-tests: true
       docs-files: |
         README.md
+        docs
       nightly: ${{ inputs.nightly == true }}
     permissions:
       contents: read
