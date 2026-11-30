@@ -10,6 +10,7 @@
     "dms-module",
     "paas"
   ],
+  "homepage": "https://dms.antelopejs.com/docs/modules/antelope-cloud",
   "bugs": {
     "url": "https://github.com/AntelopeJS/dms-antelope-cloud/issues"
   },
@@ -19,6 +20,8 @@
     "url": "git+https://github.com/AntelopeJS/dms-antelope-cloud.git"
   },
   "files": [
+    "LICENSE",
+    "README.md",
     "dist",
     "!dist/.tsbuildinfo",
     "!dist/**/*.map",
