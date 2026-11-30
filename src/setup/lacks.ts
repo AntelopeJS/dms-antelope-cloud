@@ -5,7 +5,11 @@ import {
   type EnvironmentVariable,
   type ResourcePlan,
 } from "@antelopejs/cloud-sdk";
-import { CLIENT_IP_VARIABLE, DASHBOARD_KEYS } from "../dashboard/variables";
+import {
+  CLIENT_IP_VARIABLE,
+  DASHBOARD_KEYS,
+  SETUP_TOKEN_VARIABLE,
+} from "../dashboard/variables";
 import {
   type DashboardBuild,
   readDashboardBuild,
@@ -322,21 +326,18 @@ function decidedRead(
 
 /**
  * The values AntelopeJS Cloud can decide for the services the environment
- * runs, as the Variables page would set them now. The setup token is left
- * out: it is shown once, and only the Variables page shows it.
+ * runs, as the Variables page would set them now, the setup token of a DMS
+ * whose app lacks one included: it is sent as a secret, which AntelopeJS
+ * Cloud adds to the console's link that creates the admin account.
  */
 export function decidedValuesOf(
   state: EnvironmentState,
   expected: Expected,
 ): DecidedPlan {
-  const { sets, left } = planDecided(
+  return planDecided(
     decidedRead(state, expected, false).facts,
     expected.config,
   );
-  return {
-    sets: sets.filter(({ content }) => content.kind !== "setup_token"),
-    left,
-  };
 }
 
 const CONTENT_SOURCES = {
@@ -349,10 +350,7 @@ const CONTENT_SOURCES = {
   VariableSource
 >;
 
-function sourceOfContent(
-  content: PlannedValue["content"],
-): VariableSource | null {
-  if (content.kind === "setup_token") return null;
+function sourceOfContent(content: PlannedValue["content"]): VariableSource {
   return content.kind === "plain" ? CONTENT_SOURCES[content.from] : "generated";
 }
 
@@ -378,12 +376,12 @@ function variableLacks(
   const { facts, dashboard } = decidedRead(state, expected, true);
   const { sets, left } = planDecided(facts, expected.config);
   const lacks = [
-    ...sets.flatMap(({ serviceName, key, content }) => {
-      const source = sourceOfContent(content);
-      return source === null
-        ? []
-        : [{ kind: "variable" as const, serviceName, key, source }];
-    }),
+    ...sets.map(({ serviceName, key, content }) => ({
+      kind: "variable" as const,
+      serviceName,
+      key,
+      source: sourceOfContent(content),
+    })),
     ...left.map(({ serviceName, key, reason }) => ({
       kind: "variable" as const,
       serviceName,
@@ -391,7 +389,10 @@ function variableLacks(
       source: REASON_SOURCES[reason],
     })),
   ];
-  const declared = Object.keys(expected.config.envOverrides);
+  const declared = [
+    ...Object.keys(expected.config.envOverrides),
+    SETUP_TOKEN_VARIABLE,
+  ];
   const rank = ({ serviceName, key }: (typeof lacks)[number]): number[] =>
     serviceName === dashboard?.name
       ? [1, DASHBOARD_ORDER.indexOf(key)]

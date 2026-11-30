@@ -250,7 +250,7 @@ function unreachedOf({ address, dashboard, storage }: Planned): Unreached {
 
 function readyText({ address, dashboard }: Planned): string {
   if (dashboard?.kind === "public") {
-    return "Its environments exist and build from the repository, the app and the dashboard each on their own address. Promote a version from the Environments page.";
+    return "Its environments exist and build from the repository, the app and the dashboard each on their own address. Promote a version from the Environments page. Once Production is live, open its app in the AntelopeJS Cloud console and choose Create the admin account: its link carries the setup token the DMS asks for.";
   }
   return address === null
     ? "Its environments exist and build from the repository. Promote a version from the Environments page."
