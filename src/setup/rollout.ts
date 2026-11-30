@@ -1,6 +1,6 @@
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import { PROJECT_REFUSALS } from "../connection/actions";
-import { callCloud } from "../connection/cloud";
+import { answerOf, answerText, callCloud } from "../connection/cloud";
 import { logDecision } from "../log";
 import type { ActiveConnection } from "../connection/current";
 import { callOrRefuse, refuseCloud } from "../connection/refusals";
@@ -308,8 +308,8 @@ function stagesOf({ items }: EnvironmentsApplied): string[] {
 
 /**
  * What each of `names` still lacks, that stops it, once the apply ran: an
- * environment AntelopeJS Cloud does not answer for is left out, the page
- * reads it again.
+ * environment AntelopeJS Cloud does not answer for is reported as not
+ * confirmed, with what it answered, and never as lacking nothing.
  */
 async function remainingOf(
   connection: ActiveConnection,
@@ -323,7 +323,20 @@ async function remainingOf(
     const read = await callCloud(connection, (api) =>
       readEnvironmentLacks(api, projectId, id, expected),
     );
-    const lacks = read.kind === "ok" ? blocking(read.value) : [];
+    if (read.kind !== "ok") {
+      const answer = answerOf(read);
+      logDecision(
+        `apply ${name}: could not confirm what it holds, AntelopeJS Cloud answered ${answerText(answer)}`,
+      );
+      items.push({
+        step: "remaining",
+        name,
+        outcome: "unconfirmed",
+        ...answer,
+      });
+      continue;
+    }
+    const lacks = blocking(read.value);
     logDecision(`apply ${name}: ${lacks.length} lacks that stop it remain`);
     if (lacks.length > 0) {
       items.push({

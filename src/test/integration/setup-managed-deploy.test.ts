@@ -225,6 +225,39 @@ describe("First-run setup of a managed project whose first build is refused or n
     ]);
   });
 
+  it("reports a closing read AntelopeJS Cloud failed as not confirmed, instead of an environment that lacks nothing", async () => {
+    await publishedFirstVersion(true);
+    cloud().failRequests({
+      when: (request, earlier) =>
+        request.startsWith("GET ") &&
+        request.endsWith("/environments/env-production/variables") &&
+        earlier.some((one) => PROMOTION.test(one)),
+      status: 503,
+      code: "cloud.errors.unavailable",
+    });
+
+    const { checklist, warning } = await apply();
+    const banner = await readRoute("setup", "/step", bannerSchema);
+
+    assert.deepEqual(
+      checklist.filter(({ step }) => step === "remaining"),
+      [
+        {
+          step: "remaining",
+          name: "production",
+          outcome: "unconfirmed",
+          status: 503,
+          code: "cloud.errors.unavailable",
+        },
+      ],
+    );
+    assert.match(
+      warning ?? "",
+      /Production: AntelopeJS Cloud could not confirm what it holds.*503 cloud\.errors\.unavailable/,
+    );
+    assert.doesNotMatch(banner?.title ?? "", /ready/);
+  });
+
   it("asks for no build while a step that fills the environment failed", async () => {
     await publishedFirstVersion(true);
     cloud().setTier("free");

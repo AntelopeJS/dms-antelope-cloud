@@ -139,14 +139,24 @@ type SkippedItem = {
 
 /**
  * What the environment still lacks of what the plan puts in it once the
- * steps ran. Only an environment that lacks something stopping it has one.
+ * steps ran, when it lacks something that stops it, or that AntelopeJS Cloud
+ * could not confirm what it holds, `status` and `code` being what it
+ * answered, `null` where it sent none.
  */
-type RemainingItem = {
-  step: "remaining";
-  name: string;
-  outcome: "lacks";
-  lacks: readonly EnvironmentLack[];
-};
+type RemainingItem =
+  | {
+      step: "remaining";
+      name: string;
+      outcome: "lacks";
+      lacks: readonly EnvironmentLack[];
+    }
+  | {
+      step: "remaining";
+      name: string;
+      outcome: "unconfirmed";
+      status: number | null;
+      code: string | null;
+    };
 
 /**
  * What applying the plan did to an environment, to the address of its app or

@@ -21,6 +21,7 @@ import { lacksText } from "./lacks";
 import {
   failureText,
   deployItems,
+  unconfirmedText,
   lackItems,
   repositoryDiffersStep,
   unfinishedStep,
@@ -305,11 +306,19 @@ export function applyAnswer(checklist: ApplyItem[]): ApplyAnswer {
   );
   const storageNotes = notesOf(storageItemsOf(checklist));
   const lacking = checklist.flatMap((item) =>
-    item.step === "remaining" ? [{ name: item.name, lacks: item.lacks }] : [],
+    item.step === "remaining" && item.outcome === "lacks"
+      ? [{ name: item.name, lacks: item.lacks }]
+      : [],
+  );
+  const unconfirmed = checklist.flatMap((item) =>
+    item.step === "remaining" && item.outcome === "unconfirmed"
+      ? [unconfirmedText(item)]
+      : [],
   );
   const notes = [
     ...failuresOf(checklist).map(failureText),
     ...(lacking.length === 0 ? [] : [lacksText(lacking)]),
+    ...unconfirmed,
     leftOut(notOnPlan, { unopened, dashboardPort, storageNotes }),
   ].filter((note) => note !== undefined);
   return notes.length === 0

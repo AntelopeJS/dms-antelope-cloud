@@ -5,6 +5,7 @@ import {
   DASHBOARD_DOCKERFILE,
 } from "../dashboard/dockerfile";
 import type { AppAddress } from "../environments/address";
+import { answerText } from "../connection/cloud";
 import { environmentLabel } from "../environments/pipeline";
 import { shortSha } from "../git/refs";
 import { deployText } from "./deploy";
@@ -51,8 +52,20 @@ export function failureText({
   readonly code: string | null;
 }): string {
   const action = STEP_ACTIONS.get(step) ?? step;
-  const answered = [status, code].filter(Boolean).join(" ");
-  return `${environmentLabel(name)}: ${action} failed, AntelopeJS Cloud answered ${answered}.`;
+  return `${environmentLabel(name)}: ${action} failed, AntelopeJS Cloud answered ${answerText({ status, code })}.`;
+}
+
+/** An environment the apply could not read again, with what AntelopeJS Cloud answered. */
+export function unconfirmedText({
+  name,
+  status,
+  code,
+}: {
+  readonly name: string;
+  readonly status: number | null;
+  readonly code: string | null;
+}): string {
+  return `${environmentLabel(name)}: AntelopeJS Cloud could not confirm what it holds, it answered ${answerText({ status, code })}.`;
 }
 
 /**
