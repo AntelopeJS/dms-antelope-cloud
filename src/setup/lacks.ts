@@ -119,7 +119,7 @@ export async function readExpected(repository: string): Promise<Expected> {
  * a variable only the person can give, which the project's file may well
  * default.
  */
-export function isBlocking(lack: EnvironmentLack): boolean {
+function isBlocking(lack: EnvironmentLack): boolean {
   return lack.kind !== "variable" || lack.source !== "yours";
 }
 
@@ -424,7 +424,7 @@ function serviceLacks(
  * variables with where each value comes from. Only the environment's own
  * services, databases and variables are counted.
  */
-export function lacksOf(
+function lacksOf(
   state: EnvironmentState,
   expected: Expected,
 ): EnvironmentLack[] {

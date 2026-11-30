@@ -71,28 +71,28 @@ export type AddressItem =
  * there, it ran already, or the environment runs several, so none can be
  * told to be the app.
  */
-export type AppItem = {
+type AppItem = {
   step: "app";
   name: string;
   outcome: "created" | "existing" | "not_one_app";
 };
 
 /** What applying the plan did about the databases of an environment. */
-export type ResourcesItem = {
+type ResourcesItem = {
   step: "resources";
   name: string;
   outcome: "created" | "existing";
 };
 
 /** What applying the plan did to connect the app of an environment to its databases. */
-export type ConnectionItem = {
+type ConnectionItem = {
   step: "connection";
   name: string;
   outcome: "connected" | "existing";
 };
 
 /** What applying the plan did about the variables AntelopeJS Cloud decides for an environment. */
-export type VariablesItem = {
+type VariablesItem = {
   step: "variables";
   name: string;
   outcome: "set" | "existing";
@@ -111,7 +111,7 @@ export type FailedItem = {
 };
 
 /** A step left undone because the step it needs `after` failed. */
-export type SkippedItem = {
+type SkippedItem = {
   step: StepName;
   name: string;
   outcome: "skipped";
@@ -122,7 +122,7 @@ export type SkippedItem = {
  * What the environment still lacks of what the plan puts in it once the
  * steps ran. Only an environment that lacks something stopping it has one.
  */
-export type RemainingItem = {
+type RemainingItem = {
   step: "remaining";
   name: string;
   outcome: "lacks";

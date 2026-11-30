@@ -53,7 +53,7 @@ function generated(): string {
 }
 
 /** A variable as it is sent, and the group whose members share its value. */
-export interface Sent {
+interface Sent {
   readonly planned: PlannedValue;
   readonly value: string;
   readonly isSecret: boolean;

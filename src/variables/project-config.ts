@@ -113,7 +113,7 @@ export function moduleKeysOf(config: ProjectConfig, name: string): string[] {
 }
 
 /** The npm package of this module. */
-export const OWN_PACKAGE = "@antelopejs/dms-antelope-cloud";
+const OWN_PACKAGE = "@antelopejs/dms-antelope-cloud";
 
 /**
  * The `envOverrides` variables an environment does not need: those that
