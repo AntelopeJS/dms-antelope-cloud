@@ -152,10 +152,10 @@ function unfinishedText(facts: SetupFacts): string {
   }
   return [
     lacksText(lackingOf(facts)),
-    facts.failed ? "AntelopeJS Cloud refused a step of the last apply" : "",
+    facts.failed ? "AntelopeJS Cloud refused a step of the last apply." : "",
   ]
     .filter(Boolean)
-    .join(". ");
+    .join(" ");
 }
 
 const STEPS = [

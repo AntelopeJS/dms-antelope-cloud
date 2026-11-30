@@ -73,7 +73,6 @@ const setupSchema = z.object({
   creationKey: z.string().nullable().default(null),
   repositoryNotVisible: z.boolean().default(false),
   failures: z.array(failureSchema).default([]),
-  noVolume: z.array(z.string()).default([]),
 });
 
 /**
@@ -85,9 +84,7 @@ const setupSchema = z.object({
  * project, `null` until the first run asks for it and again once the plan or
  * the published project changes. `repositoryNotVisible` says the last apply
  * stopped because AntelopeJS Cloud cannot see the repository, until an apply
- * gets past it or the project changes. `noVolume` names the environments
- * whose app the workspace's plan gave no volume at the last apply: they keep
- * its files on the app's own disk.
+ * gets past it or the project changes.
  */
 export type StoredSetup = z.infer<typeof setupSchema>;
 
@@ -123,9 +120,6 @@ class SetupRow extends Table {
 
   @Field([{ step: "string", name: "string", status: "number", code: "string" }])
   declare failures: StoredFailure[];
-
-  @Field(["string"])
-  declare noVolume: string[];
 }
 
 /** Reads and writes the first-run setup of each tenant. */
@@ -152,7 +146,6 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
           creationKey: null,
           repositoryNotVisible: false,
           failures: [],
-          noVolume: [],
         },
         { conflict: "update" },
       )
@@ -223,23 +216,20 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
         applied: null,
         notOnPlan: [],
         failures: [],
-        noVolume: [],
       })
       .run();
     return true;
   }
 
   /**
-   * Records the plan as applied, to which project, the stages it refused, the
-   * steps AntelopeJS Cloud did not accept, and the environments whose app its
-   * plan gave no volume.
+   * Records the plan as applied, to which project, the stages it refused and
+   * the steps AntelopeJS Cloud did not accept.
    */
   async markApplied(
     tenantId: string,
     applied: Applied,
     notOnPlan: readonly ExtraStage[],
     failures: readonly StoredFailure[],
-    noVolume: readonly string[],
   ): Promise<void> {
     await this.table
       .get(tenantId)
@@ -247,7 +237,6 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
         applied,
         notOnPlan: [...notOnPlan],
         failures: [...failures],
-        noVolume: [...noVolume],
       })
       .run();
   }

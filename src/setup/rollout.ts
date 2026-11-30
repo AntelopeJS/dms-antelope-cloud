@@ -27,9 +27,7 @@ import {
   type AddressItem,
   type DashboardItem,
   type RolloutItem,
-  type StorageItem,
   storageItemOf,
-  volumeRefusedOn,
 } from "./items";
 import {
   blocking,
@@ -171,7 +169,10 @@ async function applyDashboards(
 
 /**
  * Gives the app of each of `names` that `environments` lists the volume its
- * files go to, unless it has one.
+ * files go to, unless it has one. A volume AntelopeJS Cloud refuses, as past
+ * a limit of the workspace's plan, is recorded as the step's failure with its
+ * status and error code, and the run goes on; a refusal the page names, such
+ * as a preview's read-only settings, stops it.
  *
  * @param key The variable that points the files at a folder of it
  */
@@ -181,16 +182,25 @@ async function applyVolumes(
   key: string | null,
   environments: readonly EnvironmentDetail[],
   names: readonly string[],
-): Promise<StorageItem[]> {
-  const items: StorageItem[] = [];
+): Promise<RolloutItem[]> {
+  const items: RolloutItem[] = [];
   for (const environment of environments) {
     if (!names.includes(environment.name)) continue;
-    const outcome = await callOrRefuse(
-      connection,
-      (api) => giveAppVolume(api, projectId, environment),
-      VOLUME_REFUSALS,
+    const { name } = environment;
+    const answer = await callCloud(connection, (api) =>
+      giveAppVolume(api, projectId, environment),
     );
-    items.push(storageItemOf(environment.name, outcome, key));
+    if (answer.kind === "ok") {
+      items.push(storageItemOf(name, answer.value, key));
+    } else if (
+      answer.kind === "refused" &&
+      !VOLUME_REFUSALS.codes?.has(answer.code)
+    ) {
+      const { status, code } = answer;
+      items.push({ step: "storage", name, outcome: "failed", status, code });
+    } else {
+      throw await refuseCloud(connection._id, answer, VOLUME_REFUSALS);
+    }
   }
   return items;
 }
@@ -470,12 +480,10 @@ export async function applyRollout(
   const remaining =
     fill === null
       ? []
-      : await remainingOf(
-          connection,
-          projectId,
-          { ...fill, noVolume: volumeRefusedOn([...production, ...staged]) },
-          [PRODUCTION, ...reached],
-        );
+      : await remainingOf(connection, projectId, fill, [
+          PRODUCTION,
+          ...reached,
+        ]);
   return {
     items: [
       ...production,

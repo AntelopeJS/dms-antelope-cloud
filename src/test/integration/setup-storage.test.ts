@@ -65,6 +65,19 @@ async function planNewProject(staging: boolean): Promise<void> {
   await postTo("setup", "/plan/stages", { preview: false, staging });
 }
 
+const bannerSchema = z
+  .object({
+    title: z.string(),
+    actions: z.array(z.object({ label: z.string() })),
+  })
+  .nullable();
+
+/** The title of First-run setup's banner and the labels of its actions. */
+async function banner(): Promise<[string, string[]] | null> {
+  const shown = await readRoute("setup", "/step", bannerSchema);
+  return shown && [shown.title, shown.actions.map(({ label }) => label)];
+}
+
 async function storageItem() {
   const { items } = await readRoute("setup", "/plan", itemsSchema);
   return items.find(({ label }) => label === "Storage");
@@ -155,8 +168,11 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
     );
   });
 
-  for (const refusal of [VOLUME_LIMIT, TIER_REFUSAL]) {
-    it(`goes on when the workspace's plan refuses the volume with ${refusal}, and says its files are not kept across deployments`, async () => {
+  for (const [refusal, ceiling] of [
+    [VOLUME_LIMIT, /workspace holds as many volumes as its plan allows/],
+    [TIER_REFUSAL, /plan includes no volumes/],
+  ] as const) {
+    it(`records the volume step as failed when AntelopeJS Cloud refuses it with ${refusal}, names the ceiling, and goes on`, async () => {
       await writeProjectConfig(STARTER_MODULES, STORAGE_OVERRIDES);
       await signIn(cloud());
       cloud().refuseVolumes(refusal);
@@ -168,14 +184,12 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
         {
           step: "storage",
           name: "production",
-          outcome: "not_on_plan",
-          key: "FILE_STORAGE_PATH",
+          outcome: "failed",
+          status: 409,
+          code: refusal,
         },
       ]);
-      assert.match(
-        warning ?? "",
-        /The app of Production has no volume for its files: your plan includes no more\. It starts on its own disk, so its files are not kept across deployments/,
-      );
+      assert.match(warning ?? "", ceiling);
       assert.deepEqual(volumes(cloud()), [["production", "app", null]]);
     });
   }
@@ -209,6 +223,36 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
     assert.equal(planned, undefined);
     assert.deepEqual(storageSteps(checklist), []);
     assert.deepEqual(volumes(cloud()), [["production", "app", null]]);
+  });
+});
+
+describe("First-run setup of a project it creates whose volume AntelopeJS Cloud refuses", () => {
+  const cloud = withMockCloud();
+
+  beforeEach(newGitHubRepository);
+  afterEach(removeProjectConfig);
+
+  it("offers to apply again after a refused volume, and reads ready once a rerun attaches it", async () => {
+    await writeProjectConfig(STARTER_MODULES, STORAGE_OVERRIDES);
+    await signIn(cloud());
+    cloud().refuseVolumes(VOLUME_LIMIT);
+    await planNewProject(false);
+    await apply();
+
+    const refused = await banner();
+    cloud().refuseVolumes(null);
+    const { warning } = await apply();
+
+    assert.deepEqual(refused, [
+      "Applied, but not everything is in place",
+      ["Choose environments", "Apply again"],
+    ]);
+    assert.equal(warning, undefined);
+    assert.equal(
+      (await banner())?.[0],
+      "acme-blog is ready on AntelopeJS Cloud",
+    );
+    assert.deepEqual(volumes(cloud()), [["production", "app", MOUNT_PATH]]);
   });
 });
 

@@ -199,7 +199,6 @@ export async function readSetup(
     creationKey: null,
     repositoryNotVisible: false,
     failures: [],
-    noVolume: [],
     ...stored,
     _id: tenantId,
     project: existingDraft(current.projectId),
@@ -245,7 +244,7 @@ async function readLacks(
   setup: StoredSetup | undefined,
   repository: string,
 ): Promise<SetupLacks> {
-  const expected = await readExpected(repository, setup?.noVolume);
+  const expected = await readExpected(repository);
   const names = [PRODUCTION, ...(setup?.environments ?? [])];
   const read = await readCloud(stored, async (api) => {
     const environments = await api.environments.list(stored.projectId);

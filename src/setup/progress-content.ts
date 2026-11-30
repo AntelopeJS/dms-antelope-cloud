@@ -10,7 +10,7 @@ import { environmentLabel } from "../environments/pipeline";
 import { shortSha } from "../git/refs";
 import { deployText } from "./deploy";
 import { type EnvironmentLack, lacksText, sourceText } from "./lacks";
-import type { AppStorage } from "./storage";
+import { type AppStorage, volumeRefusalText } from "./storage";
 import {
   lackingOf,
   type SetupFacts,
@@ -41,7 +41,10 @@ const STEP_ACTIONS: ReadonlyMap<string, string> = new Map([
   ["deploy", "asking for its first build"],
 ]);
 
-/** A step AntelopeJS Cloud did not accept, with the status and the error code it answered. */
+/**
+ * A step AntelopeJS Cloud did not accept, with the status and the error code
+ * it answered, and the ceiling of the workspace's plan it named for a volume.
+ */
 export function failureText({
   step,
   name,
@@ -49,7 +52,11 @@ export function failureText({
   code,
 }: StoredFailure): string {
   const action = STEP_ACTIONS.get(step) ?? step;
-  return `${environmentLabel(name)}: ${action} failed, AntelopeJS Cloud answered ${answerText({ status, code })}.`;
+  const ceiling = step === "storage" ? volumeRefusalText(code) : null;
+  return [
+    `${environmentLabel(name)}: ${action} failed, AntelopeJS Cloud answered ${answerText({ status, code })}.`,
+    ...(ceiling === null ? [] : [ceiling]),
+  ].join(" ");
 }
 
 /** An environment the apply could not read again, with what AntelopeJS Cloud answered. */

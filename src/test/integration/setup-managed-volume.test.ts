@@ -1,108 +1,167 @@
 import assert from "node:assert/strict";
+import { z } from "zod";
 import {
   APP,
   apply,
-  bannerSchema,
   held,
   lacksOnThePlan,
+  PRODUCTION,
+  PROJECT,
   steps,
   withEmptyProduction,
 } from "../helpers/managed-production";
 import { readRoute } from "../helpers/pages";
-import { PUBLISH_REQUEST, requestPublish } from "../helpers/publishing";
+import {
+  PUBLISH_REQUEST,
+  requestPublish,
+  waitForJob,
+} from "../helpers/publishing";
+import type { MockCloud } from "../mock-cloud";
 import { MOCK_MANAGED_TOKEN } from "../mock-cloud-managed";
 
 const VOLUME_LIMIT = "cloud.errors.limits.volumes_per_workspace";
 const TIER_REFUSAL = "cloud.errors.settings.tier.storage";
-const NOT_KEPT =
-  /plan includes no more.*files are not kept across deployments/s;
+const WORKSPACE_CEILING = /workspace holds as many volumes as its plan allows/;
+const NO_VOLUMES = /plan includes no volumes/;
 
-describe("First-run setup of a managed project whose workspace plan holds no volume", () => {
+const actionsSchema = z
+  .object({
+    title: z.string(),
+    actions: z.array(z.object({ label: z.string() })),
+  })
+  .nullable();
+
+/** The title of the banner First-run setup shows now, and the labels of its actions. */
+async function banner(): Promise<[string, string[]] | null> {
+  const shown = await readRoute("setup", "/step", actionsSchema);
+  return shown && [shown.title, shown.actions.map(({ label }) => label)];
+}
+
+async function publishToProduction(): Promise<{
+  status: number;
+  code: string | undefined;
+  message: string | undefined;
+}> {
+  const answer = await requestPublish({
+    ...PUBLISH_REQUEST,
+    environment: "production",
+  });
+  return {
+    status: answer.status,
+    code: answer.refusal?.code,
+    message: answer.refusal?.message,
+  };
+}
+
+/** Has Cloud build Production as it is, as a module that let it through without its volume did on staging. */
+async function deployAsItIs(cloud: MockCloud): Promise<void> {
+  const promoted = await fetch(
+    `${cloud.origin}/api/cloud/projects/${PROJECT}/environments/${PRODUCTION}/promotion`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${MOCK_MANAGED_TOKEN}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ branch: "env/production" }),
+    },
+  );
+  assert.equal(promoted.status, 200, await promoted.text());
+}
+
+describe("First-run setup of a managed project whose app AntelopeJS Cloud refuses a volume", () => {
   const cloud = withEmptyProduction();
 
-  for (const refusal of [VOLUME_LIMIT, TIER_REFUSAL]) {
-    it(`does not block on the app's volume when Cloud refuses it with ${refusal}, and says its files are not kept across deployments`, async () => {
-      cloud().refuseVolumes(refusal);
-
-      const { checklist, warning } = await apply();
-      const done = await readRoute("setup", "/step", bannerSchema);
-
-      assert.deepEqual(
-        checklist.filter(({ step }) => step === "storage"),
-        [
-          {
-            step: "storage",
-            name: "production",
-            outcome: "not_on_plan",
-            key: "FILE_STORAGE_PATH",
-          },
-        ],
-      );
-      assert.match(warning ?? "", NOT_KEPT);
-      assert.deepEqual(await lacksOnThePlan(), []);
-      assert.deepEqual(await steps(), [
-        "Done",
-        "Done",
-        "Done",
-        "Done",
-        "Done",
-        "Done",
-      ]);
-      assert.equal(done?.title, "acme-shop is ready on AntelopeJS Cloud");
-      assert.match(done?.description ?? "", NOT_KEPT);
-      assert.equal(held(cloud(), APP).FILE_STORAGE_PATH, undefined);
-    });
-  }
-
-  it("lets a publish to Production go on", async () => {
+  it("fails the volume step with Cloud's answer, names the workspace's volume ceiling, deploys nothing and offers to apply again", async () => {
     cloud().refuseVolumes(VOLUME_LIMIT);
-    await apply();
 
-    const started = await requestPublish({
-      ...PUBLISH_REQUEST,
-      environment: "production",
-    });
+    const { checklist, warning } = await apply();
 
-    assert.equal(started.status, 202, started.refusal?.message);
+    assert.deepEqual(
+      checklist.filter(({ step }) => step === "storage" || step === "deploy"),
+      [
+        {
+          step: "storage",
+          name: "production",
+          outcome: "failed",
+          status: 409,
+          code: VOLUME_LIMIT,
+        },
+        {
+          step: "deploy",
+          name: "production",
+          outcome: "skipped",
+          after: "storage",
+        },
+      ],
+    );
+    assert.match(warning ?? "", WORKSPACE_CEILING);
+    assert.doesNotMatch(warning ?? "", /own disk/);
+    assert.deepEqual(await steps(), [
+      "Done",
+      "Done",
+      "Done",
+      "Now",
+      "Waiting",
+      "Waiting",
+    ]);
+    assert.deepEqual(await banner(), [
+      "Applied, but not everything is in place",
+      ["Choose environments", "Apply again"],
+    ]);
+    assert.deepEqual(
+      (await lacksOnThePlan()).filter(([label]) =>
+        /App volume|FILE_STORAGE_PATH/.test(label),
+      ),
+      [
+        ["Production · App volume", "To attach"],
+        ["Production · app · FILE_STORAGE_PATH", "Folder on the volume"],
+      ],
+    );
+    assert.equal(held(cloud(), APP).FILE_STORAGE_PATH, undefined);
   });
 
-  it("gives the app its volume and points its files at it once the plan holds one, and stops saying they are lost", async () => {
+  it("says the workspace's plan includes no volumes when Cloud refuses it for the tier", async () => {
+    cloud().refuseVolumes(TIER_REFUSAL);
+
+    const { warning } = await apply();
+
+    assert.match(warning ?? "", NO_VOLUMES);
+    assert.doesNotMatch(warning ?? "", WORKSPACE_CEILING);
+  });
+
+  it("refuses a publish to Production while its app has no volume", async () => {
     cloud().refuseVolumes(VOLUME_LIMIT);
     await apply();
+
+    const published = await publishToProduction();
+
+    assert.equal(published.status, 409, published.message);
+    assert.equal(published.code, "environment_incomplete");
+    assert.match(published.message ?? "", /the app's volume/);
+  });
+
+  it("heals a Production deployed without its volume: applying again once the ceiling is freed attaches it, points the files at it and lets the publish through", async () => {
+    cloud().refuseVolumes(VOLUME_LIMIT);
+    await apply();
+    await deployAsItIs(cloud());
     cloud().refuseVolumes(null);
 
     const { warning } = await apply();
-    const done = await readRoute("setup", "/step", bannerSchema);
 
     assert.equal(warning, undefined);
     assert.equal(held(cloud(), APP).FILE_STORAGE_PATH, "/data/files");
-    assert.doesNotMatch(done?.description ?? "", NOT_KEPT);
     assert.deepEqual(await lacksOnThePlan(), []);
-  });
-
-  it("plans the folder of a volume someone attached since, instead of trusting the refusal it recorded", async () => {
-    cloud().refuseVolumes(VOLUME_LIMIT);
-    await apply();
-    cloud().refuseVolumes(null);
-    const attached = await fetch(
-      `${cloud().origin}/api/cloud/services/${APP}/volumes`,
-      {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${MOCK_MANAGED_TOKEN}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          name: "files",
-          mountPath: "/data/files",
-          sizeGb: 1,
-        }),
-      },
-    );
-    assert.equal(attached.status, 200);
-
-    assert.deepEqual(await lacksOnThePlan(), [
-      ["Production · app · FILE_STORAGE_PATH", "Folder on the volume"],
+    assert.deepEqual(await steps(), [
+      "Done",
+      "Done",
+      "Done",
+      "Done",
+      "Done",
+      "Done",
     ]);
+    const published = await publishToProduction();
+    assert.equal(published.status, 202, published.message);
+    assert.equal((await waitForJob()).status, "succeeded");
   });
 });

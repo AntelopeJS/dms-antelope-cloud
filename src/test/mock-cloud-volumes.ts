@@ -72,7 +72,14 @@ export function settingsVolumes(state: MockState, serviceId: string): object[] {
   return volume ? [{ ...volume, usedGb: null }] : [];
 }
 
-/** `GET /__mock/volumes`: the volume each service mounts, as `{ volumes: [{ serviceId, ...volume }] }`. */
+const refusalSchema = z.object({ code: z.string().min(1).nullable() });
+
+/**
+ * `GET /__mock/volumes`: the volume each service mounts, as
+ * `{ volumes: [{ serviceId, ...volume }] }`. `POST /__mock/volumes/refuse`:
+ * refuses every volume with `{ "code": "<error code>" }` and accepts them
+ * again with `{ "code": null }`.
+ */
 export const VOLUME_CONTROL_ROUTES: [
   string,
   (state: MockState, body: string) => Reply,
@@ -88,6 +95,13 @@ export const VOLUME_CONTROL_ROUTES: [
         })),
       },
     }),
+  ],
+  [
+    "POST /__mock/volumes/refuse",
+    (state, body) => {
+      state.network.volumeRefusal = refusalSchema.parse(JSON.parse(body)).code;
+      return ACCEPTED;
+    },
   ],
 ];
 
