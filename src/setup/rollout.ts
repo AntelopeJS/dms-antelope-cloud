@@ -171,7 +171,8 @@ async function applyDashboards(
  * Gives the app of each of `names` that `environments` lists the volume its
  * files go to, unless it has one. A volume AntelopeJS Cloud refuses, as past
  * a limit of the workspace's plan, is recorded as the step's failure with its
- * status and error code, and the run goes on.
+ * status and error code, and the run goes on; a refusal the page names, such
+ * as a preview's read-only settings, stops it.
  *
  * @param key The variable that points the files at a folder of it
  */
@@ -191,7 +192,10 @@ async function applyVolumes(
     );
     if (answer.kind === "ok") {
       items.push(storageItemOf(name, answer.value, key));
-    } else if (answer.kind === "refused") {
+    } else if (
+      answer.kind === "refused" &&
+      !VOLUME_REFUSALS.codes?.has(answer.code)
+    ) {
       const { status, code } = answer;
       items.push({ step: "storage", name, outcome: "failed", status, code });
     } else {

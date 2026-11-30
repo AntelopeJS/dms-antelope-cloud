@@ -74,6 +74,7 @@ const VOLUME_CEILINGS: ReadonlyMap<string, string> = new Map([
 ]);
 
 const TIER_REFUSAL = "cloud.errors.settings.tier.";
+const LIMIT_REFUSAL = "cloud.errors.limits.";
 
 /**
  * Which ceiling of the workspace's plan AntelopeJS Cloud named when it
@@ -86,7 +87,11 @@ export function volumeRefusalText(code: string | null): string | null {
   if (code.startsWith(TIER_REFUSAL)) {
     return "The workspace's plan includes no volumes: change plans, then apply the plan again.";
   }
-  return VOLUME_CEILINGS.get(code) ?? null;
+  const ceiling = VOLUME_CEILINGS.get(code);
+  if (ceiling !== undefined) return ceiling;
+  return code.startsWith(LIMIT_REFUSAL)
+    ? "A limit of the workspace's plan refuses the volume: change plans, then apply the plan again."
+    : null;
 }
 
 /** The plan's line for an app that keeps its files on its disk. */

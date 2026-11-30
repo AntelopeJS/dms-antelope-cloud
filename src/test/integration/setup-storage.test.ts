@@ -65,6 +65,19 @@ async function planNewProject(staging: boolean): Promise<void> {
   await postTo("setup", "/plan/stages", { preview: false, staging });
 }
 
+const bannerSchema = z
+  .object({
+    title: z.string(),
+    actions: z.array(z.object({ label: z.string() })),
+  })
+  .nullable();
+
+/** The title of First-run setup's banner and the labels of its actions. */
+async function banner(): Promise<[string, string[]] | null> {
+  const shown = await readRoute("setup", "/step", bannerSchema);
+  return shown && [shown.title, shown.actions.map(({ label }) => label)];
+}
+
 async function storageItem() {
   const { items } = await readRoute("setup", "/plan", itemsSchema);
   return items.find(({ label }) => label === "Storage");
@@ -210,6 +223,36 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
     assert.equal(planned, undefined);
     assert.deepEqual(storageSteps(checklist), []);
     assert.deepEqual(volumes(cloud()), [["production", "app", null]]);
+  });
+});
+
+describe("First-run setup of a project it creates whose volume AntelopeJS Cloud refuses", () => {
+  const cloud = withMockCloud();
+
+  beforeEach(newGitHubRepository);
+  afterEach(removeProjectConfig);
+
+  it("offers to apply again after a refused volume, and reads ready once a rerun attaches it", async () => {
+    await writeProjectConfig(STARTER_MODULES, STORAGE_OVERRIDES);
+    await signIn(cloud());
+    cloud().refuseVolumes(VOLUME_LIMIT);
+    await planNewProject(false);
+    await apply();
+
+    const refused = await banner();
+    cloud().refuseVolumes(null);
+    const { warning } = await apply();
+
+    assert.deepEqual(refused, [
+      "Applied, but not everything is in place",
+      ["Choose environments", "Apply again"],
+    ]);
+    assert.equal(warning, undefined);
+    assert.equal(
+      (await banner())?.[0],
+      "acme-blog is ready on AntelopeJS Cloud",
+    );
+    assert.deepEqual(volumes(cloud()), [["production", "app", MOUNT_PATH]]);
   });
 });
 
