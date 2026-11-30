@@ -74,6 +74,24 @@ describe("Publish of a DMS in a development environment to a Production that can
     assert.equal(await originBranch(repository.path, "env/production"), null);
   });
 
+  it("counts the variables Production lacks instead of naming each one", async () => {
+    await writeProjectConfig(
+      { ...MODULES, "auth-jwt": packageModule("@antelopejs/auth-jwt") },
+      {
+        MONGODB_URL: "modules.mongodb.config.url",
+        AUTH_JWT_SECRET: "modules.auth-jwt.config.secret",
+      },
+    );
+
+    const refused = await requestPublish(PRODUCTION);
+
+    assert.equal(refused.status, 409);
+    assert.match(
+      refused.refusal?.message ?? "",
+      /^Production cannot start yet: it lacks its app, its MongoDB 8\.0 and 2 variables\. Nothing was pushed\./,
+    );
+  });
+
   it("publishes once First-run setup filled Production", async function () {
     this.timeout(30_000);
     await postTo("setup", "/apply");

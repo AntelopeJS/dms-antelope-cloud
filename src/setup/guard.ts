@@ -8,7 +8,7 @@ import { SETUP_PAGE_SLUG } from "../pages/slugs";
 import {
   blocking,
   lackSentence,
-  listed,
+  lacksSummary,
   readEnvironmentLacks,
   readExpected,
 } from "./lacks";
@@ -40,7 +40,8 @@ export async function incompleteRefusal(
       : [];
   });
   if (read.kind !== "ok") return null;
-  const lacks = blocking(read.value).map(lackSentence);
+  const blocked = blocking(read.value);
+  const lacks = blocked.map(lackSentence);
   logDecision(
     lacks.length === 0
       ? `publish ${name}: allowed, it lacks nothing that stops it`
@@ -49,7 +50,7 @@ export async function incompleteRefusal(
   if (lacks.length === 0) return null;
   return environmentIncomplete(
     name,
-    `${environmentLabel(name)} cannot start yet: it lacks ${listed(lacks)}. Nothing was pushed. Open ${FIRST_RUN_SETUP} and apply the plan: it creates what is missing.`,
+    `${environmentLabel(name)} cannot start yet: it lacks ${lacksSummary(blocked)}. Nothing was pushed. Open ${FIRST_RUN_SETUP} and apply the plan: it creates what is missing.`,
     lacks,
     { label: FIRST_RUN_SETUP, to: SETUP_PAGE_SLUG },
   );

@@ -498,7 +498,7 @@ export interface EnvironmentLacks {
 }
 
 /** `a`, `a and b`, `a, b and c`. */
-export function listed(parts: readonly string[]): string {
+function listed(parts: readonly string[]): string {
   const last = parts[parts.length - 1];
   return parts.length < 2
     ? (last ?? "")
@@ -512,15 +512,24 @@ export function listed(parts: readonly string[]): string {
  */
 export function lacksText(environments: readonly EnvironmentLacks[]): string {
   return environments
-    .map(({ name, lacks }) => {
-      const parts = lacks
-        .filter(({ kind }) => kind !== "variable")
-        .map(lackSentence);
-      const variables = lacks.filter(({ kind }) => kind === "variable").length;
-      if (variables > 0) {
-        parts.push(variables === 1 ? "1 variable" : `${variables} variables`);
-      }
-      return `${environmentLabel(name)} lacks ${listed(parts)}.`;
-    })
+    .map(
+      ({ name, lacks }) =>
+        `${environmentLabel(name)} lacks ${lacksSummary(lacks)}.`,
+    )
     .join(" ");
+}
+
+/**
+ * What an environment lacks, its services and databases named and its
+ * variables counted: "its app, its MongoDB 8.0 and 5 variables".
+ */
+export function lacksSummary(lacks: readonly EnvironmentLack[]): string {
+  const parts = lacks
+    .filter(({ kind }) => kind !== "variable")
+    .map(lackSentence);
+  const variables = lacks.filter(({ kind }) => kind === "variable").length;
+  if (variables > 0) {
+    parts.push(variables === 1 ? "1 variable" : `${variables} variables`);
+  }
+  return listed(parts);
 }
