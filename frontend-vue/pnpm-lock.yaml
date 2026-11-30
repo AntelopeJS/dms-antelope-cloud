@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  vite@>=8: '>=8.3.4 <8.4.0'
+  vite@>=8: '>=8.3.4 <8.5.0'
 
 importers:
 
@@ -552,7 +552,7 @@ packages:
     resolution: {integrity: sha512-m48lskIUJGlB6qUiYhDMI8nd2ngeidz2U4nKTjqI13cFMu5rH8JeEILPkDtK9Fk/TjBA2pkj8AlbenqDaKu+ww==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
-      vite: '>=8.3.4 <8.4.0'
+      vite: '>=8.3.4 <8.5.0'
       vue: ^3.2.25 || ^3.6.0-rc.15
 
   '@vitest/expect@3.2.7':
