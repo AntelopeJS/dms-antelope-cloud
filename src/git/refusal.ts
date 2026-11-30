@@ -13,6 +13,16 @@ export type Refusal =
   | { readonly code: "promotion_running"; readonly message: string }
   | { readonly code: "no_publish_target"; readonly message: string }
   | {
+      readonly code: "environment_incomplete";
+      readonly message: string;
+      /** The environment that cannot start. */
+      readonly environment: string;
+      /** What it lacks, each in a few words. */
+      readonly lacks: readonly string[];
+      /** The page that fills it. */
+      readonly fix: { readonly label: string; readonly to: string };
+    }
+  | {
       readonly code: "invalid_input";
       readonly message: string;
       readonly field: string;
@@ -86,4 +96,18 @@ export function noPublishTarget(): Refusal {
 /** A field of the publish request is missing or out of bounds. */
 export function invalidInput(field: string, message: string): Refusal {
   return { code: "invalid_input", message, field };
+}
+
+/**
+ * The environment a publish would deploy to lacks a service, a database or a
+ * variable it needs, so what the push builds would crash or answer nothing.
+ * The refusal names each lack and the page that creates them.
+ */
+export function environmentIncomplete(
+  environment: string,
+  message: string,
+  lacks: readonly string[],
+  fix: { readonly label: string; readonly to: string },
+): Refusal {
+  return { code: "environment_incomplete", message, environment, lacks, fix };
 }

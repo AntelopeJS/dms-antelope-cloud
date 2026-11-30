@@ -499,7 +499,8 @@ export interface EnvironmentLacks {
   readonly lacks: readonly EnvironmentLack[];
 }
 
-function listed(parts: readonly string[]): string {
+/** `a`, `a and b`, `a, b and c`. */
+export function listed(parts: readonly string[]): string {
   const last = parts[parts.length - 1];
   return parts.length < 2
     ? (last ?? "")
