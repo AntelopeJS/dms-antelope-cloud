@@ -5,6 +5,7 @@ import {
 } from "@antelopejs/cloud-sdk";
 import { cloudSettings } from "../config";
 import { type ActiveConnection, isManaged } from "./current";
+import { loggedFetch } from "./logged-fetch";
 import { open } from "./seal";
 
 const CLOUD_TIMEOUT_MS = 10_000;
@@ -96,15 +97,17 @@ export interface CloudReadOptions {
   readonly signal?: AbortSignal;
 }
 
-const timedFetch: typeof fetch = (input, init) =>
-  fetch(input, { ...init, signal: AbortSignal.timeout(CLOUD_TIMEOUT_MS) });
+const timedFetch: typeof fetch = loggedFetch((input, init) =>
+  fetch(input, { ...init, signal: AbortSignal.timeout(CLOUD_TIMEOUT_MS) }),
+);
 
 function boundFetch(signal: AbortSignal): typeof fetch {
-  return (input, init) =>
+  return loggedFetch((input, init) =>
     fetch(input, {
       ...init,
       signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal,
-    });
+    }),
+  );
 }
 
 /**

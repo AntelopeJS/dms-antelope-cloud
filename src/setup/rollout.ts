@@ -1,6 +1,7 @@
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import { PROJECT_REFUSALS } from "../connection/actions";
 import { callCloud } from "../connection/cloud";
+import { logDecision } from "../log";
 import type { ActiveConnection } from "../connection/current";
 import { callOrRefuse, refuseCloud } from "../connection/refusals";
 import {
@@ -322,6 +323,7 @@ async function remainingOf(
       readEnvironmentLacks(api, projectId, id, expected),
     );
     const lacks = read.kind === "ok" ? blocking(read.value) : [];
+    logDecision(`apply ${name}: ${lacks.length} lacks that stop it remain`);
     if (lacks.length > 0) {
       items.push({
         step: "remaining",

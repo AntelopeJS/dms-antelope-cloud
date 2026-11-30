@@ -26,7 +26,8 @@ import { appAddressOf } from "../environments/address";
 import { appStorageOf } from "./storage";
 import { slugify } from "../slug";
 import { readProjectConfig } from "../variables/project-config";
-import { readEnvironmentLacks, readExpected } from "./lacks";
+import { logPlan } from "../log";
+import { blocking, readEnvironmentLacks, readExpected } from "./lacks";
 import {
   type RepositoryLink,
   type SetupFacts,
@@ -260,9 +261,13 @@ async function readLacks(
         })),
     );
   });
-  return read.kind === "ok"
-    ? { kind: "read", environments: read.value }
-    : { kind: "unread" };
+  if (read.kind !== "ok") return { kind: "unread" };
+  for (const { name, lacks } of read.value) {
+    logPlan(
+      `plan ${name}: lacks ${lacks.length}, ${blocking(lacks).length} that stop it`,
+    );
+  }
+  return { kind: "read", environments: read.value };
 }
 
 /**

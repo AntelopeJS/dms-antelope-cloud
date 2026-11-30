@@ -12,6 +12,7 @@ import {
 } from "../connection/refusals";
 import { DASHBOARD_DOCKERFILE } from "../dashboard/dockerfile";
 import { ensureDashboard } from "../dashboard/service";
+import { logDecision } from "../log";
 import { openEnvironment } from "../environments/address";
 import {
   APP_SERVICE,
@@ -74,15 +75,21 @@ async function step<T>(
   const after = needs.find((need) => run.failed.has(need));
   if (after !== undefined) {
     run.items.push({ step: name, name: run.name, outcome: "skipped", after });
+    logDecision(`apply ${run.name}: ${name} skipped, ${after} failed`);
     return;
   }
   const answer = await callCloud(run.connection, call);
   if (answer.kind === "ok") {
-    run.items.push(...itemsOf(answer.value));
+    const items = itemsOf(answer.value);
+    run.items.push(...items);
+    for (const { outcome } of items) {
+      logDecision(`apply ${run.name}: ${name} ${outcome}`);
+    }
     return;
   }
   const { status, code } = answerOf(answer);
   if (answer.kind === "revoked" || status === null) {
+    logDecision(`apply ${run.name}: ${name} stopped, no usable answer`);
     throw await refuseCloud(run.connection._id, answer, UNKNOWN_ENVIRONMENT);
   }
   run.failed.add(name);
@@ -93,6 +100,9 @@ async function step<T>(
     status,
     code,
   });
+  logDecision(
+    `apply ${run.name}: ${name} failed, AntelopeJS Cloud answered ${[status, code].filter((part) => part !== null).join(" ")}`,
+  );
 }
 
 async function ensureApp(

@@ -25,6 +25,7 @@ import {
 } from "../connection/refusals";
 import { readPublishedRepository } from "../connection/repository";
 import { connections } from "../connection/store";
+import { logDecision } from "../log";
 import { defaultBranch } from "../environments/pipeline";
 import { failuresOf } from "./items";
 import {
@@ -246,6 +247,9 @@ export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
     await model.markRepositoryNotVisible(tenantId, false);
   }
   const { projectId } = project;
+  logDecision(
+    `apply: project ${projectId} ${project.outcome}, ${servicesPlanOf(draft, isManaged(connection))} its services, stages ${(stored?.environments ?? []).join(" ") || "none"}`,
+  );
   const rollout = await applyRollout(
     connection,
     projectId,
@@ -267,5 +271,8 @@ export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
     })),
   );
   await announceProject(tenantId);
+  logDecision(
+    `apply: ${rollout.items.length} steps, ${failuresOf(rollout.items).length} failed`,
+  );
   return [project, repository, ...rollout.items];
 }

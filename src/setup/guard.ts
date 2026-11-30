@@ -1,5 +1,6 @@
 import { readCloud } from "../connection/cloud";
 import { isManaged, readConnection } from "../connection/current";
+import { logDecision } from "../log";
 import { readPublishedRepository } from "../connection/repository";
 import { environmentLabel } from "../environments/pipeline";
 import { environmentIncomplete, type Refusal } from "../git/refusal";
@@ -40,6 +41,11 @@ export async function incompleteRefusal(
   });
   if (read.kind !== "ok") return null;
   const lacks = blocking(read.value).map(lackSentence);
+  logDecision(
+    lacks.length === 0
+      ? `publish ${name}: allowed, it lacks nothing that stops it`
+      : `publish ${name}: refused, it lacks ${lacks.length} that stop it`,
+  );
   if (lacks.length === 0) return null;
   return environmentIncomplete(
     name,
