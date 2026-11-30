@@ -16,6 +16,17 @@ import type { ResourcesRead } from "./read";
 type Environment = Extract<ResourcesRead, { kind: "ok" }>;
 
 /**
+ * A need Cloud cannot provide. `alternative` is the module and resource Cloud
+ * offers in its place; older Cloud APIs and SDK versions do not send it.
+ */
+export type UnprovidedNeed = UnprovidedResource & {
+  readonly alternative?: {
+    readonly module: string;
+    readonly resource: string;
+  };
+};
+
+/**
  * One resource card: a database that runs on the environment, one the plan
  * creates, or a need AntelopeJS Cloud cannot provide.
  */
@@ -23,7 +34,7 @@ export type ResourceCard =
   | { state: "running"; resource: EnvironmentResource }
   | { state: "planned"; planned: PlannedResource }
   | { state: "refused"; planned: PlannedResource }
-  | { state: "unprovided"; need: UnprovidedResource };
+  | { state: "unprovided"; need: UnprovidedNeed };
 
 interface CardPresentation {
   readonly label: string;
@@ -60,6 +71,15 @@ const UNPROVIDED_REASONS = {
   UnprovidedResource["reason"],
   { readonly label: string; readonly text: string }
 >;
+
+/** The sentence below an unprovided card's title: Cloud's alternative when it names one. */
+export function unprovidedText(need: UnprovidedNeed): string {
+  if (need.reason === "not_offered" && need.alternative) {
+    const { resource, module } = need.alternative;
+    return `${need.resource} is not available on AntelopeJS Cloud. Use ${resource} (${module}) instead.`;
+  }
+  return UNPROVIDED_REASONS[need.reason].text;
+}
 
 const MODE_TEXTS = { single: "single node", ha: "high availability" } as const;
 
@@ -129,7 +149,7 @@ function cardFigures(card: ResourceCard): CardFigures {
   return {
     title: card.need.resource,
     state: reason.label,
-    details: { description: reason.text, readout },
+    details: { description: unprovidedText(card.need), readout },
   };
 }
 
