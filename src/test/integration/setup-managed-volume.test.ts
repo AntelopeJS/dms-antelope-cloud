@@ -11,7 +11,11 @@ import {
   withEmptyProduction,
 } from "../helpers/managed-production";
 import { readRoute } from "../helpers/pages";
-import { PUBLISH_REQUEST, requestPublish } from "../helpers/publishing";
+import {
+  PUBLISH_REQUEST,
+  requestPublish,
+  waitForJob,
+} from "../helpers/publishing";
 import type { MockCloud } from "../mock-cloud";
 import { MOCK_MANAGED_TOKEN } from "../mock-cloud-managed";
 
@@ -158,5 +162,6 @@ describe("First-run setup of a managed project whose app AntelopeJS Cloud refuse
     ]);
     const published = await publishToProduction();
     assert.equal(published.status, 202, published.message);
+    assert.equal((await waitForJob()).status, "succeeded");
   });
 });
