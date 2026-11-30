@@ -155,8 +155,11 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
     );
   });
 
-  for (const refusal of [VOLUME_LIMIT, TIER_REFUSAL]) {
-    it(`goes on when the workspace's plan refuses the volume with ${refusal}, and says its files are not kept across deployments`, async () => {
+  for (const [refusal, ceiling] of [
+    [VOLUME_LIMIT, /workspace holds as many volumes as its plan allows/],
+    [TIER_REFUSAL, /plan includes no volumes/],
+  ] as const) {
+    it(`records the volume step as failed when AntelopeJS Cloud refuses it with ${refusal}, names the ceiling, and goes on`, async () => {
       await writeProjectConfig(STARTER_MODULES, STORAGE_OVERRIDES);
       await signIn(cloud());
       cloud().refuseVolumes(refusal);
@@ -168,14 +171,12 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
         {
           step: "storage",
           name: "production",
-          outcome: "not_on_plan",
-          key: "FILE_STORAGE_PATH",
+          outcome: "failed",
+          status: 409,
+          code: refusal,
         },
       ]);
-      assert.match(
-        warning ?? "",
-        /The app of Production has no volume for its files: your plan includes no more\. It starts on its own disk, so its files are not kept across deployments/,
-      );
+      assert.match(warning ?? "", ceiling);
       assert.deepEqual(volumes(cloud()), [["production", "app", null]]);
     });
   }

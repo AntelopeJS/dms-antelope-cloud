@@ -4,7 +4,7 @@ import { environmentLabel } from "../environments/pipeline";
 import type { StorageItem } from "./rollout";
 import { FILES_VOLUME } from "./volume";
 
-/** The module that keeps the files a project stores on its app's own disk. */
+/** The module that keeps the files a project stores in a folder of its app. */
 export const FILE_STORAGE_PACKAGE = "@antelopejs/file-storage-local";
 
 /**
@@ -50,41 +50,43 @@ function targetOf(key: string | null): string {
   return key ?? `the storagePath of ${FILE_STORAGE_PACKAGE}`;
 }
 
-/**
- * What an applied plan says of an environment whose app got no volume: its
- * plan holds no more (`not_on_plan`), or it runs no app service or several,
- * so none can be told to be the app (`not_one_app`).
- */
-function noVolumeNote(
-  environment: string,
-  outcome: "not_on_plan" | "not_one_app",
-  key: string | null,
-): string {
-  const target = targetOf(key);
-  return outcome === "not_on_plan"
-    ? `The app of ${environment} has no volume for its files: your plan includes no more. It starts on its own disk, so its files are not kept across deployments. Free a volume or change plans, then apply the plan again to give it one.`
-    : `${environment} runs no app service or several, so no app got a volume for its files. Add a volume to its app in the service settings on AntelopeJS Cloud, then set ${target} to a folder on it.`;
-}
-
-/**
- * What the page says once the last apply could give the app of these
- * environments no volume: it starts on its own disk and loses its files at
- * each deployment.
- */
-export function noVolumeNotes(environments: readonly string[]): string[] {
-  return environments.map((name) =>
-    noVolumeNote(environmentLabel(name), "not_on_plan", null),
-  );
-}
-
 /** What an applied plan says of the volumes it could not give, in sentences. */
 export function notesOf(items: readonly StorageItem[]): string[] {
   return items.flatMap((item) => {
     if (item.outcome === "no_variable") return [NO_VARIABLE];
-    return item.outcome === "not_on_plan" || item.outcome === "not_one_app"
-      ? [noVolumeNote(environmentLabel(item.name), item.outcome, item.key)]
+    return item.outcome === "not_one_app"
+      ? [
+          `${environmentLabel(item.name)} runs no app service or several, so no app got a volume for its files. Add a volume to its app in the service settings on AntelopeJS Cloud, then set ${targetOf(item.key)} to a folder on it.`,
+        ]
       : [];
   });
+}
+
+const VOLUME_CEILINGS: ReadonlyMap<string, string> = new Map([
+  [
+    "cloud.errors.limits.volumes_per_workspace",
+    "The workspace holds as many volumes as its plan allows: free one in AntelopeJS Cloud or change plans, then apply the plan again.",
+  ],
+  [
+    "cloud.errors.limits.volume_size_bytes",
+    "The workspace's plan allows no volume of that size: change plans, then apply the plan again.",
+  ],
+]);
+
+const TIER_REFUSAL = "cloud.errors.settings.tier.";
+
+/**
+ * Which ceiling of the workspace's plan AntelopeJS Cloud named when it
+ * refused the app's volume with `code`, in a sentence; `null` when it named
+ * none. The app cannot start without the volume: AntelopeJS Cloud runs it on
+ * a read-only root filesystem.
+ */
+export function volumeRefusalText(code: string | null): string | null {
+  if (code === null) return null;
+  if (code.startsWith(TIER_REFUSAL)) {
+    return "The workspace's plan includes no volumes: change plans, then apply the plan again.";
+  }
+  return VOLUME_CEILINGS.get(code) ?? null;
 }
 
 /** The plan's line for an app that keeps its files on its disk. */

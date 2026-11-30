@@ -27,7 +27,7 @@ import { readPublishedRepository } from "../connection/repository";
 import { connections } from "../connection/store";
 import { logDecision } from "../log";
 import { defaultBranch } from "../environments/pipeline";
-import { failuresOf, volumeRefusedOn } from "./items";
+import { failuresOf } from "./items";
 import {
   applyRollout,
   type RolloutItem,
@@ -301,7 +301,6 @@ async function applyOnce(tenantId: string): Promise<ApplyItem[]> {
       status,
       code,
     })),
-    volumeRefusedOn(rollout.items),
   );
   await announceProject(tenantId);
   logDecision(

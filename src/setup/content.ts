@@ -33,13 +33,7 @@ import {
   type StepStatus,
 } from "./steps";
 import { servicesPlanOf } from "./rollout";
-import {
-  type AppStorage,
-  noVolumeNotes,
-  notesOf,
-  plannedNotes,
-  storageItem,
-} from "./storage";
+import { type AppStorage, notesOf, plannedNotes, storageItem } from "./storage";
 import type { ExtraStage } from "./store";
 
 /** The routes of the First-run setup page, relative to it. */
@@ -139,23 +133,28 @@ const PROJECT_STEP: BannerContent = {
   ],
 };
 
+const CHOOSE_STAGES: BannerButtonAction = {
+  label: "Choose environments",
+  icon: "i-ph-stack",
+  color: "neutral",
+  target: post(SETUP_ROUTES.planStages, "Environments planned"),
+  confirm: { from: setupRoute(SETUP_ROUTES.stagesDialog) },
+};
+
 const PLAN_STEP: BannerContent = {
   tone: "primary",
   icon: "i-ph-list-checks",
   title: "Review the plan, then apply it",
   description:
     "Production comes with the project. Add the stages a version goes through before it, then apply.",
-  actions: [
-    {
-      label: "Choose environments",
-      icon: "i-ph-stack",
-      color: "neutral",
-      target: post(SETUP_ROUTES.planStages, "Environments planned"),
-      confirm: { from: setupRoute(SETUP_ROUTES.stagesDialog) },
-    },
-    APPLY,
-  ],
+  actions: [CHOOSE_STAGES, APPLY],
 };
+
+/** The plan's two actions once it was applied and AntelopeJS Cloud still lacks some of it. */
+const UNFINISHED_ACTIONS: BannerButtonAction[] = [
+  CHOOSE_STAGES,
+  { ...APPLY, label: "Apply again" },
+];
 
 /**
  * The plan step after an apply stopped because AntelopeJS Cloud cannot see
@@ -239,16 +238,13 @@ interface Planned {
   readonly storage: AppStorage | null;
 }
 
-function unreachedOf(
-  { address, dashboard, storage }: Planned,
-  noVolume: readonly string[],
-): Unreached {
+function unreachedOf({ address, dashboard, storage }: Planned): Unreached {
   return {
     unopened:
       address === null || address.kind === "public" ? undefined : address.kind,
     dashboardPort:
       dashboard?.kind === "port_out_of_range" ? dashboard.port : undefined,
-    storageNotes: [...plannedNotes(storage), ...noVolumeNotes(noVolume)],
+    storageNotes: plannedNotes(storage),
   };
 }
 
@@ -264,15 +260,13 @@ function readyText({ address, dashboard }: Planned): string {
 function doneStep(
   slug: string,
   notOnPlan: readonly ExtraStage[],
-  noVolume: readonly string[],
   planned: Planned,
 ): BannerContent {
   return {
     tone: "success",
     icon: "i-ph-check-circle",
     title: `${slug} is ready on AntelopeJS Cloud`,
-    description:
-      leftOut(notOnPlan, unreachedOf(planned, noVolume)) ?? readyText(planned),
+    description: leftOut(notOnPlan, unreachedOf(planned)) ?? readyText(planned),
     actions: [{ label: "Open Overview", to: modulePageSlug("overview") }],
   };
 }
@@ -365,13 +359,12 @@ export function stepBanner({
       ? repositoryNotVisibleStep(
           facts.repository.remote?.label ?? "this repository",
         )
-      : (unfinishedStep(facts, setup, PLAN_STEP.actions) ?? PLAN_STEP);
+      : (unfinishedStep(facts, setup, UNFINISHED_ACTIONS) ?? PLAN_STEP);
   }
   if (step === "done" && facts.project) {
     return doneStep(
       facts.project.slug,
       setup?.notOnPlan ?? [],
-      setup?.noVolume ?? [],
       plannedOf({ facts, setup }),
     );
   }

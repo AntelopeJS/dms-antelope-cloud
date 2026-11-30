@@ -32,7 +32,7 @@ export type StorageItem =
   | {
       step: "storage";
       name: string;
-      outcome: "not_on_plan" | "not_one_app";
+      outcome: "not_one_app";
       key: string | null;
     }
   | { step: "storage"; outcome: "no_variable" };
@@ -208,14 +208,5 @@ export function storageItemsOf(items: readonly ApplyItem[]): StorageItem[] {
       item.step === "storage" &&
       item.outcome !== "failed" &&
       item.outcome !== "skipped",
-  );
-}
-
-/** The environments whose app the workspace's plan gave no volume, among `items`. */
-export function volumeRefusedOn(items: readonly ApplyItem[]): string[] {
-  return items.flatMap((item) =>
-    item.step === "storage" && item.outcome === "not_on_plan"
-      ? [item.name]
-      : [],
   );
 }

@@ -32,6 +32,8 @@ const DEVELOPMENT_ID = "env-development";
 const PRODUCTION_ID = "env-production";
 const SETUP = "/modules/antelope-cloud/setup";
 const READY = "acme-shop is ready on AntelopeJS Cloud";
+const UNFINISHED = "Applied, but not everything is in place";
+const VOLUME_LIMIT = "cloud.errors.limits.volumes_per_workspace";
 
 /**
  * The project Cloud makes for a DMS, as `POST /__mock/environments` takes it:
@@ -146,6 +148,64 @@ async function expectProductionPlan(tab) {
 }
 
 /**
+ * Applies the plan from the button of First-run setup's banner named `label`,
+ * and lands on the Overview.
+ *
+ * @param {Page} page The owner's page
+ * @param {string} label The banner's button
+ * @returns {Promise<void>}
+ */
+async function applyFrom(page, label) {
+  await page.getByRole("button", { name: label }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Apply plan" })
+    .click();
+  await expect(page).toHaveURL(/\/modules\/antelope-cloud\/overview$/u);
+}
+
+/**
+ * Expects every step of First-run setup to read Done, and the project ready.
+ *
+ * @param {Ctx} ctx The journey's context
+ * @param {Page} page The owner's page
+ * @returns {Promise<void>}
+ */
+async function expectReady(ctx, page) {
+  await page.goto(dashboardUrl(ctx, SETUP));
+  for (const label of SETUP_STEPS) {
+    await expect(valueOf(page, label)).toContainText(/Done|Applied|ready/);
+  }
+  await expect(valueOf(page, "6 · Done")).toContainText(READY);
+  await expect(
+    page.locator('[data-slot="title"]', { hasText: READY }),
+  ).toBeVisible();
+}
+
+/**
+ * Runs `body` on the backend of a development environment whose managed
+ * project the mock holds, with the run's playground read as the starter.
+ *
+ * @param {Ctx} ctx The journey's context
+ * @param {(tab: import("../support.mjs").Tab) => Promise<void>} body The journey's steps
+ * @returns {Promise<void>}
+ */
+async function onManagedProject(ctx, body) {
+  const tab = await ownerTab(ctx);
+  await tab.page.setViewportSize(TALL_VIEWPORT);
+  const { MOCK_MANAGED_PROJECT_ID, MOCK_MANAGED_TOKEN } = await managedMock();
+  await seedManagedProject();
+  await withBackendEnvironment(
+    ctx,
+    {
+      ANTELOPE_CLOUD_TOKEN: MOCK_MANAGED_TOKEN,
+      ANTELOPE_CLOUD_PROJECT_ID: MOCK_MANAGED_PROJECT_ID,
+    },
+    () => asStarter(ctx, () => body(tab), { managed: true }),
+  );
+}
+
+/**
  * Applies the plan and expects the services and the database created in
  * Production, and no write to Development.
  *
@@ -153,12 +213,7 @@ async function expectProductionPlan(tab) {
  * @returns {Promise<void>}
  */
 async function applyPlan(page) {
-  await page.getByRole("button", { name: "Apply plan" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Apply plan" })
-    .click();
-  await expect(page).toHaveURL(/\/modules\/antelope-cloud\/overview$/u);
+  await applyFrom(page, "Apply plan");
   const requests = await mockRequests();
   const production = `/projects/${PROJECT}/environments/${PRODUCTION_ID}/`;
   expect(
@@ -209,69 +264,87 @@ export const journeys = [
       "the owner fills the empty Production of a project Cloud made for a DMS, and nothing reads ready before Cloud holds it",
     entryPoint: SETUP,
     async run(ctx) {
-      const tab = await ownerTab(ctx);
-      const { page } = tab;
-      await page.setViewportSize(TALL_VIEWPORT);
-      const { MOCK_MANAGED_PROJECT_ID, MOCK_MANAGED_TOKEN } =
-        await managedMock();
-      await seedManagedProject();
-
-      await withBackendEnvironment(
-        ctx,
-        {
-          ANTELOPE_CLOUD_TOKEN: MOCK_MANAGED_TOKEN,
-          ANTELOPE_CLOUD_PROJECT_ID: MOCK_MANAGED_PROJECT_ID,
-        },
-        () =>
-          asStarter(
-            ctx,
-            async () => {
-              await step(
-                ctx,
-                "the plan lists the app, the dashboard, the database and the variables Production lacks, and nothing of Development or of this module",
-                () => expectProductionPlan(tab),
-              );
-              await step(
-                ctx,
-                "applying the plan creates all of it in Production and writes nothing to Development",
-                () => applyPlan(page),
-              );
-              await step(
-                ctx,
-                "First-run setup reads every step Done, and ready, only now that Cloud holds it all",
-                async () => {
-                  await page.goto(dashboardUrl(ctx, SETUP));
-                  for (const label of SETUP_STEPS) {
-                    await expect(valueOf(page, label)).toContainText(
-                      /Done|Applied|ready/,
-                    );
-                  }
-                  await expect(valueOf(page, "6 · Done")).toContainText(READY);
-                  await expect(
-                    page.locator('[data-slot="title"]', { hasText: READY }),
-                  ).toBeVisible();
-                },
-              );
-              await step(
-                ctx,
-                "Resources shows the MongoDB of Production running",
-                async () => {
-                  await openPage(page, "Resources");
-                  await page.getByRole("link", { name: /^production/ }).click();
-                  await expect(
-                    page.getByRole("link", { name: /MongoDB/ }),
-                  ).toContainText("Running");
-                },
-              );
-              await step(
-                ctx,
-                "Variables lists no ANTELOPE_CLOUD_* for Production, and Production holds what its app and dashboard start on",
-                () => expectProductionVariables(page),
-              );
-            },
-            { managed: true },
-          ),
-      );
+      await onManagedProject(ctx, async (tab) => {
+        const { page } = tab;
+        await step(
+          ctx,
+          "the plan lists the app, the dashboard, the database and the variables Production lacks, and nothing of Development or of this module",
+          () => expectProductionPlan(tab),
+        );
+        await step(
+          ctx,
+          "applying the plan creates all of it in Production and writes nothing to Development",
+          () => applyPlan(page),
+        );
+        await step(
+          ctx,
+          "First-run setup reads every step Done, and ready, only now that Cloud holds it all",
+          () => expectReady(ctx, page),
+        );
+        await step(
+          ctx,
+          "Resources shows the MongoDB of Production running",
+          async () => {
+            await openPage(page, "Resources");
+            await page.getByRole("link", { name: /^production/ }).click();
+            await expect(
+              page.getByRole("link", { name: /MongoDB/ }),
+            ).toContainText("Running");
+          },
+        );
+        await step(
+          ctx,
+          "Variables lists no ANTELOPE_CLOUD_* for Production, and Production holds what its app and dashboard start on",
+          () => expectProductionVariables(page),
+        );
+      });
+    },
+  },
+  {
+    id: "managed-refused-volume",
+    title:
+      "the owner applies the plan while Cloud refuses Production's volume at the workspace's ceiling, then applies again once one is free",
+    entryPoint: SETUP,
+    async run(ctx) {
+      await onManagedProject(ctx, async (tab) => {
+        const { page } = tab;
+        await step(
+          ctx,
+          "applying the plan while Cloud refuses the volume names the ceiling, and First-run setup does not read ready",
+          async () => {
+            await mock("volumes/refuse", { code: VOLUME_LIMIT });
+            await expectProductionPlan(tab);
+            await applyFrom(page, "Apply plan");
+            await page.goto(dashboardUrl(ctx, SETUP));
+            await expect(
+              page.locator('[data-slot="title"]', { hasText: UNFINISHED }),
+            ).toBeVisible();
+            await expect(
+              page.getByText(
+                /workspace holds as many volumes as its plan allows/,
+              ),
+            ).toBeVisible();
+            await expect(valueOf(page, "6 · Done")).not.toContainText(READY);
+            await expect(
+              valueOf(page, "Production · App volume"),
+            ).toContainText("To attach");
+            await expect(
+              valueOf(page, "Production · app · FILE_STORAGE_PATH"),
+            ).toContainText("Folder on the volume");
+          },
+        );
+        await step(
+          ctx,
+          "applying again once the workspace has room attaches the volume, points the app's files at it and reads ready",
+          async () => {
+            await mock("volumes/refuse", { code: null });
+            await applyFrom(page, "Apply again");
+            await expectReady(ctx, page);
+            const held = await heldByService();
+            expect(held.app.get("FILE_STORAGE_PATH")).toBe(MOUNT_PATH);
+          },
+        );
+      });
     },
   },
 ];
