@@ -54,6 +54,18 @@ function projectPath(): string {
 }
 
 /**
+ * Removes a folder a git child of the module may still be writing into: a
+ * late ref or lock file makes the first `rmdir` fail with ENOTEMPTY, so the
+ * removal retries until the child's writes stop.
+ */
+const REMOVE_OPTIONS = {
+  recursive: true,
+  force: true,
+  maxRetries: 20,
+  retryDelay: 100,
+} as const;
+
+/**
  * Empties the module's repository folder, or the folder `path`, and what lies
  * next to it, and answers their paths. The folder is left as a plain folder,
  * no repository.
@@ -69,7 +81,7 @@ export async function emptyProject(
   };
   await Promise.all(
     [path, repository.origin, repository.other, join(root, ".git")].map(
-      (folder) => rm(folder, { recursive: true, force: true }),
+      (folder) => rm(folder, REMOVE_OPTIONS),
     ),
   );
   await mkdir(path, { recursive: true });
