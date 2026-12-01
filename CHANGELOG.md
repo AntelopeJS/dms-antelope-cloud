@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.1.3
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.1.2...v0.1.3)
+
+### 🚀 Enhancements
+
+- **resources:** Name the alternative Cloud offers for an unavailable resource ([#104](https://github.com/AntelopeJS/dms-antelope-cloud/pull/104))
+
+### 🩹 Fixes
+
+- **test:** Retry the temporary repository removal so it cannot race a git child ([#106](https://github.com/AntelopeJS/dms-antelope-cloud/pull/106))
+
+### 📖 Documentation
+
+- Rewrite the README to the module layout and move the guide to docs/ ([#103](https://github.com/AntelopeJS/dms-antelope-cloud/pull/103))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#102](https://github.com/AntelopeJS/dms-antelope-cloud/pull/102))
+- **deps:** Update the AntelopeJS module locks ([#105](https://github.com/AntelopeJS/dms-antelope-cloud/pull/105))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.1.2
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.1.1...v0.1.2)
