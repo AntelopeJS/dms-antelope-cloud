@@ -48,3 +48,17 @@ await test("a changelog is not scanned while any other tracked file is", () => {
     ["README.md", "docs/CHANGELOG.md"],
   );
 });
+
+await test("the generated modules block is skipped and the lines after it keep their numbers", () => {
+  assert.deepEqual(
+    found(
+      [
+        "<!-- antelopejs-dms-modules:start -->",
+        "| Publishes a project to Antelope Cloud |",
+        "<!-- antelopejs-dms-modules:end -->",
+        "Antelope Cloud",
+      ].join("\n"),
+    ),
+    [[4, "Antelope Cloud"]],
+  );
+});
