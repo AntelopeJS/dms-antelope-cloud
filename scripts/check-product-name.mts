@@ -28,11 +28,18 @@ export interface RetiredName {
   text: string;
 }
 
+/** The README block that `antelopejs-sync` generates from the tooling package, whose text this repository cannot edit. */
+const GENERATED_BLOCK =
+  /<!-- antelopejs-dms-modules:start -->[\s\S]*?<!-- antelopejs-dms-modules:end -->/g;
+
 /** Every place `content` names the product by its retired name instead of "AntelopeJS Cloud". */
 export function findRetiredNames(path: string, content: string): RetiredName[] {
-  return [...content.matchAll(RETIRED_NAME)].map((match) => ({
+  const scanned = content.replace(GENERATED_BLOCK, (block) =>
+    block.replace(/[^\n]/g, " "),
+  );
+  return [...scanned.matchAll(RETIRED_NAME)].map((match) => ({
     path,
-    line: content.slice(0, match.index).split("\n").length,
+    line: scanned.slice(0, match.index).split("\n").length,
     text: match[0],
   }));
 }
