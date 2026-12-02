@@ -9,22 +9,22 @@ importers:
   .:
     dependencies:
       '@antelopejs/cloud-sdk':
-        specifier: '>=0.1.9 <0.2.0'
+        specifier: ~0.1.9
         version: 0.1.9
       '@antelopejs/interface-api':
-        specifier: '>=0.3.4 <0.4.0'
+        specifier: ~0.3.4
         version: 0.3.5(@antelopejs/interface-core@0.5.3)
       '@antelopejs/interface-core':
-        specifier: '>=0.5.3 <0.6.0'
+        specifier: ~0.5.3
         version: 0.5.3
       '@antelopejs/interface-database':
-        specifier: '>=0.4.5 <0.5.0'
+        specifier: ~0.4.5
         version: 0.4.5(@antelopejs/interface-core@0.5.3)
       '@antelopejs/interface-database-decorators':
-        specifier: '>=0.5.4 <0.6.0'
+        specifier: ~0.5.4
         version: 0.5.4(@antelopejs/interface-api@0.3.5(@antelopejs/interface-core@0.5.3))(@antelopejs/interface-core@0.5.3)(@antelopejs/interface-database@0.4.5(@antelopejs/interface-core@0.5.3))
       '@antelopejs/interface-dms':
-        specifier: '>=0.17.4 <0.18.0'
+        specifier: ~0.17.4
         version: 0.17.4(39dd1d4b2e5a76bc58e69ad778945466)
       zod:
         specifier: ^3.25.0
@@ -34,13 +34,13 @@ importers:
         specifier: ~1.25.0
         version: 1.25.0(mocha@11.8.0)
       '@antelopejs/dms':
-        specifier: ^0.25.7
+        specifier: ~0.25.7
         version: 0.25.7(@antelopejs/core@1.25.0(mocha@11.8.0))(@playwright/test@1.65.1)(bare-buffer@3.7.3)(typescript@6.0.3)
       '@antelopejs/dms-frontend':
-        specifier: ^0.11.16
+        specifier: ~0.11.16
         version: 0.11.16(@antelopejs/core@1.25.0(mocha@11.8.0))
       '@antelopejs/tooling-configs':
-        specifier: ^0.10.15
+        specifier: ~0.10.15
         version: 0.10.19(knip@6.48.0)(oxfmt@0.80.0)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))(playwright-core@1.65.1)
       '@playwright/test':
         specifier: ~1.65.1
