@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.1.4
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.1.3...v0.1.4)
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#108](https://github.com/AntelopeJS/dms-antelope-cloud/pull/108))
+- **deps:** Update the AntelopeJS module locks ([#109](https://github.com/AntelopeJS/dms-antelope-cloud/pull/109))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.19 ([#95](https://github.com/AntelopeJS/dms-antelope-cloud/pull/95))
+- **deps:** Update antelopejs packages ([#107](https://github.com/AntelopeJS/dms-antelope-cloud/pull/107))
+
 ## v0.1.3
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.1.2...v0.1.3)
