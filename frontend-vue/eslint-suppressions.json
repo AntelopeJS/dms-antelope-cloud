@@ -1,0 +1,35 @@
+{
+  "app/components/ChangedFiles.vue": {
+    "dms/no-off-scale-text": {
+      "count": 6
+    }
+  },
+  "app/components/DashboardEnvironments.vue": {
+    "dms/no-off-scale-text": {
+      "count": 1
+    },
+    "dms/no-raw-control": {
+      "count": 1
+    }
+  },
+  "app/components/PublishChipIcon.vue": {
+    "dms/no-off-scale-text": {
+      "count": 1
+    }
+  },
+  "app/components/PublishForm.vue": {
+    "dms/no-off-scale-text": {
+      "count": 3
+    }
+  },
+  "app/components/PublishPopover.vue": {
+    "dms/no-off-scale-text": {
+      "count": 1
+    }
+  },
+  "app/components/PublishRoute.vue": {
+    "dms/no-off-scale-text": {
+      "count": 7
+    }
+  }
+}
