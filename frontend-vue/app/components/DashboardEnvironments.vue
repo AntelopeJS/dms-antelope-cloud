@@ -89,7 +89,7 @@ const message = computed(() => {
 						:to="environment.url"
 						target="_blank"
 						rel="noopener"
-						class="text-muted min-w-0 truncate text-xs"
+						class="text-muted min-w-0 truncate text-xs font-normal"
 						data-testid="whats-live-url"
 					>
 						{{ environment.url.replace(/^https?:\/\//, '') }}
