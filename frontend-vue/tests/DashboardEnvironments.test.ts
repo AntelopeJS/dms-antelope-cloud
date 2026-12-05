@@ -61,6 +61,12 @@ describe('DashboardEnvironments', () => {
 		expect(
 			wrapper.find('[data-testid="whats-live-deployments"]').attributes('href'),
 		).toBe(PROPS.deploymentsUrl)
+		expect(
+			wrapper.find('[data-testid="whats-live-url"]').attributes(),
+		).toMatchObject({
+			href: 'https://preview.acme-shop.example.test',
+			target: '_blank',
+		})
 	})
 
 	it('reads its route again every 15 seconds', () => {

@@ -94,13 +94,11 @@ const MARK_TONES: Record<StepState, string> = {
 						/>
 						<UIcon v-else :name="stepIcon(step)" class="size-3.5" />
 					</span>
-					<span class="min-w-0 text-[12.5px] leading-tight">
+					<span class="min-w-0 text-xs leading-tight">
 						<b class="text-highlighted block truncate font-semibold">
 							{{ step.title }}
 						</b>
-						<small
-							class="text-dimmed mt-0.5 block truncate font-mono text-[10.5px]"
-						>
+						<small class="text-dimmed text-2xs mt-0.5 block truncate font-mono">
 							{{ step.detail }}
 						</small>
 					</span>
@@ -134,11 +132,11 @@ const MARK_TONES: Record<StepState, string> = {
 						/>
 						<UIcon v-else :name="cloudIcon(step)" class="size-3.5" />
 					</span>
-					<span class="min-w-0 text-[12.5px] leading-tight">
+					<span class="min-w-0 text-xs leading-tight">
 						<b class="text-highlighted block truncate font-semibold">
 							{{ step.title }}
 						</b>
-						<small class="text-dimmed mt-0.5 block truncate text-[10.5px]">
+						<small class="text-dimmed text-2xs mt-0.5 block truncate">
 							{{ step.detail }}
 						</small>
 					</span>
@@ -165,7 +163,7 @@ const MARK_TONES: Record<StepState, string> = {
 				<p class="m-0">{{ cloudFailure.visitors }}</p>
 				<DmsLink
 					:to="cloudFailure.url"
-					class="text-primary mt-1 inline-flex items-center gap-1 text-[12.5px] font-medium"
+					class="text-primary mt-1 inline-flex items-center gap-1 text-xs font-medium"
 					data-testid="route-cloud-deployment"
 				>
 					View deployment
@@ -174,7 +172,7 @@ const MARK_TONES: Record<StepState, string> = {
 				<DmsLink
 					v-if="cloudFailure.buildLogUrl"
 					:to="cloudFailure.buildLogUrl"
-					class="text-primary mt-1 ml-4 inline-flex items-center gap-1 text-[12.5px] font-medium"
+					class="text-primary mt-1 ml-4 inline-flex items-center gap-1 text-xs font-medium"
 					data-testid="route-cloud-build-log"
 				>
 					Build log
@@ -214,7 +212,7 @@ const MARK_TONES: Record<StepState, string> = {
 
 		<pre
 			v-if="log && log.log"
-			class="border-default bg-elevated text-toned m-0 max-h-60 max-w-full min-w-0 overflow-auto rounded-md border px-3 py-2.5 font-mono text-[11.5px] leading-relaxed whitespace-pre"
+			class="border-default bg-elevated text-toned m-0 max-h-60 max-w-full min-w-0 overflow-auto rounded-md border px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre"
 			:class="{ 'border-error/40 text-error': isFailed }"
 			data-testid="route-log"
 			>{{ log.log }}</pre>

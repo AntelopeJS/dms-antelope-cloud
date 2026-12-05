@@ -75,7 +75,8 @@
     "backend-shard:test": "node --test scripts/backend-shard.test.mts",
     "e2e": "pnpm build:test && playwright test -c e2e",
     "leaks": "node scripts/check-leaks.mts",
-    "leaks:test": "node --test scripts/check-leaks.test.mts"
+    "leaks:test": "node --test scripts/check-leaks.test.mts",
+    "lint:design": "pnpm --dir frontend-vue exec eslint ."
   },
   "dependencies": {
     "@antelopejs/cloud-sdk": "~0.1.9",
