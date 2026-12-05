@@ -136,6 +136,14 @@ const DmsLink = defineComponent({
 			h('a', { href: props.to }, slots.default?.()),
 })
 
+const ULink = defineComponent({
+	props: { to: { type: String, default: '' } },
+	setup:
+		(props, { slots }) =>
+		() =>
+			h('a', { href: props.to }, slots.default?.()),
+})
+
 config.global.components = {
 	UIcon,
 	UBadge,
@@ -147,4 +155,5 @@ config.global.components = {
 	URadioGroup,
 	UModal,
 	DmsLink,
+	ULink,
 }

@@ -10,5 +10,5 @@ export default [
 		languageOptions: { parserOptions: { parser: ts.parser } },
 	},
 	{ files: ['**/*.ts'], languageOptions: { parser: ts.parser } },
-	dms.configs.recommended,
+	...dms.configs.recommended,
 ]

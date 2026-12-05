@@ -96,7 +96,7 @@ const fileCountLabel = computed(
 				/>
 				<b class="text-highlighted font-semibold">{{ fileCountLabel }}</b>
 				<span
-					class="ml-auto flex shrink-0 gap-2 font-mono text-[11.5px] font-semibold"
+					class="ml-auto flex shrink-0 gap-2 font-mono text-xs font-semibold"
 				>
 					<span class="text-success">+{{ lines.additions }}</span>
 					<span class="text-error">−{{ lines.deletions }}</span>
@@ -123,27 +123,27 @@ const fileCountLabel = computed(
 						class="border-default flex h-[30px] min-w-0 items-center gap-2.5 not-first:border-t"
 					>
 						<span
-							class="grid size-[18px] shrink-0 place-items-center rounded font-mono text-[10px] font-bold ring-1 ring-inset"
+							class="text-3xs grid size-[18px] shrink-0 place-items-center rounded font-mono font-bold ring-1 ring-inset"
 							:class="KIND_PRESENTATION[file.kind].badge"
 							:title="KIND_PRESENTATION[file.kind].title"
 						>
 							{{ KIND_PRESENTATION[file.kind].letter }}
 						</span>
 						<span
-							class="text-highlighted min-w-0 truncate font-mono text-[12.5px] font-medium"
+							class="text-highlighted min-w-0 truncate font-mono text-xs font-medium"
 						>
 							<span class="text-dimmed">{{ splitPath(file.path).dir }}</span>
 							{{ splitPath(file.path).base }}
 						</span>
 						<span
 							v-if="file.additions === null || file.deletions === null"
-							class="text-dimmed ml-auto shrink-0 font-mono text-[11.5px]"
+							class="text-dimmed ml-auto shrink-0 font-mono text-xs"
 						>
 							binary
 						</span>
 						<span
 							v-else
-							class="ml-auto flex shrink-0 gap-2 font-mono text-[11.5px] font-semibold"
+							class="ml-auto flex shrink-0 gap-2 font-mono text-xs font-semibold"
 						>
 							<span class="text-success">+{{ file.additions }}</span>
 							<span class="text-error">−{{ file.deletions }}</span>
@@ -154,7 +154,7 @@ const fileCountLabel = computed(
 			<DmsLink
 				v-if="hiddenCount > 0 && props.reviewHref"
 				:to="props.reviewHref"
-				class="text-primary inline-flex items-center gap-1 text-[12.5px] font-medium"
+				class="text-primary inline-flex items-center gap-1 text-xs font-medium"
 				data-testid="changed-files-more"
 			>
 				{{ hiddenCount }} more {{ hiddenCount === 1 ? 'file' : 'files' }}
