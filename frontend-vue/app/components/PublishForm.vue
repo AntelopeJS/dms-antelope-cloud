@@ -494,7 +494,7 @@ async function submit(): Promise<void> {
 						v-for="action in note.actions?.filter((one) => one.to)"
 						:key="action.label"
 						:to="action.to"
-						class="text-primary mt-1 inline-flex items-center gap-1 text-[12.5px] font-medium"
+						class="text-primary mt-1 inline-flex items-center gap-1 text-xs font-medium"
 						data-testid="publish-note-action"
 					>
 						{{ action.label }}
@@ -520,7 +520,7 @@ async function submit(): Promise<void> {
 				<template v-if="refusalFix" #description>
 					<DmsLink
 						:to="refusalFix.to"
-						class="text-primary inline-flex items-center gap-1 text-[12.5px] font-medium"
+						class="text-primary inline-flex items-center gap-1 text-xs font-medium"
 						data-testid="publish-refusal-fix"
 					>
 						{{ refusalFix.label }}
@@ -588,7 +588,7 @@ async function submit(): Promise<void> {
 								/>
 								<DmsLink
 									:to="props.deploymentsUrl"
-									class="text-primary inline-flex items-center gap-1 text-[12.5px] font-medium"
+									class="text-primary inline-flex items-center gap-1 text-xs font-medium"
 									data-testid="publish-cloud-deployments"
 								>
 									Follow it on Deployments
