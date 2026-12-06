@@ -120,10 +120,10 @@ const fileCountLabel = computed(
 					<li
 						v-for="file in group.files"
 						:key="`${file.kind}:${file.path}`"
-						class="border-default flex h-[30px] min-w-0 items-center gap-2.5 not-first:border-t"
+						class="border-default flex h-7.5 min-w-0 items-center gap-2.5 not-first:border-t"
 					>
 						<span
-							class="text-3xs grid size-[18px] shrink-0 place-items-center rounded font-mono font-bold ring-1 ring-inset"
+							class="text-3xs grid size-4.5 shrink-0 place-items-center rounded font-mono font-bold ring-1 ring-inset"
 							:class="KIND_PRESENTATION[file.kind].badge"
 							:title="KIND_PRESENTATION[file.kind].title"
 						>

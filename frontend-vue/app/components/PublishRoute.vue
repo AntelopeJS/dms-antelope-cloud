@@ -83,7 +83,7 @@ const MARK_TONES: Record<StepState, string> = {
 					:data-state="step.state"
 				>
 					<span
-						class="grid size-[22px] shrink-0 place-items-center rounded-full border text-xs"
+						class="grid size-5.5 shrink-0 place-items-center rounded-full border text-xs"
 						:class="MARK_TONES[step.state]"
 					>
 						<UIcon
@@ -121,7 +121,7 @@ const MARK_TONES: Record<StepState, string> = {
 					:data-state="step.state"
 				>
 					<span
-						class="grid size-[22px] shrink-0 place-items-center rounded-full border text-xs"
+						class="grid size-5.5 shrink-0 place-items-center rounded-full border text-xs"
 						:class="MARK_TONES[step.state]"
 					>
 						<UIcon
