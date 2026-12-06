@@ -147,4 +147,5 @@ config.global.components = {
 	URadioGroup,
 	UModal,
 	DmsLink,
+	ULink: DmsLink,
 }
