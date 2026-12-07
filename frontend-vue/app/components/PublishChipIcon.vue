@@ -18,7 +18,7 @@ const { state, count } = usePublishSummary()
 		<UIcon name="i-ph-rocket-launch-light" class="size-full" />
 		<span
 			v-if="state === 'pending'"
-			class="bg-warning text-inverted absolute -top-1.5 -right-2 grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 font-mono text-[9px] leading-none font-bold"
+			class="bg-warning text-inverted text-3xs absolute -top-1.5 -right-2 grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 font-mono leading-none font-bold"
 			data-testid="chip-count"
 		>
 			{{ count }}

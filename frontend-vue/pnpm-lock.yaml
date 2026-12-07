@@ -15,6 +15,9 @@ importers:
         specifier: ^3.5.18
         version: 3.5.47(typescript@5.9.3)
     devDependencies:
+      '@antelopejs/dms-eslint-plugin':
+        specifier: 0.0.1-next.1323.gb7fb007
+        version: 0.0.1-next.1323.gb7fb007(eslint@9.39.5)
       '@vitejs/plugin-vue':
         specifier: ^6.0.0
         version: 6.1.1(vite@7.3.7)(vue@3.5.47(typescript@5.9.3))
@@ -47,6 +50,15 @@ importers:
         version: 3.2.7(jsdom@26.1.0)
 
 packages:
+
+  '@antelopejs/dms-eslint-plugin@0.0.1-next.1323.gb7fb007':
+    resolution: {integrity: sha512-cB09iep0hgUnVjducdqZn18ICpoSttRXyv37uduHLhhF+2PA9lwyuJqzqFicPv6cnwS6/j37EGaTUs9nO7mvJA==}
+    hasBin: true
+    peerDependencies:
+      eslint: ^9.24.0 || ^10.0.0
+    peerDependenciesMeta:
+      eslint:
+        optional: true
 
   '@asamuzakjp/css-color@3.2.0':
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
@@ -1442,6 +1454,10 @@ packages:
     engines: {node: '>=10'}
 
 snapshots:
+
+  '@antelopejs/dms-eslint-plugin@0.0.1-next.1323.gb7fb007(eslint@9.39.5)':
+    optionalDependencies:
+      eslint: 9.39.5
 
   '@asamuzakjp/css-color@3.2.0':
     dependencies:

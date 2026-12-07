@@ -40,7 +40,7 @@ const message = computed(() => {
 			</span>
 			<DmsLink
 				:to="props.deploymentsUrl"
-				class="text-primary ml-auto inline-flex items-center gap-1 text-[12.5px] font-medium"
+				class="text-primary ml-auto inline-flex items-center gap-1 text-xs font-medium"
 				data-testid="whats-live-deployments"
 			>
 				Open Deployments
@@ -84,16 +84,16 @@ const message = computed(() => {
 						:label="LIVE_BADGES[environment.state].label"
 						data-testid="whats-live-state"
 					/>
-					<a
+					<ULink
 						v-if="environment.url"
-						:href="environment.url"
+						:to="environment.url"
 						target="_blank"
 						rel="noopener"
-						class="text-muted min-w-0 truncate text-xs"
+						class="text-muted min-w-0 truncate text-xs font-normal"
 						data-testid="whats-live-url"
 					>
 						{{ environment.url.replace(/^https?:\/\//, '') }}
-					</a>
+					</ULink>
 					<span v-else class="text-dimmed text-xs">No public address</span>
 				</span>
 			</li>

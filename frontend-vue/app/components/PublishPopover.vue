@@ -80,7 +80,7 @@ const heading = computed(
 
 		<DmsLink
 			:to="CHANGES_PAGE_PATH"
-			class="text-primary inline-flex items-center gap-1 text-[12.5px] font-medium"
+			class="text-primary inline-flex items-center gap-1 text-xs font-medium"
 			data-testid="popover-review"
 		>
 			Review and publish
