@@ -80,10 +80,10 @@
   },
   "dependencies": {
     "@antelopejs/cloud-sdk": "~0.1.9",
-    "@antelopejs/interface-api": "~0.3.4",
+    "@antelopejs/interface-api": "0.3.6-next.144.gd69ab66",
     "@antelopejs/interface-core": "~0.5.3",
-    "@antelopejs/interface-database": "~0.4.5",
-    "@antelopejs/interface-database-decorators": "~0.5.4",
+    "@antelopejs/interface-database": "0.4.6-next.160.ge6d2fb7",
+    "@antelopejs/interface-database-decorators": "0.5.5-next.166.gb31e846",
     "@antelopejs/interface-dms": "0.17.8-next.1323.gb7fb007",
     "zod": "^3.25.0"
   },
