@@ -84,13 +84,14 @@
     "@antelopejs/interface-core": "~0.5.3",
     "@antelopejs/interface-database": "~0.4.5",
     "@antelopejs/interface-database-decorators": "~0.5.4",
-    "@antelopejs/interface-dms": "~0.17.4",
+    "@antelopejs/interface-dms": "0.17.8-next.1323.gb7fb007",
     "zod": "^3.25.0"
   },
   "devDependencies": {
     "@antelopejs/core": "~1.25.0",
-    "@antelopejs/dms": "~0.25.7",
-    "@antelopejs/dms-frontend": "~0.11.16",
+    "@antelopejs/dms": "0.25.11-next.1323.gb7fb007",
+    "@antelopejs/dms-eslint-plugin": "0.0.1-next.1323.gb7fb007",
+    "@antelopejs/dms-frontend": "0.11.19-next.381.geffe3bd",
     "@antelopejs/tooling-configs": "~0.10.21",
     "@playwright/test": "~1.65.2",
     "@types/mocha": "^10",
