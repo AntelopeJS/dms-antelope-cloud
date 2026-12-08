@@ -31,6 +31,6 @@ export const TEST_MODULE_SOURCES = {
   nodemailer: {
     type: "package",
     package: "@antelopejs/nodemailer",
-    version: "^0.0.16",
+    version: "^0.0.17",
   },
 } as const;
