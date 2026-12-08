@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.2.0
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.1.4...v0.2.0)
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#112](https://github.com/AntelopeJS/dms-antelope-cloud/pull/112))
+- **deps:** Update tooling-configs to 0.10.20 ([#113](https://github.com/AntelopeJS/dms-antelope-cloud/pull/113))
+- **deps:** Update tooling-configs to 0.10.21 ([#114](https://github.com/AntelopeJS/dms-antelope-cloud/pull/114))
+- **deps:** Update the AntelopeJS module locks ([#118](https://github.com/AntelopeJS/dms-antelope-cloud/pull/118))
+- **deps:** Update the AntelopeJS module locks ([#124](https://github.com/AntelopeJS/dms-antelope-cloud/pull/124))
+- **deps:** Update the AntelopeJS module locks ([#127](https://github.com/AntelopeJS/dms-antelope-cloud/pull/127))
+- **deps:** Pin the stable AntelopeJS releases in place of the -next previews ([fc06c3d](https://github.com/AntelopeJS/dms-antelope-cloud/commit/fc06c3dbf281f51fa6140e9f1330b03abe4ab6b6))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#110](https://github.com/AntelopeJS/dms-antelope-cloud/pull/110))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.22 ([#116](https://github.com/AntelopeJS/dms-antelope-cloud/pull/116))
+- **deps:** Update non-major dependencies ([#126](https://github.com/AntelopeJS/dms-antelope-cloud/pull/126))
+- Promote work/2026-12-04-design-system-rollout-land-alessaloisio-63196624 to main ([#117](https://github.com/AntelopeJS/dms-antelope-cloud/pull/117))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.1.4
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.1.3...v0.1.4)
