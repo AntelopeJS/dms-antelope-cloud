@@ -55,15 +55,15 @@ Keep the key. The module encrypts the stored AntelopeJS Cloud token with it, and
 
 <!-- antelopejs-docs-compat:start -->
 
-| Package                                     | Supported                   | Tested with                 |
-| ------------------------------------------- | --------------------------- | --------------------------- |
-| `@antelopejs/cloud-sdk`                     | `~0.1.9`                    | `0.1.11`                    |
-| `@antelopejs/core`                          | `~1.25.0`                   | `1.25.3`                    |
-| `@antelopejs/interface-api`                 | `0.3.6-next.144.gd69ab66`   | `0.3.6-next.144.gd69ab66`   |
-| `@antelopejs/interface-core`                | `~0.5.3`                    | `0.5.4`                     |
-| `@antelopejs/interface-database`            | `0.4.6-next.160.ge6d2fb7`   | `0.4.6-next.160.ge6d2fb7`   |
-| `@antelopejs/interface-database-decorators` | `0.5.5-next.166.gb31e846`   | `0.5.5-next.166.gb31e846`   |
-| `@antelopejs/interface-dms`                 | `0.17.8-next.1323.gb7fb007` | `0.17.8-next.1323.gb7fb007` |
+| Package                                     | Supported | Tested with |
+| ------------------------------------------- | --------- | ----------- |
+| `@antelopejs/cloud-sdk`                     | `~0.1.9`  | `0.1.11`    |
+| `@antelopejs/core`                          | `~1.25.0` | `1.25.3`    |
+| `@antelopejs/interface-api`                 | `~0.3.6`  | `0.3.6`     |
+| `@antelopejs/interface-core`                | `~0.5.3`  | `0.5.4`     |
+| `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
+| `@antelopejs/interface-database-decorators` | `~0.5.5`  | `0.5.5`     |
+| `@antelopejs/interface-dms`                 | `~0.18.0` | `0.18.0`    |
 
 <!-- antelopejs-docs-compat:end -->
 

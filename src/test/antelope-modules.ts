@@ -6,12 +6,12 @@ export const TEST_MODULE_SOURCES = {
   dms: {
     type: "package",
     package: "@antelopejs/dms",
-    version: "0.25.11-next.1323.gb7fb007",
+    version: "~0.26.0",
   },
   mongodb: {
     type: "package",
     package: "@antelopejs/mongodb",
-    version: "1.8.16-next.266.gd45e3b5",
+    version: "~1.9.0",
   },
   "auth-jwt": {
     type: "package",
@@ -21,7 +21,7 @@ export const TEST_MODULE_SOURCES = {
   api: {
     type: "package",
     package: "@antelopejs/api",
-    version: "1.7.13-next.205.g93a2765",
+    version: "~1.7.13",
   },
   "file-storage-local": {
     type: "package",
