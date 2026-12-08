@@ -55,7 +55,9 @@ export default defineConfig({
           description: "Develop the AntelopeJS Cloud DMS module",
         },
         auth: {
-          jwtSecret: process.env.DMS_JWT_SECRET ?? "dev",
+          jwtSecret:
+            process.env.DMS_JWT_SECRET ??
+            "dev-only-jwt-secret-of-at-least-32-bytes",
           signInCountry: { database: false },
         },
       },
@@ -83,7 +85,11 @@ export default defineConfig({
         package: "@antelopejs/auth-jwt",
         version: "^1.1.2",
       },
-      config: { secret: process.env.AUTH_JWT_SECRET ?? "dev" },
+      config: {
+        secret:
+          process.env.AUTH_JWT_SECRET ??
+          "dev-only-jwt-secret-of-at-least-32-bytes",
+      },
     },
     api: {
       source: {
