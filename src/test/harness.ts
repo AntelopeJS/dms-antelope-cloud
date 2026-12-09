@@ -15,7 +15,7 @@ import {
 } from "./stack";
 
 const API_PORT = Number(new URL(API_ORIGIN).port);
-const JWT_SECRET = "test-jwt-secret";
+const JWT_SECRET = "test-jwt-secret".padEnd(32, "-");
 const HTML_RENDER_SECRET = "test-html-render-secret";
 const UNUSED_SMTP_PORT = 2525;
 
