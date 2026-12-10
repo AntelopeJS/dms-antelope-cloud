@@ -27,7 +27,9 @@ export const PROJECT = MOCK_MANAGED_PROJECT_ID;
 export const API_PORT = 5010;
 export const DASHBOARD_PORT = 3000;
 export const DASHBOARD_DOCKERFILE = "frontend.Dockerfile";
-const STARTER = 'FROM node:24-slim\nCMD ["ajs-dms", "start"]\n';
+/** The `frontend.Dockerfile` of the DMS starter, which builds its dashboard. */
+export const STARTER_DOCKERFILE =
+  'FROM node:24-slim\nCMD ["ajs-dms", "start"]\n';
 export const DEVELOPMENT = "env-development";
 export const PRODUCTION = "env-production";
 export const APP = `svc-${PRODUCTION}-app`;
@@ -38,7 +40,7 @@ export const DASHBOARD_ADDRESS =
   "https://acme-shop-dashboard-production.example.test";
 
 /** The modules of the DMS starter (template-dms 5fcad25), each under the key and from the package it ships with. */
-const MODULES = {
+export const STARTER_MODULES = {
   "template-dms": localModule("."),
   dms: packageModule("@antelopejs/dms"),
   "dms-assistant": packageModule("@antelopejs/dms-assistant"),
@@ -49,6 +51,13 @@ const MODULES = {
   "file-storage-local": packageModule("@antelopejs/file-storage-local"),
   nodemailer: packageModule("@antelopejs/nodemailer"),
 };
+
+/** The catalog AntelopeJS Cloud answers with: its MongoDB publishes `MONGO_URL`. */
+export const STARTER_CATALOG = DEFAULT_CATALOG.map((entry) =>
+  entry.module === "@antelopejs/mongodb"
+    ? { ...entry, connectionVariable: "MONGO_URL" }
+    : entry,
+);
 
 /** The `envOverrides` of the DMS starter's `antelope.config.ts`, as template-dms 5fcad25 ships them. */
 export const OVERRIDES = {
@@ -256,15 +265,11 @@ export function withEmptyProduction(): () => MockCloud {
   withManagedConnection();
   beforeEach(async () => {
     repository = await newGitHubRepository();
-    await writeFiles(repository.path, { [DASHBOARD_DOCKERFILE]: STARTER });
-    await writeProjectConfig(MODULES, OVERRIDES);
-    cloud().setCatalog(
-      DEFAULT_CATALOG.map((entry) =>
-        entry.module === "@antelopejs/mongodb"
-          ? { ...entry, connectionVariable: "MONGO_URL" }
-          : entry,
-      ),
-    );
+    await writeFiles(repository.path, {
+      [DASHBOARD_DOCKERFILE]: STARTER_DOCKERFILE,
+    });
+    await writeProjectConfig(STARTER_MODULES, OVERRIDES);
+    cloud().setCatalog(STARTER_CATALOG);
     cloud().setEnvironments(PROJECT, [
       DEVELOPMENT_ENVIRONMENT,
       EMPTY_PRODUCTION,
