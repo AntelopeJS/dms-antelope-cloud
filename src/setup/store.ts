@@ -64,15 +64,26 @@ const failureSchema = z.object({
  */
 export type StoredFailure = z.infer<typeof failureSchema>;
 
+/**
+ * A field that a row may lack, as one an earlier write left out: MongoDB
+ * reads it as absent and PostgreSQL as `null`, and both read as `fallback`.
+ */
+function unwritten<T extends z.ZodTypeAny>(
+  schema: T,
+  fallback: z.input<T> & z.output<T>,
+) {
+  return z.preprocess((value) => value ?? undefined, schema.default(fallback));
+}
+
 const setupSchema = z.object({
   _id: z.string(),
   project: projectDraftSchema,
-  environments: z.array(extraStageSchema).default([]),
+  environments: unwritten(z.array(extraStageSchema), []),
   applied: appliedSchema.nullable().default(null),
   notOnPlan: z.array(extraStageSchema),
   creationKey: z.string().nullable().default(null),
-  repositoryNotVisible: z.boolean().default(false),
-  failures: z.array(failureSchema).default([]),
+  repositoryNotVisible: unwritten(z.boolean(), false),
+  failures: unwritten(z.array(failureSchema), []),
 });
 
 /**
