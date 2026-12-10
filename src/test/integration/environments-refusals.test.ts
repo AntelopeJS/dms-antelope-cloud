@@ -211,6 +211,11 @@ describe("Environments page refusals", () => {
       "cloud.errors.promotion.invalid",
       "AntelopeJS Cloud could not read this promotion.",
     ],
+    [
+      409,
+      "cloud.errors.deploy.linked_services_not_deployed",
+      "AntelopeJS Cloud is still putting the databases of the next environment in place, so it cannot deploy there yet. Promote again in a minute or two.",
+    ],
   ] as const) {
     it(`says why AntelopeJS Cloud refused a promotion with ${code}`, async () => {
       await linked(cloud());
