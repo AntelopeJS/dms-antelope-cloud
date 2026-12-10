@@ -3,7 +3,11 @@ import { z } from "zod";
 import { callApi, memberToken } from "../helpers/api";
 import { postRoute, signIn, withMockCloud } from "../helpers/connection";
 import { englishText } from "../helpers/locale";
-import { moduleDocuments, storedDocuments } from "../helpers/mongo";
+import {
+  moduleDocuments,
+  storedDocuments,
+  onlyOnMongo,
+} from "../helpers/mongo";
 import { capturingOutput } from "../helpers/output";
 import { postTo } from "../helpers/pages";
 import {
@@ -141,6 +145,7 @@ async function refusalOf(response: Response): Promise<[number, string]> {
 }
 
 describe("Variables page sets what AntelopeJS Cloud can decide", () => {
+  onlyOnMongo();
   const cloud = withMockCloud();
   withDmsProject();
 
@@ -213,6 +218,7 @@ describe("Variables page sets what AntelopeJS Cloud can decide", () => {
 });
 
 describe("Variables page generates the secrets a project owns", () => {
+  onlyOnMongo();
   const cloud = withMockCloud();
   withDmsProject();
 
@@ -316,6 +322,7 @@ describe("Variables page generates the secrets a project owns", () => {
 });
 
 describe("Variables page keeps what a service holds and what it generates", () => {
+  onlyOnMongo();
   const cloud = withMockCloud();
   withDmsProject();
 
@@ -352,6 +359,7 @@ describe("Variables page keeps what a service holds and what it generates", () =
 });
 
 describe("Variables page sets a decided value once", () => {
+  onlyOnMongo();
   const cloud = withMockCloud();
   withDmsProject();
 
@@ -440,6 +448,7 @@ describe("Variables page sets a decided value once", () => {
 });
 
 describe("Variables page keeps generated secrets to AntelopeJS Cloud", () => {
+  onlyOnMongo();
   const cloud = withMockCloud();
   withDmsProject();
 
@@ -489,6 +498,7 @@ describe("Variables page keeps generated secrets to AntelopeJS Cloud", () => {
 });
 
 describe("Variables page refuses what it cannot decide", () => {
+  onlyOnMongo();
   const cloud = withMockCloud();
   withDmsProject();
 

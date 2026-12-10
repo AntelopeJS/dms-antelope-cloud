@@ -23,6 +23,17 @@ async function readCollections(
   }
 }
 
+/**
+ * Skips the suite on a run without the in-memory MongoDB, as one on
+ * PostgreSQL: the helpers of this file read and write MongoDB directly. Call
+ * it inside the suite's `describe`.
+ */
+export function onlyOnMongo(): void {
+  before(function () {
+    if (!process.env[MONGO_URL_VARIABLE]) this.skip();
+  });
+}
+
 /** Every document of every collection the test run's modules wrote. */
 export function storedDocuments(): Promise<Document[]> {
   return readCollections(() => true);
