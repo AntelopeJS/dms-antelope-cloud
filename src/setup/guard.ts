@@ -17,28 +17,39 @@ import {
   readEnvironmentLacks,
   readExpected,
 } from "./lacks";
+import { servicesPlanOf } from "./rollout";
+import { setups } from "./store";
 
 const FIRST_RUN_SETUP = "First-run setup";
 
 /**
- * Why a publish to the environment `name` must not push yet: a project that
- * AntelopeJS Cloud manages, whose environment lacks a service, a database or
- * a variable the plan puts there, would build a version that crashes or
- * answers nothing; so would one whose state AntelopeJS Cloud cannot confirm.
- * A refused read, an unreachable AntelopeJS Cloud and an environment it no
+ * Why a publish to the environment `name` must not push yet: a project whose
+ * environments the plan fills, the one it creates or the one AntelopeJS
+ * Cloud manages, whose environment lacks a service, a database or a variable
+ * the plan puts there, would build a version that crashes or answers
+ * nothing; so would one whose state AntelopeJS Cloud cannot confirm. A
+ * refused read, an unreachable AntelopeJS Cloud and an environment it no
  * longer lists refuse too. `null` when the environment holds all of it, when
  * AntelopeJS Cloud refused the environment's token, which the pages already
- * show, and for any project this module does not fill.
+ * show, and for a project whose services the plan keeps as they are.
  */
 export async function incompleteRefusal(
   tenantId: string,
   name: string,
 ): Promise<Refusal | null> {
   const stored = await readConnection(tenantId);
-  if (stored?.state !== "connected" || !isManaged(stored)) {
-    logDecision(`publish ${name}: not checked, this module does not fill it`);
+  if (stored?.state !== "connected" || stored.projectId === null) {
+    logDecision(`publish ${name}: not checked, no project is connected`);
     return null;
   }
+  const setup = await setups().read(tenantId);
+  if (servicesPlanOf(setup?.project, isManaged(stored)) === "keep") {
+    logDecision(
+      `publish ${name}: not checked, the plan keeps the services of the project it links`,
+    );
+    return null;
+  }
+  const { projectId } = stored;
   const { remote } = await readPublishedRepository();
   if (!remote?.webUrl) {
     logDecision(`publish ${name}: not checked, the project has no repository`);
@@ -46,10 +57,10 @@ export async function incompleteRefusal(
   }
   const expected = await readExpected(remote.label);
   const read = await callCloud(stored, async (api) => {
-    const environments = await api.environments.list(stored.projectId);
+    const environments = await api.environments.list(projectId);
     const environment = environments.find((one) => one.name === name);
     return environment
-      ? readEnvironmentLacks(api, stored.projectId, environment.id, expected)
+      ? readEnvironmentLacks(api, projectId, environment.id, expected)
       : null;
   });
   if (read.kind === "revoked") {
