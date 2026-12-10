@@ -248,13 +248,16 @@ function unreachedOf({ address, dashboard, storage }: Planned): Unreached {
   };
 }
 
+const PUBLISH_NEXT =
+  "Applying the plan publishes no version: publish one from Unpublished changes, then promote it from the Environments page.";
+
 function readyText({ address, dashboard }: Planned): string {
   if (dashboard?.kind === "public") {
-    return "Its environments exist and build from the repository, the app and the dashboard each on their own address. Promote a version from the Environments page. Once Production is live, open its app in the AntelopeJS Cloud console and choose Create the admin account: its link carries the setup token the DMS asks for.";
+    return `Its environments exist and build from the repository, the app and the dashboard each on their own address. ${PUBLISH_NEXT} Once Production is live, open its app in the AntelopeJS Cloud console and choose Create the admin account: its link carries the setup token the DMS asks for.`;
   }
   return address === null
-    ? "Its environments exist and build from the repository. Promote a version from the Environments page."
-    : "Its environments exist and build from the repository, each on its own address. Promote a version from the Environments page.";
+    ? `Its environments exist and build from the repository. ${PUBLISH_NEXT}`
+    : `Its environments exist and build from the repository, each on its own address. ${PUBLISH_NEXT}`;
 }
 
 function doneStep(

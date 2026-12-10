@@ -92,7 +92,7 @@ describe("First-run setup of a project it creates, from a DMS signed in to Antel
     assert.notDeepEqual(await steps(), filled);
   });
 
-  it("says on its last step that applying deploys nothing, and where a version is published", async () => {
+  it("says on its last step that applying publishes no version, and where one is published", async () => {
     await apply();
 
     const done = await readRoute("setup", "/step", bannerSchema);
@@ -100,7 +100,7 @@ describe("First-run setup of a project it creates, from a DMS signed in to Antel
     assert.equal(done?.title, "acme-blog is ready on AntelopeJS Cloud");
     assert.match(
       done?.description ?? "",
-      /Applying the plan deploys nothing.*Unpublished changes/,
+      /Applying the plan publishes no version: publish one from Unpublished changes/,
     );
   });
 
