@@ -7,6 +7,7 @@ import {
   held,
   lacksOnThePlan,
   OVERRIDES,
+  secretOf,
   STARTER_CATALOG,
   STARTER_DOCKERFILE,
   STARTER_MODULES,
@@ -22,6 +23,7 @@ import {
   writeFiles,
 } from "../helpers/repository";
 import type { MockCloud } from "../mock-cloud";
+import { openAddress } from "../mock-cloud-services";
 
 const PROJECT = "prj-acme-blog";
 const STAGES = ["production", "staging"] as const;
@@ -77,6 +79,30 @@ describe("First-run setup of a project it creates, from a DMS signed in to Antel
       for (const key of ["JWT_SECRET", "AUTH_JWT_SECRET", "DMS_SETUP_TOKEN"]) {
         assert.equal(app[key], "secret", `${name} ${key}`);
       }
+    }
+  });
+
+  it("gives the stage it creates a database AntelopeJS Cloud delivers, its own addresses and its own secrets, none of Production's", async () => {
+    await apply();
+
+    const production = appHolds(cloud(), "production");
+    const staging = appHolds(cloud(), "staging");
+    const appOf = (name: string) => `svc-${environmentId(cloud(), name)}-app`;
+    assert.deepEqual(cloud().undeliveredDatabases(), []);
+    assert.equal(
+      staging.API_PUBLIC_BASE_URL,
+      openAddress("acme-blog", "staging"),
+    );
+    assert.notEqual(
+      staging.API_PUBLIC_BASE_URL,
+      production.API_PUBLIC_BASE_URL,
+    );
+    for (const key of ["JWT_SECRET", "AUTH_JWT_SECRET", "DMS_SETUP_TOKEN"]) {
+      assert.notEqual(
+        secretOf(cloud(), appOf("staging"), key),
+        secretOf(cloud(), appOf("production"), key),
+        key,
+      );
     }
   });
 

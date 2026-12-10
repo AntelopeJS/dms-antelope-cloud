@@ -22,6 +22,7 @@ import {
 } from "./mock-cloud-deployments";
 import { copyNetwork, openAddress } from "./mock-cloud-services";
 import { shippedServices } from "./mock-cloud-shipped";
+import { copyVariables } from "./mock-cloud-variables";
 
 /** A route of the mock Cloud API that always answers. */
 export interface AnsweringRoute extends CloudRoute {
@@ -242,15 +243,20 @@ function createEnvironment(
     state.network,
     copies.map(([service, copy]) => [service.id, copy]),
   );
+  copyVariables(
+    state.variables,
+    new Map(copies.map(([service, copy]) => [service.id, copy])),
+  );
   const sourceResources = state.resources.resources.get(source?.id ?? "") ?? [];
   if (sourceResources.length > 0) {
-    state.resources.resources.set(
-      id,
-      sourceResources.map((resource) => ({
-        ...resource,
-        serviceId: `svc-${id}-${resource.name}`,
-      })),
-    );
+    const copiedResources = sourceResources.map((resource) => ({
+      ...resource,
+      serviceId: `svc-${id}-${resource.name}`,
+    }));
+    state.resources.resources.set(id, copiedResources);
+    for (const { serviceId } of copiedResources) {
+      state.resources.undelivered.add(serviceId);
+    }
   }
   project.environments = [
     ...environments,
