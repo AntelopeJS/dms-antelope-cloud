@@ -123,6 +123,14 @@ export class ConnectionRow extends Table {
   declare at?: Date;
 }
 
+/**
+ * The document a replace over a filter writes: without its `_id`, which the
+ * PostgreSQL adapter refuses there. The row keeps the key it has.
+ */
+function replacement({ _id, ...document }: StoredConnection) {
+  return document;
+}
+
 /** Reads and writes the connection of each tenant. */
 export class ConnectionModel extends BasicDataModel(
   ConnectionRow,
@@ -167,7 +175,7 @@ export class ConnectionModel extends BasicDataModel(
           : unconnected;
         return row.key("_id").eq(pending._id).and(replaceable);
       })
-      .replace(pending)
+      .replace(replacement(pending))
       .run();
     return replaced > 0;
   }
@@ -178,7 +186,7 @@ export class ConnectionModel extends BasicDataModel(
    * its result.
    */
   async settleFlow(device: Sealed, next: StoredConnection): Promise<void> {
-    await this.flow(next._id, device).replace(next).run();
+    await this.flow(next._id, device).replace(replacement(next)).run();
   }
 
   /** Sets the polling interval of the tenant's pending sign-in of `device`. */
