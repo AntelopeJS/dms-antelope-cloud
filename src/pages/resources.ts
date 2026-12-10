@@ -92,15 +92,22 @@ function keyValues(
 }
 
 /**
+ * The environment the sidebar opens the page on: its blocks read the
+ * environment from the page's URL and read nothing while it names none.
+ * Every project has Production.
+ */
+const SIDEBAR_ENVIRONMENT = "production";
+
+/**
  * What AntelopeJS Cloud runs for each environment of the connected project,
  * derived from the modules in the running project's `antelope.config.ts`, and
- * the plan to review before a version adds a resource.
+ * the plan to apply before a version needs a resource.
  */
 @RegisterPage()
-export class ResourcesPage extends PageController(
-  "resources",
-  navigationEntry("resources"),
-) {
+export class ResourcesPage extends PageController("resources", {
+  ...navigationEntry("resources"),
+  query: { [ENVIRONMENT_PARAMETER]: SIDEBAR_ENVIRONMENT },
+}) {
   static banner = Banner({
     fetchUrl: pageEnvironmentRoute(RESOURCES_ROUTES.banner),
     realtimeTopic: TOPICS,
