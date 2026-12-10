@@ -2,9 +2,7 @@ import type {
   BannerButtonAction,
   BannerContent,
 } from "@antelopejs/interface-dms/base/banner";
-import { Form } from "@antelopejs/interface-dms/base/form";
 import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-list";
-import { HttpMethod } from "@antelopejs/interface-dms/base/types/http";
 import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { connectionBanner } from "../connection/content";
@@ -94,19 +92,18 @@ const APPLY: BannerButtonAction = {
   label: "Apply plan",
   icon: "i-ph-check",
   target: {
-    type: "modal",
-    size: "sm",
+    type: "api",
+    url: setupRoute(SETUP_ROUTES.apply),
+    method: "POST",
+    successMessage: "Plan applied",
+    redirect: modulePageSlug("overview"),
+  },
+  confirm: {
     title: "Apply the plan?",
-    component: Form({
-      description:
-        "AntelopeJS Cloud creates what the plan lists. Running it again creates only what is missing.",
-      kind: "action",
-      submitUrl: setupRoute(SETUP_ROUTES.apply),
-      submitUrlMethod: HttpMethod.post,
-      submitLabel: "Apply plan",
-      successMessage: "Plan applied",
-      redirectOnSuccess: modulePageSlug("overview"),
-    }).serializeSync(),
+    description:
+      "AntelopeJS Cloud creates what the plan lists. Running it again creates only what is missing.",
+    icon: "i-ph-check",
+    confirmLabel: "Apply plan",
   },
 };
 
