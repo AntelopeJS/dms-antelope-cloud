@@ -8,7 +8,7 @@ import type { AppAddress } from "../environments/address";
 import { answerText } from "../connection/cloud";
 import { environmentLabel } from "../environments/pipeline";
 import { shortSha } from "../git/refs";
-import { deployText } from "./deploy";
+import { deployText, LINKED_SERVICES_NOT_DEPLOYED } from "./deploy";
 import { type EnvironmentLack, lacksText, sourceText } from "./lacks";
 import { type AppStorage, volumeRefusalText } from "./storage";
 import {
@@ -44,6 +44,8 @@ const STEP_ACTIONS: ReadonlyMap<string, string> = new Map([
 /**
  * A step AntelopeJS Cloud did not accept, with the status and the error code
  * it answered, and the ceiling of the workspace's plan it named for a volume.
+ * A first build refused while the databases it links to are not delivered
+ * yet says so, and when to apply again.
  */
 export function failureText({
   step,
@@ -51,6 +53,9 @@ export function failureText({
   status,
   code,
 }: StoredFailure): string {
+  if (code === LINKED_SERVICES_NOT_DEPLOYED) {
+    return `${environmentLabel(name)}: AntelopeJS Cloud is still putting its databases in place, so its first build could not start. Apply the plan again in a minute or two.`;
+  }
   const action = STEP_ACTIONS.get(step) ?? step;
   const ceiling = step === "storage" ? volumeRefusalText(code) : null;
   return [
