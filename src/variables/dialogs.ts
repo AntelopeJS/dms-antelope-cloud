@@ -252,9 +252,19 @@ export function removeDialog(
   return rowDialog(REMOVE_DIALOGS, read, ref);
 }
 
-export function addDialog(read: VariablesRead): ConfirmDialogSerialized {
+/**
+ * The Add variable dialog, offering the services of the environment the page
+ * shows, `environment`, or of every environment when it names none the
+ * project has.
+ */
+export function addDialog(
+  read: VariablesRead,
+  environment: string | undefined,
+): ConfirmDialogSerialized {
   if (read.kind !== "ok") return unavailableDialog(read);
-  const services = read.environments.flatMap(({ name, services: running }) =>
+  const shown = read.environments.filter(({ name }) => name === environment);
+  const offered = shown.length > 0 ? shown : read.environments;
+  const services = offered.flatMap(({ name, services: running }) =>
     running.map(({ id, name: service }) => ({
       label: `${name} · ${service}`,
       value: id,
@@ -268,7 +278,10 @@ export function addDialog(read: VariablesRead): ConfirmDialogSerialized {
   }
   return serializeConfirmDialog({
     title: "Add a variable",
-    description: "Set it on one service of one environment.",
+    description:
+      shown.length > 0
+        ? `Set it on one service of ${environment}.`
+        : "Set it on one service of one environment.",
     icon: "i-ph-plus",
     confirmLabel: "Add variable",
     fields: [
