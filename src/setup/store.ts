@@ -195,8 +195,8 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
   }
 
   /**
-   * Forgets the plan's creation key once the connection publishes a project
-   * or stops publishing one: a later run of apply asks for a new project.
+   * Forgets the plan's creation key once the connection publishes a project:
+   * a later run of apply asks for a new project.
    */
   async clearCreation(tenantId: string): Promise<void> {
     await this.table

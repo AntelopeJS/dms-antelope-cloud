@@ -114,12 +114,16 @@ export async function chooseProject(
   await announce(tenantId);
 }
 
-/** Forgets the project of the tenant's connection and keeps its sign-in. */
+/**
+ * Forgets the project of the tenant's connection and the first-run setup's
+ * plan, and keeps its sign-in: the setup then asks for the project again
+ * instead of planning to create the one it already created.
+ */
 export async function disconnect(tenantId: string): Promise<void> {
   refuseWhenManaged();
   stopFollowing(tenantId);
   await connections().setProject(tenantId, null);
-  await setups().clearCreation(tenantId);
+  await setups().delete(tenantId);
   await announce(tenantId);
 }
 
