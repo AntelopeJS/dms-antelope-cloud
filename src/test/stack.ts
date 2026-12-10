@@ -26,6 +26,13 @@ export const TEST_DATABASE = "antelope-cloud-test";
 
 /** Names the environment variable the harness sets to the in-memory MongoDB's URL. */
 export const MONGO_URL_VARIABLE = "ANTELOPE_CLOUD_TEST_MONGO_URL";
+
+/**
+ * Names the environment variable that runs the module on PostgreSQL instead
+ * of the in-memory MongoDB: the URL of an empty database the run may write
+ * to. The suites that read MongoDB directly do not run there.
+ */
+export const POSTGRES_URL_VARIABLE = "ANTELOPE_CLOUD_TEST_POSTGRES_URL";
 /**
  * The variable through which the harness tells the tests where the module's
  * repository lives. The tests rebuild that folder for each test.
