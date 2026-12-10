@@ -78,6 +78,7 @@ function dashboardOutcomes(checklist: Checklist): unknown[][] {
     .map(({ name, port, outcome }) => [name, port, outcome]);
 }
 
+/** Each service that builds from a repository: the databases the plan adds are neither the app nor the dashboard. */
 function services(cloud: MockCloud, projectId = PROJECT): unknown[][] {
   const network = cloud.networkOf(projectId);
   return cloud
@@ -89,7 +90,16 @@ function services(cloud: MockCloud, projectId = PROJECT): unknown[][] {
       dockerfilePath,
       network[index].port,
       network[index].isPublic,
-    ]);
+    ])
+    .filter(([, , repository]) => repository !== null);
+}
+
+/** The requests that wrote to AntelopeJS Cloud: a resource plan is a POST that writes nothing. */
+function writes(cloud: MockCloud): string[] {
+  return cloud.requests.filter(
+    (request) =>
+      /^(PUT|POST) /.test(request) && !request.endsWith("/resource-plan"),
+  );
 }
 
 function creations(cloud: MockCloud): string[] {
@@ -174,9 +184,7 @@ describe("First-run setup gives a new project its dashboard", () => {
     await signIn(cloud());
     await planNewProject(false);
     await apply();
-    const written = cloud().requests.filter((request) =>
-      /^(PUT|POST) /.test(request),
-    ).length;
+    const written = writes(cloud()).length;
     await writeFiles(repository.path, { [DOCKERFILE]: "EXPOSE 4000\n" });
 
     const { checklist } = await apply();
@@ -185,10 +193,7 @@ describe("First-run setup gives a new project its dashboard", () => {
       ["production", 4000, "existing"],
     ]);
     assert.equal(creations(cloud()).length, 1);
-    assert.equal(
-      cloud().requests.filter((request) => /^(PUT|POST) /.test(request)).length,
-      written,
-    );
+    assert.equal(writes(cloud()).length, written);
   });
 
   it("runs the dashboard on the port its Dockerfile exposes", async () => {

@@ -17,6 +17,16 @@ import {
 } from "../helpers/repository";
 
 const CREATE_PROJECT = "POST /api/cloud/projects/";
+
+/** The rows of the plan of a new project with Staging, in order. */
+const PLANNED_ROWS = [
+  "Project",
+  "Production",
+  "Staging",
+  "Address",
+  "Databases and variables",
+  "Repository",
+];
 const API_PORT = 5010;
 const MODULES = { ...PROJECT_MODULES, api: apiModule(API_PORT) };
 
@@ -87,6 +97,7 @@ describe("First-run setup apply", () => {
         ["Production", "Created with the project"],
         ["Staging", "env/staging"],
         ["Address", `Public on port ${API_PORT}`],
+        ["Databases and variables", "In each environment"],
         ["Repository", GITHUB_REPOSITORY],
       ],
     );
@@ -96,10 +107,18 @@ describe("First-run setup apply", () => {
       [
         ["project", "created"],
         ["repository", "linked"],
+        ["app", "existing"],
         ["address", "opened"],
+        ["resources", "created"],
+        ["connection", "connected"],
+        ["variables", "existing"],
         ["environment", "existing"],
         ["environment", "created"],
+        ["app", "existing"],
         ["address", "existing"],
+        ["resources", "existing"],
+        ["connection", "connected"],
+        ["variables", "existing"],
       ],
     );
     assert.deepEqual(
@@ -114,6 +133,7 @@ describe("First-run setup apply", () => {
     assert.deepEqual(
       cloud()
         .servicesOf("prj-acme-blog")
+        .filter(({ repository }) => repository !== null)
         .map(({ environment, repository }) => [environment, repository]),
       [
         ["production", GITHUB_REPOSITORY],
@@ -242,7 +262,7 @@ describe("First-run setup on a plan, in dialogs and refusals", () => {
     );
     assert.deepEqual(
       (await readSetupItems("/plan")).map(({ label }) => label),
-      ["Project", "Production", "Staging", "Address", "Repository"],
+      PLANNED_ROWS,
     );
   });
 

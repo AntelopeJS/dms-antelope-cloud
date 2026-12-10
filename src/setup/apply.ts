@@ -225,24 +225,23 @@ async function inApplyTurn<T>(
  * project, created when new with a Production that builds `env/production` of
  * the GitHub repository the module publishes, the link to that repository,
  * then each chosen stage with the services of Production. A project the plan
- * creates also gets an address: the app of each of its environments listens
- * on the port `antelope.config.ts` gives its API and is opened to the
- * internet, Production first, so the stages copy it open. When its work tree
- * has a `frontend.Dockerfile`, it gets its dashboard too: a second service of
- * Production that this Dockerfile builds, on its own address, created before
- * the stages so that they copy it. A project the plan links keeps the
- * services and the network settings it has. The project a connection
- * AntelopeJS Cloud manages reaches is never created or chosen here, and its
- * repository is never linked: Cloud keeps that to the workspace's members, so
- * a project that builds another repository stops the run. Its Production is
- * filled with its app, its dashboard, its databases and its variables. Each step reads
- * what exists first, so a run after a failed one creates only what is
- * missing. Every run of the plan creates its new project under one stored
- * `Idempotency-Key`, and publishes only the project AntelopeJS Cloud answers
- * for that key. A stage another run created is taken as it is. So a run whose
- * answer was lost and a double-submitted apply both converge on one project,
- * and a project someone else created under the planned name is refused. A
- * stage the plan does not include is reported, and the run goes on.
+ * creates, and the project a connection AntelopeJS Cloud manages reaches, are
+ * filled: Production then each stage get the app, its volume and its address
+ * on the port `antelope.config.ts` gives its API, the dashboard its work tree
+ * builds, the databases its modules need, the app's connection to them and
+ * the variables AntelopeJS Cloud decides, generated secrets included. A
+ * project the plan links keeps the services and the network settings it has.
+ * The project a connection AntelopeJS Cloud manages reaches is never created
+ * or chosen here, and its repository is never linked: Cloud keeps that to the
+ * workspace's members, so a project that builds another repository stops the
+ * run. Each step reads what exists first, so a run after a failed one creates
+ * only what is missing. Every run of the plan creates its new project under
+ * one stored `Idempotency-Key`, and publishes only the project AntelopeJS
+ * Cloud answers for that key. A stage another run created is taken as it is.
+ * So a run whose answer was lost and a double-submitted apply both converge
+ * on one project, and a project someone else created under the planned name
+ * is refused. A stage the plan does not include is reported, and the run goes
+ * on.
  *
  * Applies of one tenant take their turn one after the other in the server: a
  * second click waits for the first, then finds what it created.

@@ -435,6 +435,15 @@ function stageItem(
   };
 }
 
+/** What the plan puts in each environment of the project it creates, before AntelopeJS Cloud holds any. */
+const FILL_ITEM: KeyValueListItem = {
+  id: "fill",
+  label: "Databases and variables",
+  value: "In each environment",
+  detail:
+    "The databases the project's modules need, the app's connection to them, and the variables AntelopeJS Cloud decides, generated secrets included.",
+};
+
 /** What applying the plan creates or links on AntelopeJS Cloud, in order. */
 export function planItems(state: SetupState): KeyValueListItem[] {
   const { facts, setup } = state;
@@ -465,6 +474,7 @@ export function planItems(state: SetupState): KeyValueListItem[] {
     ...(address === null ? [] : [addressItem(address)]),
     ...(dashboard === null ? [] : [dashboardItem(dashboard)]),
     ...(storage?.kind === "local_disk" ? [storageItem(storage.key)] : []),
+    ...(project.isNew ? [FILL_ITEM] : []),
     ...lackItems(state, planned),
     ...deployItems(state),
     remote
