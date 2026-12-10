@@ -195,19 +195,6 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
   }
 
   /**
-   * Forgets the plan's creation key once the connection publishes a project:
-   * a later run of apply asks for a new project.
-   */
-  async clearCreation(tenantId: string): Promise<void> {
-    await this.table
-      .filter((row) =>
-        row.key("_id").eq(tenantId).and(row.key("creationKey").ne(null)),
-      )
-      .update({ creationKey: null })
-      .run();
-  }
-
-  /**
    * Stores the stages the setup adds beside Production, in pipeline order.
    * The plan changes with them, so it reads as not applied.
    *

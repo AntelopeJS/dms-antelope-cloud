@@ -2,7 +2,7 @@ import { createDevice, type DeviceAuthorization } from "@antelopejs/cloud-sdk";
 import { z } from "zod";
 import { cloudSettings } from "../config";
 import { stopFollowing } from "../deployments/follow";
-import { setups } from "../setup/store";
+import { existingDraft, setups } from "../setup/store";
 import { announce, announceProject } from "./announce";
 import { endpoint, readCloud } from "./cloud";
 import { DEVICE_NAME, startDeviceFlow } from "./device-flow";
@@ -110,8 +110,24 @@ export async function chooseProject(
     throw await refuseCloud(tenantId, project, PROJECT_REFUSALS);
   }
   await model.setProject(tenantId, project.value.id);
-  await setups().clearCreation(tenantId);
+  await planChosenProject(tenantId, project.value.id);
   await announce(tenantId);
+}
+
+/**
+ * Makes a first-run setup that planned to create a project plan the one the
+ * Connection page chose instead, so its apply and the publishes to it keep
+ * that project's services as a linked project's. The project that plan
+ * created stays planned as created.
+ */
+async function planChosenProject(
+  tenantId: string,
+  projectId: string,
+): Promise<void> {
+  const stored = await setups().read(tenantId);
+  if (stored?.project.kind !== "new") return;
+  if (stored.applied?.projectId === projectId) return;
+  await setups().chooseProject(tenantId, existingDraft(projectId));
 }
 
 /**
