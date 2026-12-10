@@ -109,6 +109,18 @@ export class ConnectionRow extends Table {
 
   @Field({ userId: "string", name: "string" })
   declare connectedBy?: Actor;
+
+  @Field("date")
+  declare expiresAt?: Date;
+
+  @Field("date")
+  declare startedAt?: Date;
+
+  @Field("date")
+  declare connectedAt?: Date;
+
+  @Field("date")
+  declare at?: Date;
 }
 
 /** Reads and writes the connection of each tenant. */
