@@ -327,13 +327,18 @@ export function applyAnswer(checklist: ApplyItem[]): ApplyAnswer {
  * The address and the dashboard a plan gives the project it creates: both
  * `null` for a project it links, which keeps the services it has.
  */
-function plannedOf({
+function fillsEnvironments({
   facts,
   setup,
-}: Pick<SetupState, "facts" | "setup">): Planned {
+}: Pick<SetupState, "facts" | "setup">): boolean {
   const managed =
     facts.connection.state === "connected" && facts.connection.managed;
-  return servicesPlanOf(setup?.project, managed) !== "keep"
+  return servicesPlanOf(setup?.project, managed) !== "keep";
+}
+
+function plannedOf(state: Pick<SetupState, "facts" | "setup">): Planned {
+  const { facts } = state;
+  return fillsEnvironments(state)
     ? {
         address: facts.address,
         dashboard: facts.dashboard,
@@ -417,6 +422,7 @@ function dashboardItem(dashboard: DashboardBuild): KeyValueListItem {
 function stageItem(
   stage: ExtraStage,
   notOnPlan: readonly ExtraStage[],
+  fills: boolean,
 ): KeyValueListItem {
   const label = environmentLabel(stage);
   if (notOnPlan.includes(stage)) {
@@ -434,7 +440,9 @@ function stageItem(
     label,
     value: defaultBranch(stage),
     type: "mono",
-    detail: "A new environment with the services of Production.",
+    detail: fills
+      ? "A new environment, filled as Production is, with its own database, addresses and secrets."
+      : "A new environment with the services of Production.",
   };
 }
 
@@ -472,7 +480,7 @@ export function planItems(state: SetupState): KeyValueListItem[] {
       detail: "Protected. Receives the versions you promote.",
     },
     ...(setup?.environments ?? []).map((stage) =>
-      stageItem(stage, setup?.notOnPlan ?? []),
+      stageItem(stage, setup?.notOnPlan ?? [], fillsEnvironments(state)),
     ),
     ...(address === null ? [] : [addressItem(address)]),
     ...(dashboard === null ? [] : [dashboardItem(dashboard)]),

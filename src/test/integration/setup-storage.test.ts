@@ -114,7 +114,7 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
   beforeEach(newGitHubRepository);
   afterEach(removeProjectConfig);
 
-  it("plans the volume, attaches it to Production's app before the stage copies it, and says nothing is left", async () => {
+  it("plans the volume, attaches it to the app of Production and of the stage, and says nothing is left", async () => {
     await writeProjectConfig(STARTER_MODULES, STORAGE_OVERRIDES);
     await signIn(cloud());
     await planNewProject(true);
@@ -138,7 +138,7 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
       {
         step: "storage",
         name: "staging",
-        outcome: "existing",
+        outcome: "attached",
         mountPath: MOUNT_PATH,
       },
     ]);

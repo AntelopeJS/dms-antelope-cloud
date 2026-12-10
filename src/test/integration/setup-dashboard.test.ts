@@ -116,7 +116,7 @@ describe("First-run setup gives a new project its dashboard", () => {
   });
   afterEach(removeProjectConfig);
 
-  it("creates the dashboard in Production once the app has its address and before the stage, which copies it", async () => {
+  it("creates the dashboard in Production once the app has its address and before the stage, then in the stage", async () => {
     await writeFiles(repository.path, { [DOCKERFILE]: STARTER });
     await signIn(cloud());
     await planNewProject(true);
@@ -132,7 +132,7 @@ describe("First-run setup gives a new project its dashboard", () => {
     assert.equal(warning, undefined);
     assert.deepEqual(dashboardOutcomes(checklist), [
       ["production", 3000, "created"],
-      ["staging", 3000, "existing"],
+      ["staging", 3000, "created"],
     ]);
     assert.deepEqual(
       services(cloud()).filter(([, service]) => service === "dashboard"),
@@ -141,7 +141,6 @@ describe("First-run setup gives a new project its dashboard", () => {
         ["staging", "dashboard", GITHUB_REPOSITORY, DOCKERFILE, 3000, true],
       ],
     );
-    assert.equal(creations(cloud()).length, 1);
     assert.ok(
       requests.findIndex((request) => OPEN_APP.test(request)) < created,
     );
@@ -256,7 +255,10 @@ describe("First-run setup leaves out a dashboard it cannot or need not create", 
 
     assert.deepEqual(planned, ["no Dashboard item", undefined]);
     assert.deepEqual(dashboardOutcomes(checklist), []);
-    assert.deepEqual(creations(cloud()), []);
+    assert.deepEqual(
+      services(cloud()).filter(([, service]) => service === "dashboard"),
+      [],
+    );
   });
 
   it("leaves a project the plan links as it is: no dashboard, no line about it", async () => {

@@ -28,18 +28,16 @@ async function applyStage(
   projectId: string,
   name: ExtraStage,
   existing: readonly EnvironmentDetail[],
+  cloneFrom: string | null,
 ): Promise<StageOutcome> {
   if (existing.some((environment) => environment.name === name)) {
     return "existing";
   }
-  const production = existing.find(
-    (environment) => environment.name === PRODUCTION,
-  );
   const created = await callCloud(connection, (api) =>
     api.environments.create(projectId, {
       name,
       branch: defaultBranch(name),
-      cloneFrom: production?.id ?? null,
+      cloneFrom,
     }),
   );
   if (created.kind === "ok") return "created";
@@ -69,11 +67,16 @@ function listEnvironments(
   );
 }
 
+/**
+ * Creates each of `stages` that `existing` does not list, as a copy of the
+ * environment `cloneFrom` names, or empty for `null`.
+ */
 async function applyEnvironments(
   connection: ActiveConnection,
   projectId: string,
   stages: readonly ExtraStage[],
   existing: readonly EnvironmentDetail[],
+  cloneFrom: string | null,
 ): Promise<EnvironmentsApplied> {
   const applied: EnvironmentsApplied = {
     items: existing.some(({ name }) => name === PRODUCTION)
@@ -82,7 +85,13 @@ async function applyEnvironments(
     notOnPlan: [],
   };
   for (const name of stages) {
-    const outcome = await applyStage(connection, projectId, name, existing);
+    const outcome = await applyStage(
+      connection,
+      projectId,
+      name,
+      existing,
+      cloneFrom,
+    );
     applied.items.push({ step: "environment", name, outcome });
     if (outcome === "not_on_plan") applied.notOnPlan.push(name);
   }
@@ -185,15 +194,18 @@ function leftAsItIs({ address, dashboard, storage }: Expected): RolloutItem[] {
 }
 
 /**
- * The environments of the plan, each chosen stage created with the services
- * of Production. A plan that fills the environments, `fill` naming what it
- * puts there, gives Production then each stage the app, its volume and its
- * address, the dashboard, the databases the modules need, the app's
- * connection to them and the variables AntelopeJS Cloud decides, and reports
- * what each still lacks. With no port to open the app on, or a dashboard
- * AntelopeJS Cloud cannot run, the rest is done and the reason is reported
- * once. A plan that keeps the services of a project, `fill` being `null`,
- * creates the stages and nothing else.
+ * The environments of the plan. A plan that fills the environments, `fill`
+ * naming what it puts there, creates each chosen stage empty and gives
+ * Production then each stage the app, its volume and its address, the
+ * dashboard, the databases the modules need, the app's connection to them
+ * and the variables AntelopeJS Cloud decides, and reports what each still
+ * lacks. A copy of Production would carry its addresses and secrets, which
+ * the fill keeps as held, and databases AntelopeJS Cloud never delivers:
+ * only a database the plan creates is deployed. With no port to open the
+ * app on, or a dashboard AntelopeJS Cloud cannot run, the rest is done and
+ * the reason is reported once. A plan that keeps the services of a project,
+ * `fill` being `null`, creates each stage with the services of Production
+ * and nothing else.
  */
 export async function applyRollout(
   connection: ActiveConnection,
@@ -202,17 +214,19 @@ export async function applyRollout(
   fill: Expected | null,
 ): Promise<EnvironmentsApplied> {
   const listed = await listEnvironments(connection, projectId);
-  const production =
+  const filled =
     fill === null
       ? []
       : await convergeEnvironments(connection, projectId, fill, listed, [
           PRODUCTION,
         ]);
+  const production = listed.find(({ name }) => name === PRODUCTION);
   const applied = await applyEnvironments(
     connection,
     projectId,
     stages,
     listed,
+    fill === null ? (production?.id ?? null) : null,
   );
   if (fill === null) return applied;
   const reached = stagesOf(applied);
@@ -232,7 +246,7 @@ export async function applyRollout(
   ]);
   return {
     items: [
-      ...production,
+      ...filled,
       ...applied.items,
       ...staged,
       ...remaining,

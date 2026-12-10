@@ -224,13 +224,14 @@ async function inApplyTurn<T>(
  * Puts the tenant's project online as the first-run setup planned it: the
  * project, created when new with a Production that builds `env/production` of
  * the GitHub repository the module publishes, the link to that repository,
- * then each chosen stage with the services of Production. A project the plan
- * creates, and the project a connection AntelopeJS Cloud manages reaches, are
- * filled: Production then each stage get the app, its volume and its address
- * on the port `antelope.config.ts` gives its API, the dashboard its work tree
+ * then each chosen stage. A project the plan creates, and the project a
+ * connection AntelopeJS Cloud manages reaches, are filled: Production, then
+ * each stage, created empty, get the app, its volume and its address on the
+ * port `antelope.config.ts` gives its API, the dashboard its work tree
  * builds, the databases its modules need, the app's connection to them and
  * the variables AntelopeJS Cloud decides, generated secrets included. A
- * project the plan links keeps the services and the network settings it has.
+ * project the plan links keeps the services and the network settings it has,
+ * and each stage it adds starts with the services of Production.
  * The project a connection AntelopeJS Cloud manages reaches is never created
  * or chosen here, and its repository is never linked: Cloud keeps that to the
  * workspace's members, so a project that builds another repository stops the
