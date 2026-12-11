@@ -1,6 +1,6 @@
 {
   "name": "@antelopejs/dms-antelope-cloud",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "AntelopeJS Cloud for the AntelopeJS DMS: connect a DMS project to AntelopeJS Cloud and publish it.",
   "keywords": [
     "antelopejs",

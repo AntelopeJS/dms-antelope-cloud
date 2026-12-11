@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.3.0
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.2.0...v0.3.0)
+
+### 🩹 Fixes
+
+- **deps:** Update antelopejs packages ([#136](https://github.com/AntelopeJS/dms-antelope-cloud/pull/136))
+- **deps:** Update interface-dms to ~0.19.0 and dms to ~0.28.0 ([#137](https://github.com/AntelopeJS/dms-antelope-cloud/pull/137))
+
+### 📦 Build
+
+- **deps:** Move to tooling-configs 0.11.0, whose Knip preset checks frontend-vue ([#131](https://github.com/AntelopeJS/dms-antelope-cloud/pull/131))
+- **deps:** Depend on the stable tooling-configs 0.11.1 ([#132](https://github.com/AntelopeJS/dms-antelope-cloud/pull/132))
+
+### 🏡 Chore
+
+- **deps:** Accept @antelopejs/nodemailer ^0.0.17 in the playground ([#130](https://github.com/AntelopeJS/dms-antelope-cloud/pull/130))
+- **deps:** Update antelopejs packages ([#133](https://github.com/AntelopeJS/dms-antelope-cloud/pull/133))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.2.0
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.1.4...v0.2.0)
