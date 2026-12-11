@@ -80,7 +80,7 @@
     "ci:gates": "npx -y --loglevel=error github:AntelopeJS/.github#v2 docs skills extra module-locks secrets"
   },
   "dependencies": {
-    "@antelopejs/cloud-sdk": "~0.1.9",
+    "@antelopejs/cloud-sdk": "~0.2.0",
     "@antelopejs/interface-api": "~0.3.6",
     "@antelopejs/interface-core": "~0.5.3",
     "@antelopejs/interface-database": "~0.4.6",
@@ -90,7 +90,7 @@
   },
   "devDependencies": {
     "@antelopejs/core": "~1.25.0",
-    "@antelopejs/dms": "~0.26.0",
+    "@antelopejs/dms": "~0.27.0",
     "@antelopejs/dms-eslint-plugin": "~0.0.1",
     "@antelopejs/dms-frontend": "~0.11.19",
     "@antelopejs/tooling-configs": "~0.11.1",
