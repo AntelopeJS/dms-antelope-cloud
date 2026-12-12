@@ -25,6 +25,19 @@ const FAILURE_REASONS = ["denied", "expired"] as const;
 /** Why a device sign-in ended without a token. */
 export type FailureReason = (typeof FAILURE_REASONS)[number];
 
+const actorSchema = z
+  .union([
+    z.object({ userId: z.string(), name: z.string() }),
+    z.string().transform((name) => ({ userId: null, name })),
+  ])
+  .nullable();
+
+/**
+ * The DMS user who started or finished a sign-in, `null` once that user is
+ * deleted. A bare name an earlier version stored reads with `userId: null`.
+ */
+export type Actor = z.infer<typeof actorSchema>;
+
 const pendingSchema = z.object({
   _id: z.string(),
   state: z.literal("pending"),
@@ -34,7 +47,7 @@ const pendingSchema = z.object({
   verificationUriComplete: z.string(),
   expiresAt: z.date(),
   intervalS: z.number(),
-  startedBy: z.string(),
+  startedBy: actorSchema,
   startedAt: z.date(),
 });
 
@@ -45,7 +58,7 @@ const connectedSchema = z.object({
   workspaceId: z.string(),
   workspaceName: z.string().nullable(),
   projectId: z.string().nullable(),
-  connectedBy: z.string(),
+  connectedBy: actorSchema,
   connectedAt: z.date(),
 });
 
@@ -75,7 +88,7 @@ export type PendingConnection = z.infer<typeof pendingSchema>;
 export type ConnectedConnection = z.infer<typeof connectedSchema>;
 
 @RegisterTable(CONNECTIONS_TABLE, SCHEMA_NAME)
-class ConnectionRow extends Table {
+export class ConnectionRow extends Table {
   @Field("string")
   declare state: StoredConnection["state"];
 
@@ -90,6 +103,12 @@ class ConnectionRow extends Table {
 
   @Field("string")
   declare projectId?: string | null;
+
+  @Field({ userId: "string", name: "string" })
+  declare startedBy?: Actor;
+
+  @Field({ userId: "string", name: "string" })
+  declare connectedBy?: Actor;
 }
 
 /** Reads and writes the connection of each tenant. */
@@ -177,6 +196,48 @@ export class ConnectionModel extends BasicDataModel(
       )
       .delete()
       .run();
+  }
+
+  /**
+   * Erases the deleted user from the sign-ins they started or finished: `null`
+   * replaces the actor of every row that holds their id, whatever its tenant.
+   * A bare name an earlier version stored names no user id, so it goes from
+   * the rows of `tenantIds`, the workspaces the user belonged to.
+   */
+  async forgetUser(
+    userId: string,
+    tenantIds: readonly string[],
+  ): Promise<void> {
+    await this.table
+      .filter((row) => row.key("startedBy").key("userId").eq(userId))
+      .update({ startedBy: null })
+      .run();
+    await this.table
+      .filter((row) => row.key("connectedBy").key("userId").eq(userId))
+      .update({ connectedBy: null })
+      .run();
+    for (const tenantId of tenantIds) {
+      await this.table
+        .filter((row) =>
+          row
+            .key("_id")
+            .eq(tenantId)
+            .and(row.key("state").eq("pending"))
+            .and(row.key("startedBy").key("userId").default(null).eq(null)),
+        )
+        .update({ startedBy: null })
+        .run();
+      await this.table
+        .filter((row) =>
+          row
+            .key("_id")
+            .eq(tenantId)
+            .and(row.key("state").eq("connected"))
+            .and(row.key("connectedBy").key("userId").default(null).eq(null)),
+        )
+        .update({ connectedBy: null })
+        .run();
+    }
   }
 
   private flow(tenantId: string, device: Sealed) {

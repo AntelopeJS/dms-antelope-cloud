@@ -224,6 +224,7 @@ export function guardAnswer(view: ConnectionView): GuardAnswer {
   };
 }
 
+const DELETED_USER = "A deleted user";
 const MANAGED_BY_CLOUD = "Managed by AntelopeJS Cloud";
 
 const MANAGED_ACCOUNT_ITEMS: KeyValueListItem[] = [
@@ -250,7 +251,11 @@ export function accountItems(view: ConnectionView): KeyValueListItem[] {
   if (view.state !== "connected") return [];
   if (view.managed) return MANAGED_ACCOUNT_ITEMS;
   return [
-    { id: "connectedBy", label: "Connected by", value: view.connectedBy },
+    {
+      id: "connectedBy",
+      label: "Connected by",
+      value: view.connectedBy ?? DELETED_USER,
+    },
     {
       id: "connectedAt",
       label: "Connected",

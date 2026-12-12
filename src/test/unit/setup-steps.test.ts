@@ -8,13 +8,16 @@ import {
   setupSteps,
 } from "../../setup/steps";
 
-function connected(projectId: string | null): ConnectionView {
+function connected(
+  projectId: string | null,
+  connectedBy: string | null = "Camille Laurent",
+): ConnectionView {
   return {
     state: "connected",
     managed: false,
     workspace: { id: "ws-acme", name: "Acme" },
     projectId,
-    connectedBy: "Camille Laurent",
+    connectedBy,
     connectedAt: new Date("2026-11-10T10:00:00Z"),
   };
 }
@@ -211,6 +214,15 @@ describe("first-run setup steps", () => {
         ["Done", "acme-shop is ready on AntelopeJS Cloud"],
       ],
     );
+  });
+
+  it("names the workspace alone once the user who signed it in is deleted", () => {
+    const [connect] = setupSteps({
+      ...READY,
+      connection: connected(null, null),
+    });
+
+    assert.equal(connect.summary, "Acme");
   });
 
   it("says the project is ready only once the plan is applied", () => {

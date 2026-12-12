@@ -17,7 +17,7 @@ const PENDING: StoredConnection = {
     "https://console.example.test/device?user_code=WDJB-MJHT",
   expiresAt: EXPIRES_AT,
   intervalS: 5,
-  startedBy: "Camille Laurent",
+  startedBy: { userId: "user-camille", name: "Camille Laurent" },
   startedAt: STARTED_AT,
 };
 
@@ -28,7 +28,7 @@ const CONNECTED: StoredConnection = {
   workspaceId: "ws-acme",
   workspaceName: "Acme",
   projectId: "prj-acme-shop",
-  connectedBy: "Camille Laurent",
+  connectedBy: { userId: "user-camille", name: "Camille Laurent" },
   connectedAt: CONNECTED_AT,
 };
 
@@ -65,6 +65,20 @@ describe("connection view", () => {
       connectedBy: "Camille Laurent",
       connectedAt: CONNECTED_AT,
     });
+  });
+
+  it("shows no name for a workspace signed in by a user since deleted", () => {
+    assert.deepEqual(
+      toView({ ...CONNECTED, connectedBy: null }, CONNECTED_AT),
+      {
+        state: "connected",
+        managed: false,
+        workspace: { id: "ws-acme", name: "Acme" },
+        projectId: "prj-acme-shop",
+        connectedBy: null,
+        connectedAt: CONNECTED_AT,
+      },
+    );
   });
 
   it("shows a managed connection with its project and nothing a person signed in", () => {

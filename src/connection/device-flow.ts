@@ -9,6 +9,7 @@ import { announce } from "./announce";
 import { endpoint } from "./cloud";
 import { open, type Sealed, seal } from "./seal";
 import {
+  type Actor,
   connections,
   type FailureReason,
   type PendingConnection,
@@ -145,7 +146,7 @@ function follow(flow: Flow, delayS: number): void {
  */
 export async function startDeviceFlow(
   tenantId: string,
-  startedBy: string,
+  startedBy: NonNullable<Actor>,
   authorization: DeviceAuthorization,
   revokedToken: Sealed | undefined,
 ): Promise<boolean> {

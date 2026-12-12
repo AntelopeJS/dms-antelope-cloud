@@ -90,7 +90,10 @@ function connectSummary({ connection }: SetupFacts): string {
   if (connection.state === "connected") {
     if (connection.managed) return "Managed by AntelopeJS Cloud";
     const { id, name } = connection.workspace;
-    return `${name ?? id} · ${connection.connectedBy}`;
+    const workspace = name ?? id;
+    return connection.connectedBy === null
+      ? workspace
+      : `${workspace} · ${connection.connectedBy}`;
   }
   if (connection.state === "pending") return "Waiting for approval";
   if (connection.state === "failed") return "The sign-in did not finish";
