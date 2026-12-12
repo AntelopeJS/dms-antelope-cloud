@@ -17,7 +17,7 @@ import {
   refuseCloud,
   unprocessable,
 } from "./refusals";
-import { connections } from "./store";
+import { type Actor, connections } from "./store";
 
 const projectChoiceSchema = z.object({ projectId: z.string().min(1) });
 
@@ -56,7 +56,7 @@ async function authorizeDevice(): Promise<DeviceAuthorization> {
  */
 export async function connect(
   tenantId: string,
-  startedBy: string,
+  startedBy: NonNullable<Actor>,
 ): Promise<void> {
   refuseWhenManaged();
   const stored = await connections().read(tenantId);

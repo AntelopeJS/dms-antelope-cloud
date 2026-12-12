@@ -21,7 +21,7 @@ export type ConnectionView =
       managed: false;
       workspace: { id: string; name: string | null };
       projectId: string | null;
-      connectedBy: string;
+      connectedBy: string | null;
       connectedAt: Date;
     }
   | {
@@ -62,7 +62,7 @@ export function toView(
     managed: false,
     workspace: { id: stored.workspaceId, name: stored.workspaceName },
     projectId: stored.projectId,
-    connectedBy: stored.connectedBy,
+    connectedBy: stored.connectedBy?.name ?? null,
     connectedAt: stored.connectedAt,
   };
 }

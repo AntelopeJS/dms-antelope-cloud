@@ -89,7 +89,7 @@ const setupSchema = z.object({
 export type StoredSetup = z.infer<typeof setupSchema>;
 
 @RegisterTable(SETUPS_TABLE, SCHEMA_NAME)
-class SetupRow extends Table {
+export class SetupRow extends Table {
   @Field({
     kind: "string",
     slug: "string",

@@ -1,8 +1,14 @@
 import { RegisterSchema } from "@antelopejs/interface-database-decorators";
+import {
+  Hook,
+  RegisterHook,
+  UnregisterHook,
+  type UserDeletedHookPayload,
+} from "@antelopejs/interface-dms/hooks";
 import { AddFrontendModule } from "@antelopejs/interface-dms/page";
 import { cloudSettings } from "./config";
 import { resumeDeviceFlows, stopDeviceFlows } from "./connection/device-flow";
-import { SCHEMA_NAME } from "./connection/store";
+import { connections, SCHEMA_NAME } from "./connection/store";
 import { stopFollowing } from "./deployments/follow";
 import { stopFollowingPromotions } from "./environments/follower";
 import { frontendRegistration } from "./frontend-module";
@@ -28,13 +34,22 @@ export async function registerPages(): Promise<void> {
   await import("./pages/setup");
 }
 
+/** Erases the deleted user from the sign-ins the module keeps. */
+async function forgetDeletedUser(
+  payload: UserDeletedHookPayload,
+): Promise<void> {
+  await connections().forgetUser(payload.userId, payload.tenantIds);
+}
+
 export async function startModule(): Promise<void> {
   await RegisterSchema(SCHEMA_NAME);
+  RegisterHook(Hook.USER_DELETED, forgetDeletedUser);
   if (!cloudSettings().managed) await resumeDeviceFlows();
   await AddFrontendModule(frontendRegistration());
 }
 
 export function stopModule(): void {
+  UnregisterHook(Hook.USER_DELETED, forgetDeletedUser);
   stopDeviceFlows();
   stopFollowing();
   stopFollowingPromotions();

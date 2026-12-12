@@ -212,7 +212,10 @@ export class ConnectionPage extends PageController(
 
   @Post(CONNECTION_ROUTES.connect)
   async connect(): Promise<object> {
-    await actions.connect(this.tenantId, this.user.name);
+    await actions.connect(this.tenantId, {
+      userId: this.user._id,
+      name: this.user.name,
+    });
     return {};
   }
 
