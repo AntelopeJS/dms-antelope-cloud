@@ -8,6 +8,7 @@ import {
   API_ORIGIN,
   MONGO_BINARY_VERSION,
   MONGO_URL_VARIABLE,
+  POSTGRES_URL_VARIABLE,
   SETUP_TOKEN,
   TEST_DATABASE,
   TEST_MODULE_OPTIONS,
@@ -19,6 +20,8 @@ const JWT_SECRET = "test-jwt-secret".padEnd(32, "-");
 const HTML_RENDER_SECRET = "test-html-render-secret";
 const UNUSED_SMTP_PORT = 2525;
 
+const postgresUrl = process.env[POSTGRES_URL_VARIABLE];
+
 let mongod: MongoMemoryReplSet | undefined;
 let storageDir: string | undefined;
 let repositoryRoot: string | undefined;
@@ -26,7 +29,9 @@ let repositoryRoot: string | undefined;
 /**
  * The stack `ajs module test` runs the module in: the providers the
  * playground uses, on an in-memory MongoDB and a temporary storage folder.
- * `pnpm test:backend` builds the module and the tests before it starts.
+ * With `ANTELOPE_CLOUD_TEST_POSTGRES_URL` set, the module runs on that
+ * PostgreSQL database instead. `pnpm test:backend` builds the module and the
+ * tests before it starts.
  */
 export default defineConfig({
   name: "dms-antelope-cloud-test",
@@ -45,9 +50,14 @@ export default defineConfig({
         htmlRender: { serviceSecret: HTML_RENDER_SECRET },
       },
     },
-    mongodb: {
-      source: TEST_MODULE_SOURCES.mongodb,
-    },
+    ...(postgresUrl
+      ? {
+          postgres: {
+            source: TEST_MODULE_SOURCES.postgres,
+            config: { url: postgresUrl },
+          },
+        }
+      : { mongodb: { source: TEST_MODULE_SOURCES.mongodb } }),
     "auth-jwt": {
       source: TEST_MODULE_SOURCES["auth-jwt"],
       config: { secret: JWT_SECRET },
@@ -76,11 +86,13 @@ export default defineConfig({
     folder: "dist-test/test",
     async setup() {
       process.env.DMS_SETUP_TOKEN = SETUP_TOKEN;
-      mongod = await MongoMemoryReplSet.create({
-        replSet: { count: 1 },
-        binary: { version: MONGO_BINARY_VERSION },
-      });
-      process.env[MONGO_URL_VARIABLE] = mongod.getUri();
+      if (!postgresUrl) {
+        mongod = await MongoMemoryReplSet.create({
+          replSet: { count: 1 },
+          binary: { version: MONGO_BINARY_VERSION },
+        });
+        process.env[MONGO_URL_VARIABLE] = mongod.getUri();
+      }
       storageDir = await mkdtemp(join(tmpdir(), "antelope-cloud-storage-"));
       repositoryRoot = await mkdtemp(join(tmpdir(), "antelope-cloud-repo-"));
       const repositoryPath = join(repositoryRoot, "project");
@@ -92,9 +104,11 @@ export default defineConfig({
       return {
         modules: {
           local: { config: { repositoryPath } },
-          mongodb: {
-            config: { url: mongod.getUri(), database: TEST_DATABASE },
-          },
+          ...(mongod && {
+            mongodb: {
+              config: { url: mongod.getUri(), database: TEST_DATABASE },
+            },
+          }),
           "file-storage-local": {
             config: {
               storagePath: storageDir,

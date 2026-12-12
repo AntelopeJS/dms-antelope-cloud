@@ -14,6 +14,14 @@ import {
 } from "./lacks";
 
 /**
+ * The code AntelopeJS Cloud refuses a deployment with while a database its
+ * app links to is not delivered yet: for a minute or two after the database
+ * is created. Deploying again once it is succeeds.
+ */
+export const LINKED_SERVICES_NOT_DEPLOYED =
+  "cloud.errors.deploy.linked_services_not_deployed";
+
+/**
  * What the apply asks AntelopeJS Cloud to build for an environment whose
  * services it never deployed: the commit that `branch` holds on origin, and
  * the version tagged there, `null` for none.

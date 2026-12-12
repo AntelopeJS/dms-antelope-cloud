@@ -24,6 +24,9 @@ jobs:
       commands: |
         rm -rf antelope-lock
         pnpm test:backend
+        docker run --detach --rm --name module-locks-postgres --env POSTGRES_HOST_AUTH_METHOD=trust --publish 127.0.0.1:5432:5432 postgres:18
+        timeout 60 bash -c 'until docker exec module-locks-postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+        ANTELOPE_CLOUD_TEST_POSTGRES_URL=postgres://postgres@127.0.0.1:5432/postgres pnpm test:backend
     secrets:
       RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

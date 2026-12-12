@@ -18,7 +18,11 @@ import {
   withMockCloud,
   WRITE_ROUTES,
 } from "../helpers/connection";
-import { moduleDocuments, storedDocuments } from "../helpers/mongo";
+import {
+  moduleDocuments,
+  storedDocuments,
+  onlyOnMongo,
+} from "../helpers/mongo";
 import { TEST_SECRET_KEY } from "../stack";
 
 const OTHER_TENANT = "antelope-cloud-other-workspace";
@@ -53,6 +57,7 @@ function leaked(answers: string[], secrets: readonly string[]): string[] {
 }
 
 describe("Connection page secrets", () => {
+  onlyOnMongo();
   const cloud = withMockCloud();
 
   it("sends neither the device code nor the token to the browser", async () => {

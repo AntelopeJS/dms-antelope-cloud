@@ -17,6 +17,16 @@ import {
 } from "../helpers/repository";
 
 const CREATE_PROJECT = "POST /api/cloud/projects/";
+
+/** The rows of the plan of a new project with Staging, in order. */
+const PLANNED_ROWS = [
+  "Project",
+  "Production",
+  "Staging",
+  "Address",
+  "Databases and variables",
+  "Repository",
+];
 const API_PORT = 5010;
 const MODULES = { ...PROJECT_MODULES, api: apiModule(API_PORT) };
 
@@ -48,6 +58,24 @@ const bannerSchema = z
   .nullable();
 
 const refusalSchema = z.object({ message: z.string() });
+
+/** The step banner's actions, with what each asks and where it lands once done. */
+const applyBannerSchema = z
+  .object({
+    actions: z.array(
+      z.object({
+        label: z.string(),
+        target: z.object({ redirect: z.string().optional() }),
+        confirm: z
+          .object({
+            title: z.string().optional(),
+            description: z.string().optional(),
+          })
+          .optional(),
+      }),
+    ),
+  })
+  .nullable();
 
 async function readSetupItems(
   route: "/steps" | "/plan",
@@ -87,6 +115,7 @@ describe("First-run setup apply", () => {
         ["Production", "Created with the project"],
         ["Staging", "env/staging"],
         ["Address", `Public on port ${API_PORT}`],
+        ["Databases and variables", "In each environment"],
         ["Repository", GITHUB_REPOSITORY],
       ],
     );
@@ -96,10 +125,18 @@ describe("First-run setup apply", () => {
       [
         ["project", "created"],
         ["repository", "linked"],
+        ["app", "existing"],
         ["address", "opened"],
+        ["resources", "created"],
+        ["connection", "connected"],
+        ["variables", "existing"],
         ["environment", "existing"],
         ["environment", "created"],
+        ["app", "created"],
         ["address", "existing"],
+        ["resources", "created"],
+        ["connection", "connected"],
+        ["variables", "existing"],
       ],
     );
     assert.deepEqual(
@@ -114,6 +151,7 @@ describe("First-run setup apply", () => {
     assert.deepEqual(
       cloud()
         .servicesOf("prj-acme-blog")
+        .filter(({ repository }) => repository !== null)
         .map(({ environment, repository }) => [environment, repository]),
       [
         ["production", GITHUB_REPOSITORY],
@@ -242,7 +280,7 @@ describe("First-run setup on a plan, in dialogs and refusals", () => {
     );
     assert.deepEqual(
       (await readSetupItems("/plan")).map(({ label }) => label),
-      ["Project", "Production", "Staging", "Address", "Repository"],
+      PLANNED_ROWS,
     );
   });
 
@@ -308,4 +346,37 @@ describe("First-run setup on a plan, in dialogs and refusals", () => {
       assert.deepEqual([response.status, englishText(message)], [status, text]);
     });
   }
+});
+
+describe("First-run setup Apply plan dialog", () => {
+  const cloud = withMockCloud();
+
+  withProjectModules(MODULES);
+  beforeEach(newGitHubRepository);
+
+  it("asks before applying in a dialog that says what applying does, then lands on the Overview", async () => {
+    await signIn(cloud());
+    await postTo("setup", "/plan/new-project", {
+      slug: "acme-blog",
+      region: "eu-central",
+    });
+
+    const plan = await readRoute("setup", "/step", applyBannerSchema);
+    const applyAction = plan?.actions.find(
+      ({ label }) => label === "Apply plan",
+    );
+
+    assert.deepEqual(
+      [
+        applyAction?.confirm?.title,
+        applyAction?.confirm?.description,
+        applyAction?.target.redirect,
+      ],
+      [
+        "Apply the plan?",
+        "AntelopeJS Cloud creates what the plan lists. Running it again creates only what is missing.",
+        "/modules/antelope-cloud/overview",
+      ],
+    );
+  });
 });

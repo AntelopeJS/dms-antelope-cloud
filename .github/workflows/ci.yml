@@ -83,6 +83,47 @@ jobs:
       - if: ${{ !cancelled() }}
         uses: AntelopeJS/.github/.github/actions/module-locks-committed@v2
 
+  backend-postgres:
+    needs: tier
+    if: contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier)
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: antelope_cloud_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      ANTELOPE_CLOUD_TEST_POSTGRES_URL: postgres://postgres@127.0.0.1:5432/antelope_cloud_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .antelope/cache
+          key: backend-postgres-${{ runner.os }}-${{ hashFiles('src/test/harness.ts', 'src/test/antelope-modules.ts', 'src/test/stack.ts', 'antelope-lock/**', 'pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:backend:shard ${{ matrix.shard }} ${{ strategy.job-total }}
+      - if: ${{ !cancelled() }}
+        uses: AntelopeJS/.github/.github/actions/module-locks-committed@v2
+
   e2e:
     needs: tier
     if: contains(fromJSON('["fast","full","queue","nightly"]'), needs.tier.outputs.tier)
@@ -212,7 +253,7 @@ jobs:
       - run: pnpm backend-shard:test
 
   module-locks:
-    needs: [ci, backend, e2e]
+    needs: [ci, backend, backend-postgres, e2e]
     if: ${{ !cancelled() }}
     permissions:
       contents: read
@@ -225,7 +266,17 @@ jobs:
   ubuntu:
     # !cancelled(), not always(): a cancelled run ends this gate cancelled without waiting for a runner of the pool.
     if: ${{ !cancelled() }}
-    needs: [tier, ci, backend, e2e, e2e-report, leaks, module-locks]
+    needs:
+      [
+        tier,
+        ci,
+        backend,
+        backend-postgres,
+        e2e,
+        e2e-report,
+        leaks,
+        module-locks,
+      ]
     runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
     timeout-minutes: 5
     steps:
@@ -250,6 +301,7 @@ jobs:
       - ci
       - tier
       - backend
+      - backend-postgres
       - e2e
       - e2e-report
       - leaks

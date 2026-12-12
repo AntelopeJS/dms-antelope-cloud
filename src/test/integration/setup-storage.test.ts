@@ -95,9 +95,12 @@ function storageSteps(
   return checklist.filter(({ step }) => step === "storage");
 }
 
+/** The volume each service that builds from a repository mounts: the databases the plan adds keep theirs. */
 function volumes(cloud: MockCloud): unknown[][] {
+  const services = cloud.servicesOf(PROJECT);
   return cloud
     .volumesOf(PROJECT)
+    .filter((_, index) => services[index].repository !== null)
     .map(({ environment, service, volume }) => [
       environment,
       service,
@@ -111,7 +114,7 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
   beforeEach(newGitHubRepository);
   afterEach(removeProjectConfig);
 
-  it("plans the volume, attaches it to Production's app before the stage copies it, and says nothing is left", async () => {
+  it("plans the volume, attaches it to the app of Production and of the stage, and says nothing is left", async () => {
     await writeProjectConfig(STARTER_MODULES, STORAGE_OVERRIDES);
     await signIn(cloud());
     await planNewProject(true);
@@ -123,7 +126,7 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
     assert.equal(planned?.tone, undefined);
     assert.match(
       planned?.detail ?? "",
-      /The Variables page then sets FILE_STORAGE_PATH to it/,
+      /Applying the plan sets FILE_STORAGE_PATH to it/,
     );
     assert.deepEqual(storageSteps(checklist), [
       {
@@ -135,7 +138,7 @@ describe("First-run setup gives the app a volume for the files it keeps on its d
       {
         step: "storage",
         name: "staging",
-        outcome: "existing",
+        outcome: "attached",
         mountPath: MOUNT_PATH,
       },
     ]);
@@ -262,16 +265,20 @@ describe("Variables page points the app's files at its volume", () => {
   beforeEach(newGitHubRepository);
   afterEach(removeProjectConfig);
 
-  it("sets FILE_STORAGE_PATH to the folder the volume is mounted at once the plan is applied", async () => {
+  it("finds FILE_STORAGE_PATH set to the folder the volume is mounted at once the plan is applied", async () => {
     await writeProjectConfig(STARTER_MODULES, STORAGE_OVERRIDES);
     await signIn(cloud());
     await planNewProject(false);
     await apply();
 
     const lines = await decidedLines(cloud());
+    const held = cloud().variables.find(
+      ({ key }) => key === "FILE_STORAGE_PATH",
+    );
 
+    assert.equal(held?.kind === "manual" ? held.value : held, MOUNT_PATH);
     assert.ok(
-      lines.includes(`app · FILE_STORAGE_PATH: ${MOUNT_PATH}`),
+      !lines.some((label) => label.startsWith("app · FILE_STORAGE_PATH")),
       JSON.stringify(lines),
     );
   });

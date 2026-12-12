@@ -13,6 +13,11 @@ export const TEST_MODULE_SOURCES = {
     package: "@antelopejs/mongodb",
     version: "~1.9.0",
   },
+  postgres: {
+    type: "package",
+    package: "@antelopejs/postgres",
+    version: "~0.4.9",
+  },
   "auth-jwt": {
     type: "package",
     package: "@antelopejs/auth-jwt",

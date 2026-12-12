@@ -43,7 +43,7 @@ export type StorageItem =
  * `port`; or, once for the project, that none was created, its Dockerfile
  * exposing a port AntelopeJS Cloud runs no service on.
  */
-export type DashboardItem =
+type DashboardItem =
   | {
       step: "dashboard";
       name: string;
@@ -58,7 +58,7 @@ export type DashboardItem =
  * was left as it is; or, once for the project, why no environment was
  * opened, the config naming no usable port.
  */
-export type AddressItem =
+type AddressItem =
   | { step: "address"; name: string; outcome: "opened"; port: number }
   | {
       step: "address";

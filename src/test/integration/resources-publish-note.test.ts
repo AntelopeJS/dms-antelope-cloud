@@ -14,20 +14,21 @@ describe("Resources page publish note", () => {
   const cloud = withMockCloud();
   withProjectModules();
 
-  it("names the dependencies the next version adds to an environment, from the modules that need them", async () => {
+  it("names the dependencies the next version needs on an environment, and says publishing does not create them", async () => {
     await connectProject(cloud());
 
     const note = await readBannerRoute("/publish-note", "production");
 
     assert.equal(
       note?.title,
-      "This version adds 2 dependencies: MongoDB, Redis",
+      "This version needs 2 dependencies: MongoDB, Redis",
     );
     assert.equal(
       note?.description,
-      "Detected from @antelopejs/mongodb, @antelopejs/redis in antelope.config.ts. Created on production before the build.",
+      "Detected from @antelopejs/mongodb, @antelopejs/redis in antelope.config.ts. They aren't running on production, and publishing does not create them: review the plan and apply it first.",
     );
     assert.equal(note?.size, "sm");
+    assert.equal(note?.tone, "warning");
     assert.deepEqual(note?.actions, [
       {
         label: "Review plan",
@@ -36,13 +37,24 @@ describe("Resources page publish note", () => {
     ]);
   });
 
+  it("says on the page's banner that publishing does not create them", async () => {
+    await connectProject(cloud());
+
+    const banner = await readBannerRoute("/banner", "production");
+
+    assert.equal(
+      banner?.description,
+      "Publishing does not create them: AntelopeJS Cloud creates them when you apply the plan. Review it and apply it before you publish.",
+    );
+  });
+
   it("names a single dependency in the singular", async () => {
     await connectProject(cloud());
     cloud().setEnvironmentResources("env-production", [RUNNING_MONGODB]);
 
     const note = await readBannerRoute("/publish-note", "production");
 
-    assert.equal(note?.title, "This version adds a dependency: Redis");
+    assert.equal(note?.title, "This version needs a dependency: Redis");
   });
 
   it("answers nothing for an environment that gains no resource", async () => {

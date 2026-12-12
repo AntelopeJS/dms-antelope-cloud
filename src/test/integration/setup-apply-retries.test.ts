@@ -8,6 +8,7 @@ import {
   withMockCloud,
 } from "../helpers/connection";
 import { englishText } from "../helpers/locale";
+import { steps } from "../helpers/managed-production";
 import { postTo } from "../helpers/pages";
 import {
   GITHUB_REPOSITORY,
@@ -299,6 +300,23 @@ describe("First-run setup apply, after the plan's project was published", () => 
 
   beforeEach(newGitHubRepository);
 
+  it("asks for the project again once the plan's own project is disconnected, and creates none on an apply", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    await postTo("setup", "/apply");
+    await postRoute("/disconnect");
+    const creations = () =>
+      cloud().requests.filter((key) => key === CREATION).length;
+    const before = creations();
+
+    const again = await described(await postTo("setup", "/apply"));
+
+    assert.deepEqual(
+      [(await steps()).slice(0, 2), again, creations()],
+      [["Done", "Now"], "409 Choose a project.", before],
+    );
+  });
+
   it("refuses a project someone else created under the planned name once the plan's own project is disconnected and gone", async () => {
     await signIn(cloud());
     await planNewProject();
@@ -307,11 +325,17 @@ describe("First-run setup apply, after the plan's project was published", () => 
     cloud().setProjects([]);
     await createOutOfBand(cloud(), { repository: GITHUB_REPOSITORY });
 
+    const planned = await described(await planNewProject());
     const second = await described(await postTo("setup", "/apply"));
 
     assert.deepEqual(
-      [first.slice(0, 3), second, (await readItems("/workspace"))[1]?.value],
-      ["200", SLUG_TAKEN, "Not chosen"],
+      [
+        first.slice(0, 3),
+        planned.slice(0, 3),
+        second,
+        (await readItems("/workspace"))[1]?.value,
+      ],
+      ["200", "409", "409 Choose a project.", "Not chosen"],
     );
   });
 

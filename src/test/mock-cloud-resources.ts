@@ -89,6 +89,12 @@ export interface ResourcesState {
   catalog: CatalogEntry[];
   /** Whether another apply holds the environment's lock. */
   busy: boolean;
+  /**
+   * The databases an environment copy brought, by service id: AntelopeJS
+   * Cloud never delivers one, as a copy deploys nothing and no deployment of
+   * the app ships a database.
+   */
+  undelivered: Set<string>;
 }
 
 /** An environment as the resource routes read it. */
@@ -199,6 +205,7 @@ export function createResourcesState(): ResourcesState {
     tier: "pro",
     catalog: DEFAULT_CATALOG,
     busy: false,
+    undelivered: new Set(),
   };
 }
 
@@ -453,3 +460,44 @@ export const RESOURCE_CONTROL_ROUTES: [
     },
   ],
 ];
+
+/** What a test sets and reads of the mock's databases. */
+export interface MockResources {
+  /** Sets the databases an environment runs, by environment id. */
+  setEnvironmentResources(
+    environmentId: string,
+    resources: EnvironmentResource[],
+  ): void;
+  /** Sets the tier of the workspace's plan: `free` refuses what the Free plan refuses. */
+  setTier(tier: ResourcesState["tier"]): void;
+  /** Replaces the catalog of modules that need a database. */
+  setCatalog(entries: ResourcesState["catalog"]): void;
+  /** Makes the apply answer 503, as when another apply holds the lock. */
+  setApplyBusy(busy: boolean): void;
+  /**
+   * The service ids of the databases an environment copy brought, which
+   * AntelopeJS Cloud never delivers.
+   */
+  undeliveredDatabases(): string[];
+}
+
+/** The controls of the mock's databases, which read `state` anew on each call: a reset replaces them. */
+export function resourceControls(state: MockState): MockResources {
+  return {
+    setEnvironmentResources(environmentId, resources) {
+      state.resources.resources.set(environmentId, resources);
+    },
+    setTier(tier) {
+      state.resources.tier = tier;
+    },
+    setCatalog(entries) {
+      state.resources.catalog = entries;
+    },
+    setApplyBusy(busy) {
+      state.resources.busy = busy;
+    },
+    undeliveredDatabases() {
+      return [...state.resources.undelivered];
+    },
+  };
+}

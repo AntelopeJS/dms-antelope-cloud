@@ -2,9 +2,7 @@ import type {
   BannerButtonAction,
   BannerContent,
 } from "@antelopejs/interface-dms/base/banner";
-import { Form } from "@antelopejs/interface-dms/base/form";
 import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-list";
-import { HttpMethod } from "@antelopejs/interface-dms/base/types/http";
 import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { connectionBanner } from "../connection/content";
@@ -94,19 +92,18 @@ const APPLY: BannerButtonAction = {
   label: "Apply plan",
   icon: "i-ph-check",
   target: {
-    type: "modal",
-    size: "sm",
+    type: "api",
+    url: setupRoute(SETUP_ROUTES.apply),
+    method: "POST",
+    successMessage: "Plan applied",
+    redirect: modulePageSlug("overview"),
+  },
+  confirm: {
     title: "Apply the plan?",
-    component: Form({
-      description:
-        "AntelopeJS Cloud creates what the plan lists. Running it again creates only what is missing.",
-      kind: "action",
-      submitUrl: setupRoute(SETUP_ROUTES.apply),
-      submitUrlMethod: HttpMethod.post,
-      submitLabel: "Apply plan",
-      successMessage: "Plan applied",
-      redirectOnSuccess: modulePageSlug("overview"),
-    }).serializeSync(),
+    description:
+      "AntelopeJS Cloud creates what the plan lists. Running it again creates only what is missing.",
+    icon: "i-ph-check",
+    confirmLabel: "Apply plan",
   },
 };
 
@@ -248,13 +245,16 @@ function unreachedOf({ address, dashboard, storage }: Planned): Unreached {
   };
 }
 
+const PUBLISH_NEXT =
+  "Applying the plan publishes no version: publish one from Unpublished changes, then promote it from the Environments page.";
+
 function readyText({ address, dashboard }: Planned): string {
   if (dashboard?.kind === "public") {
-    return "Its environments exist and build from the repository, the app and the dashboard each on their own address. Promote a version from the Environments page. Once Production is live, open its app in the AntelopeJS Cloud console and choose Create the admin account: its link carries the setup token the DMS asks for.";
+    return `Its environments exist and build from the repository, the app and the dashboard each on their own address. ${PUBLISH_NEXT} Once Production is live, open its app in the AntelopeJS Cloud console and choose Create the admin account: its link carries the setup token the DMS asks for.`;
   }
   return address === null
-    ? "Its environments exist and build from the repository. Promote a version from the Environments page."
-    : "Its environments exist and build from the repository, each on its own address. Promote a version from the Environments page.";
+    ? `Its environments exist and build from the repository. ${PUBLISH_NEXT}`
+    : `Its environments exist and build from the repository, each on its own address. ${PUBLISH_NEXT}`;
 }
 
 function doneStep(
@@ -324,13 +324,18 @@ export function applyAnswer(checklist: ApplyItem[]): ApplyAnswer {
  * The address and the dashboard a plan gives the project it creates: both
  * `null` for a project it links, which keeps the services it has.
  */
-function plannedOf({
+function fillsEnvironments({
   facts,
   setup,
-}: Pick<SetupState, "facts" | "setup">): Planned {
+}: Pick<SetupState, "facts" | "setup">): boolean {
   const managed =
     facts.connection.state === "connected" && facts.connection.managed;
-  return servicesPlanOf(setup?.project, managed) !== "keep"
+  return servicesPlanOf(setup?.project, managed) !== "keep";
+}
+
+function plannedOf(state: Pick<SetupState, "facts" | "setup">): Planned {
+  const { facts } = state;
+  return fillsEnvironments(state)
     ? {
         address: facts.address,
         dashboard: facts.dashboard,
@@ -414,6 +419,7 @@ function dashboardItem(dashboard: DashboardBuild): KeyValueListItem {
 function stageItem(
   stage: ExtraStage,
   notOnPlan: readonly ExtraStage[],
+  fills: boolean,
 ): KeyValueListItem {
   const label = environmentLabel(stage);
   if (notOnPlan.includes(stage)) {
@@ -431,9 +437,20 @@ function stageItem(
     label,
     value: defaultBranch(stage),
     type: "mono",
-    detail: "A new environment with the services of Production.",
+    detail: fills
+      ? "A new environment, filled as Production is, with its own database, addresses and secrets."
+      : "A new environment with the services of Production.",
   };
 }
+
+/** What the plan puts in each environment of the project it creates, before AntelopeJS Cloud holds any. */
+const FILL_ITEM: KeyValueListItem = {
+  id: "fill",
+  label: "Databases and variables",
+  value: "In each environment",
+  detail:
+    "The databases the project's modules need, the app's connection to them, and the variables AntelopeJS Cloud decides, generated secrets included.",
+};
 
 /** What applying the plan creates or links on AntelopeJS Cloud, in order. */
 export function planItems(state: SetupState): KeyValueListItem[] {
@@ -460,11 +477,12 @@ export function planItems(state: SetupState): KeyValueListItem[] {
       detail: "Protected. Receives the versions you promote.",
     },
     ...(setup?.environments ?? []).map((stage) =>
-      stageItem(stage, setup?.notOnPlan ?? []),
+      stageItem(stage, setup?.notOnPlan ?? [], fillsEnvironments(state)),
     ),
     ...(address === null ? [] : [addressItem(address)]),
     ...(dashboard === null ? [] : [dashboardItem(dashboard)]),
     ...(storage?.kind === "local_disk" ? [storageItem(storage.key)] : []),
+    ...(project.isNew ? [FILL_ITEM] : []),
     ...lackItems(state, planned),
     ...deployItems(state),
     remote

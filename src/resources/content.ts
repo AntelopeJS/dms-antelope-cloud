@@ -114,16 +114,17 @@ export function resourcesBanner(read: ResourcesRead): BannerContent | null {
     icon: "i-ph-cube",
     title: `${count} on ${name} ${length === 1 ? "isn't" : "aren't"} running yet`,
     description:
-      "AntelopeJS Cloud creates them when the next version reaches this environment. Review the plan to have them ready before you publish.",
+      "Publishing does not create them: AntelopeJS Cloud creates them when you apply the plan. Review it and apply it before you publish.",
     actions: [reviewPlan(name)],
   };
 }
 
 /**
- * What the next version adds to an environment, for the publish form: the
- * databases the plan creates, named after the modules that need them, with a
- * link to review the plan. On a plan Cloud refuses, it says the version needs
- * them and publishing does not create them. `null` when it adds nothing.
+ * What the next version needs on an environment that it does not run, for
+ * the publish form: the databases the plan creates, named after the modules
+ * that need them, with a link to review the plan. Publishing never creates
+ * them: AntelopeJS Cloud does when the plan is applied, unless it refuses the
+ * plan. `null` when the version needs nothing more.
  */
 export function publishNote(read: ResourcesRead): BannerContent | null {
   if (read.kind !== "ok" || read.plan.create.length === 0) return null;
@@ -132,20 +133,18 @@ export function publishNote(read: ResourcesRead): BannerContent | null {
   const labels = create.map(({ label }) => label).join(", ");
   const modules = create.map(({ module }) => module).join(", ");
   const detected = `Detected from ${modules} in antelope.config.ts.`;
-  const what =
-    create.length === 1
-      ? `a dependency${canApply ? "" : " your plan refuses"}: ${labels}`
-      : `${create.length} dependencies${canApply ? "" : " your plan refuses"}: ${labels}`;
+  const one = create.length === 1;
+  const what = one
+    ? `a dependency${canApply ? "" : " your plan refuses"}: ${labels}`
+    : `${create.length} dependencies${canApply ? "" : " your plan refuses"}: ${labels}`;
   return {
-    tone: canApply ? "info" : "warning",
+    tone: "warning",
     size: "sm",
     icon: "i-ph-cube",
-    title: canApply
-      ? `This version adds ${what}`
-      : `This version needs ${what}`,
+    title: `This version needs ${what}`,
     description: canApply
-      ? `${detected} Created on ${name} before the build.`
-      : `${detected} The plan of ${name} refuses ${create.length === 1 ? "it" : "them"}, so publishing does not create ${create.length === 1 ? "it" : "them"}.`,
+      ? `${detected} ${one ? "It isn't" : "They aren't"} running on ${name}, and publishing does not create ${one ? "it" : "them"}: review the plan and apply it first.`
+      : `${detected} The plan of ${name} refuses ${one ? "it" : "them"}, so publishing does not create ${one ? "it" : "them"}.`,
     actions: [
       {
         label: "Review plan",

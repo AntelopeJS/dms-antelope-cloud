@@ -7,10 +7,7 @@ import {
 import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
-import type {
-  EnvironmentDetail,
-  EnvironmentResource,
-} from "@antelopejs/cloud-sdk";
+import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import {
   cloudReply,
   controlSchemas,
@@ -30,8 +27,9 @@ import { holdCreation, holdProjectCreations } from "./mock-cloud-projects";
 import { defaultNetwork } from "./mock-cloud-services";
 import {
   createResourcesState,
+  type MockResources,
   RESOURCE_CONTROL_ROUTES,
-  type ResourcesState,
+  resourceControls,
 } from "./mock-cloud-resources";
 import {
   MANAGED_CONTROL_ROUTES,
@@ -111,7 +109,7 @@ export type {
  * {@link MockCloud.deployments}, and `POST /__mock/reset` calls
  * {@link MockCloud.reset}. Those calls are not recorded.
  */
-export interface MockCloud {
+export interface MockCloud extends MockResources {
   /** Its base URL, such as `http://127.0.0.1:5198`. */
   readonly origin: string;
   /** Every request it received, in order, as `"METHOD /path"`. */
@@ -145,17 +143,6 @@ export interface MockCloud {
   setLatency(latency: Partial<MockLatency>): void;
   /** Answers the next `times` token trades with a 429 `slow_down`. */
   slowDown(times: number): void;
-  /** Sets the databases an environment runs, by environment id. */
-  setEnvironmentResources(
-    environmentId: string,
-    resources: EnvironmentResource[],
-  ): void;
-  /** Sets the tier of the workspace's plan: `free` refuses what the Free plan refuses. */
-  setTier(tier: ResourcesState["tier"]): void;
-  /** Replaces the catalog of modules that need a database. */
-  setCatalog(entries: ResourcesState["catalog"]): void;
-  /** Makes the apply answer 503, as when another apply holds the lock. */
-  setApplyBusy(busy: boolean): void;
   /** The deployments and logs it serves, and their controls. */
   readonly deployments: MockDeployments;
   /**
@@ -597,18 +584,7 @@ export async function startMockCloud(
     slowDown(times) {
       state.slowDowns = times;
     },
-    setEnvironmentResources(environmentId, resources) {
-      state.resources.resources.set(environmentId, resources);
-    },
-    setTier(tier) {
-      state.resources.tier = tier;
-    },
-    setCatalog(entries) {
-      state.resources.catalog = entries;
-    },
-    setApplyBusy(busy) {
-      state.resources.busy = busy;
-    },
+    ...resourceControls(state),
     deployments: deploymentControls(state),
     ...environmentMethods(state),
     reset() {

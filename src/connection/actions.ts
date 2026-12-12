@@ -2,7 +2,7 @@ import { createDevice, type DeviceAuthorization } from "@antelopejs/cloud-sdk";
 import { z } from "zod";
 import { cloudSettings } from "../config";
 import { stopFollowing } from "../deployments/follow";
-import { setups } from "../setup/store";
+import { existingDraft, setups } from "../setup/store";
 import { announce, announceProject } from "./announce";
 import { endpoint, readCloud } from "./cloud";
 import { DEVICE_NAME, startDeviceFlow } from "./device-flow";
@@ -110,16 +110,36 @@ export async function chooseProject(
     throw await refuseCloud(tenantId, project, PROJECT_REFUSALS);
   }
   await model.setProject(tenantId, project.value.id);
-  await setups().clearCreation(tenantId);
+  await planChosenProject(tenantId, project.value.id);
   await announce(tenantId);
 }
 
-/** Forgets the project of the tenant's connection and keeps its sign-in. */
+/**
+ * Makes a first-run setup that planned to create a project plan the one the
+ * Connection page chose instead, so its apply and the publishes to it keep
+ * that project's services as a linked project's. The project that plan
+ * created stays planned as created.
+ */
+async function planChosenProject(
+  tenantId: string,
+  projectId: string,
+): Promise<void> {
+  const stored = await setups().read(tenantId);
+  if (stored?.project.kind !== "new") return;
+  if (stored.applied?.projectId === projectId) return;
+  await setups().chooseProject(tenantId, existingDraft(projectId));
+}
+
+/**
+ * Forgets the project of the tenant's connection and the first-run setup's
+ * plan, and keeps its sign-in: the setup then asks for the project again
+ * instead of planning to create the one it already created.
+ */
 export async function disconnect(tenantId: string): Promise<void> {
   refuseWhenManaged();
   stopFollowing(tenantId);
   await connections().setProject(tenantId, null);
-  await setups().clearCreation(tenantId);
+  await setups().delete(tenantId);
   await announce(tenantId);
 }
 

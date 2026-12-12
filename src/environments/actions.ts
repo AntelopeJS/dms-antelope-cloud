@@ -26,6 +26,7 @@ import {
 import { moveEnvironmentBranch } from "../git/promotion";
 import { type CommitId, commitId, environmentBranch } from "../git/refs";
 import { inPromotionTurn } from "../git/write-lock";
+import { LINKED_SERVICES_NOT_DEPLOYED } from "../setup/deploy";
 import { incompleteRefusal } from "../setup/guard";
 import { slugify } from "../slug";
 import { followPromotion, isFollowing } from "./follower";
@@ -77,6 +78,7 @@ const ENVIRONMENT_REFUSALS: CloudRefusals = {
     ],
     ["cloud.errors.promotion.commit_not_found", conflict("commit_not_found")],
     ["cloud.errors.promotion.invalid", badRequest("invalid_promotion")],
+    [LINKED_SERVICES_NOT_DEPLOYED, conflict("linked_services_not_delivered")],
   ]),
 };
 

@@ -2,8 +2,20 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { postRoute, signIn, withMockCloud } from "../helpers/connection";
 import { englishText } from "../helpers/locale";
+import { writesOf } from "../helpers/managed-production";
 import { postTo, readRoute } from "../helpers/pages";
-import { newGitHubRepository } from "../helpers/repository";
+import {
+  apiModule,
+  packageModule,
+  removeProjectConfig,
+  writeProjectConfig,
+} from "../helpers/project";
+import {
+  PUBLISH_REQUEST,
+  requestPublish,
+  waitForJob,
+} from "../helpers/publishing";
+import { newGitHubRepository, writeFiles } from "../helpers/repository";
 
 const PUBLISHED =
   "This DMS already publishes a project: disconnect it on the Connection page first.";
@@ -68,5 +80,40 @@ describe("First-run setup, once the plan is applied", () => {
       [409, PUBLISHED],
     ]);
     assert.equal(banner?.title, "acme-blog is ready on AntelopeJS Cloud");
+  });
+});
+
+describe("First-run setup of a project the Connection page links over a plan to create one", () => {
+  const cloud = withMockCloud();
+
+  beforeEach(async () => {
+    const repository = await newGitHubRepository();
+    await writeFiles(repository.path, { "pages/quotes.ts": "quotes\n" });
+    await writeProjectConfig({
+      mongodb: packageModule("@antelopejs/mongodb"),
+      api: apiModule(5010),
+    });
+    await signIn(cloud());
+    await postTo("setup", "/plan/new-project", {
+      slug: "acme-blog",
+      region: "eu-central",
+    });
+    await postRoute("/project", { projectId: "prj-acme-shop" });
+  });
+  afterEach(removeProjectConfig);
+
+  it("publishes to the linked project without checking it for what a created one gets", async function () {
+    this.timeout(30_000);
+    const started = await requestPublish(PUBLISH_REQUEST);
+
+    assert.equal(started.status, 202, started.refusal?.message);
+    assert.equal((await waitForJob()).status, "succeeded");
+  });
+
+  it("keeps the services of the linked project when the plan is applied", async () => {
+    const applied = await postTo("setup", "/apply");
+
+    assert.equal(applied.status, 200);
+    assert.deepEqual(writesOf(cloud()), []);
   });
 });

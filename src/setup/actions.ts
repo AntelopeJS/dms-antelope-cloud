@@ -3,6 +3,7 @@ import { PROJECT_REFUSALS } from "../connection/actions";
 import { announceProject } from "../connection/announce";
 import { readCloud } from "../connection/cloud";
 import {
+  type ActiveConnection,
   type CurrentConnection,
   isManaged,
   type ManagedConnection,
@@ -29,6 +30,7 @@ import { readProjectConfig } from "../variables/project-config";
 import { logPlan } from "../log";
 import { type EnvironmentDeploy, plannedDeploy } from "./deploy";
 import { blocking, readEnvironment, readExpected } from "./lacks";
+import { servicesPlanOf } from "./rollout";
 import {
   type RepositoryLink,
   type SetupFacts,
@@ -238,22 +240,23 @@ async function readRepositoryLink(
     : { kind: "differs", linked: linked.value };
 }
 
-/** What each environment the plan fills still lacks of what it puts there. */
+/** What each environment the plan fills in the project `projectId` still lacks of what it puts there. */
 async function readLacks(
-  stored: ManagedConnection,
+  stored: ActiveConnection,
+  projectId: string,
   setup: StoredSetup | undefined,
   repository: string,
 ): Promise<SetupLacks> {
   const expected = await readExpected(repository);
   const names = [PRODUCTION, ...(setup?.environments ?? [])];
   const read = await readCloud(stored, async (api) => {
-    const environments = await api.environments.list(stored.projectId);
+    const environments = await api.environments.list(projectId);
     return Promise.all(
       environments
         .filter(({ name }) => names.includes(name))
         .map(async ({ id, name }) => ({
           name,
-          reading: await readEnvironment(api, stored.projectId, id, expected),
+          reading: await readEnvironment(api, projectId, id, expected),
         })),
     );
   });
@@ -278,10 +281,11 @@ async function readLacks(
 }
 
 /**
- * What a connection AntelopeJS Cloud manages reads of the project: which
- * repository it builds, and what its environments lack. Any other
- * connection links the repository and creates the project's services itself
- * and reads nothing.
+ * What the setup reads of the project the connection reaches when the plan
+ * fills its environments: what they lack, and, for a connection AntelopeJS
+ * Cloud manages, which repository the project builds. A connection signed in
+ * here links the repository itself, so it reads no link; a project whose
+ * services the plan keeps is not read.
  */
 async function readCloudFacts(
   stored: CurrentConnection | undefined,
@@ -290,13 +294,24 @@ async function readCloudFacts(
 ): Promise<Pick<SetupFacts, "repositoryLink" | "lacks">> {
   const unchecked = { repositoryLink: UNCHECKED, lacks: UNCHECKED };
   const label = repository.remote?.webUrl ? repository.remote.label : null;
-  if (stored?.state !== "connected" || !isManaged(stored) || label === null) {
+  if (stored?.state !== "connected" || label === null) return unchecked;
+  const { projectId } = stored;
+  const managed = isManaged(stored);
+  if (
+    projectId === null ||
+    servicesPlanOf(setup?.project, managed) === "keep"
+  ) {
     return unchecked;
   }
-  const repositoryLink = await readRepositoryLink(stored, label);
+  const repositoryLink = managed
+    ? await readRepositoryLink(stored, label)
+    : UNCHECKED;
   if (repositoryLink.kind === "differs")
     return { repositoryLink, lacks: UNCHECKED };
-  return { repositoryLink, lacks: await readLacks(stored, setup, label) };
+  return {
+    repositoryLink,
+    lacks: await readLacks(stored, projectId, setup, label),
+  };
 }
 
 /**

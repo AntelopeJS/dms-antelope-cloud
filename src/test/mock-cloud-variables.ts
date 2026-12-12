@@ -214,6 +214,27 @@ function deleteReply(
   return { status: 200 };
 }
 
+/**
+ * Gives each copy the variables its source holds, as AntelopeJS Cloud's
+ * environment copy does: a value or a secret as it is, and a variable that
+ * follows a copied service following that service's copy.
+ *
+ * @param copies The id of each copy, by the id of its source
+ */
+export function copyVariables(
+  state: VariablesState,
+  copies: ReadonlyMap<string, string>,
+): void {
+  const copied = state.variables.flatMap((variable): MockVariable[] => {
+    const serviceId = copies.get(variable.serviceId);
+    if (serviceId === undefined) return [];
+    if (variable.kind === "manual") return [{ ...variable, serviceId }];
+    const publisher = copies.get(variable.publisher) ?? variable.publisher;
+    return [{ ...variable, serviceId, publisher }];
+  });
+  state.variables.push(...copied);
+}
+
 interface VariableRoute {
   method: string;
   path: RegExp;

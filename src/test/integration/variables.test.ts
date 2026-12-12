@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { signIn, withMockCloud } from "../helpers/connection";
 import {
   connectProject,
@@ -6,7 +7,22 @@ import {
   listRows,
   readBanner,
   readDialog,
+  readRoute,
 } from "../helpers/variables";
+
+const choicesSchema = z.object({
+  fields: z.array(z.object({ id: z.string(), component: z.unknown() })),
+});
+
+/** The labels the Service field of the dialog at `route` offers, in order. */
+async function serviceChoices(route: string): Promise<string[]> {
+  const { fields } = await readRoute(route, choicesSchema);
+  const service = fields.find(({ id }) => id === "serviceId");
+  const labels = JSON.stringify(service?.component ?? null).matchAll(
+    /"label":"([^"]+)"/g,
+  );
+  return [...labels].map(([, label]) => label);
+}
 
 function shown(rows: ListedRow[]): string[][] {
   return rows.map(({ location, key, value, source }) => [
@@ -190,6 +206,23 @@ describe("Variables page dialogs", () => {
       ["serviceId", "key", "value", "secret"],
     );
     assert.equal(dialog.fields?.[3].defaultValue, true);
+  });
+
+  it("offers only the services of the environment the page shows in the Add variable dialog", async () => {
+    await connectProject(cloud());
+
+    const everywhere = await serviceChoices("/add-dialog?environment=");
+    const preview = await serviceChoices("/add-dialog?environment=preview");
+
+    assert.ok(
+      everywhere.some((label) => label.startsWith("production · ")),
+      everywhere.join(),
+    );
+    assert.ok(preview.length > 0);
+    assert.deepEqual(
+      preview.filter((label) => !label.startsWith("preview · ")),
+      [],
+    );
   });
 });
 

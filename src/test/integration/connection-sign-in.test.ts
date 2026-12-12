@@ -13,7 +13,7 @@ import {
   titleOf,
   withMockCloud,
 } from "../helpers/connection";
-import { moduleDocuments } from "../helpers/mongo";
+import { moduleDocuments, onlyOnMongo } from "../helpers/mongo";
 import { MOCK_CLOUD_PORT } from "../stack";
 
 const MOCK_ORIGIN = `http://127.0.0.1:${MOCK_CLOUD_PORT}`;
@@ -29,6 +29,7 @@ async function storedInterval(): Promise<number | undefined> {
 }
 
 describe("Connection page sign-in", () => {
+  onlyOnMongo();
   const cloud = withMockCloud();
 
   it("starts a device sign-in on Connect and shows its code and link", async () => {

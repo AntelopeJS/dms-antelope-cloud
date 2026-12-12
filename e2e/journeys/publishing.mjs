@@ -422,12 +422,12 @@ export const journeys = [
 
       await step(
         ctx,
-        "the form says the version adds a Redis to Preview",
+        "the form says the version needs a Redis on Preview",
         async () => {
           await sidebarLink(page, "Unpublished changes").click();
           const note = page.getByTestId("publish-note");
           await expect(note).toContainText(
-            "This version adds a dependency: Redis",
+            "This version needs a dependency: Redis",
           );
           await expect(
             note.getByRole("link", { name: "Review plan" }),

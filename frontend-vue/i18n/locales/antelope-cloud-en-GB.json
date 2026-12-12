@@ -36,6 +36,7 @@
 			"invalid_promotion": "AntelopeJS Cloud could not read this promotion.",
 			"invalid_stages": "Tick the environments to add beside Production.",
 			"invalid_variable": "Give the variable a name of letters, digits and underscores, a service and a value.",
+			"linked_services_not_delivered": "AntelopeJS Cloud is still putting the databases of the next environment in place, so it cannot deploy there yet. Promote again in a minute or two.",
 			"managed_connection": "AntelopeJS Cloud manages this connection: it is set by the development environment, so it cannot be changed here.",
 			"no_github_remote": "This project has no GitHub remote. Add one as origin, then apply the plan again.",
 			"no_next_stage": "This environment is the last stage of the pipeline: nothing comes after it.",

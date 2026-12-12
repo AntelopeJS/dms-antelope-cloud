@@ -117,7 +117,9 @@ export class VariablesPage extends PageController(
           method: "POST",
           successMessage: "Variable added",
         },
-        confirm: { from: variablesRoute(VARIABLES_ROUTES.addDialog) },
+        confirm: {
+          from: `${variablesRoute(VARIABLES_ROUTES.addDialog)}?environment={{query.environment}}`,
+        },
       },
     ],
   }),
@@ -215,8 +217,10 @@ export class VariablesPage extends PageController(
   }
 
   @Get(VARIABLES_ROUTES.addDialog)
-  async readAddDialog(): Promise<ConfirmDialogSerialized> {
-    return dialogs.addDialog(await this.read());
+  async readAddDialog(
+    @Parameter("environment", "query") environment?: QueryValue,
+  ): Promise<ConfirmDialogSerialized> {
+    return dialogs.addDialog(await this.read(), queryText(environment));
   }
 
   @Post(VARIABLES_ROUTES.add)

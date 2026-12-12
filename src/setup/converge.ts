@@ -10,9 +10,9 @@ import {
   refuseCloud,
   unprocessable,
 } from "../connection/refusals";
-import { ensureDashboard } from "../dashboard/service";
+import { DASHBOARD_REFUSALS, ensureDashboard } from "../dashboard/service";
 import { logDecision } from "../log";
-import { openEnvironment } from "../environments/address";
+import { ADDRESS_REFUSALS, openEnvironment } from "../environments/address";
 import {
   APP_SERVICE,
   serviceAppName,
@@ -23,7 +23,7 @@ import { writeDecided } from "../variables/decide";
 import { type Deployment, deployEnvironment } from "./deploy";
 import { type Expected, decidedValuesOf, readEnvironmentState } from "./lacks";
 import { type RolloutItem, type StepName, storageItemOf } from "./items";
-import { giveAppVolume } from "./volume";
+import { giveAppVolume, VOLUME_REFUSALS } from "./volume";
 
 const UNKNOWN_ENVIRONMENT: CloudRefusals = {
   missing: unprocessable("unknown_environment"),
@@ -78,17 +78,24 @@ async function freshEnvironment(
   return environment;
 }
 
+/** What a step needs before it runs, and the refusals it stops the run on. */
+interface StepRules {
+  /** The steps this one needs: it is left undone when one failed. */
+  readonly needs?: readonly StepName[];
+  /** The refusals a page gives words to, such as an address another service holds. */
+  readonly named?: CloudRefusals;
+}
+
 /**
  * Runs one step against AntelopeJS Cloud. An answer that is not a value is
  * recorded as the step's failure, with its status and error code, and the
- * run goes on; a refused token or no answer at all stops it.
- *
- * @param needs The steps this one needs: it is left undone when one failed
+ * run goes on; a refused token, no answer at all, or a refusal the rules
+ * name stops it.
  */
 async function step<T>(
   run: Run,
   name: StepName,
-  needs: readonly StepName[],
+  { needs = [], named }: StepRules,
   call: (api: CloudApi) => Promise<T>,
   itemsOf: (value: T) => RolloutItem[],
 ): Promise<void> {
@@ -111,6 +118,10 @@ async function step<T>(
   if (answer.kind === "revoked" || status === null) {
     logDecision(`apply ${run.name}: ${name} stopped, no usable answer`);
     throw await refuseCloud(run.connection._id, answer, UNKNOWN_ENVIRONMENT);
+  }
+  if (named && answer.kind === "refused" && named.codes?.has(answer.code)) {
+    logDecision(`apply ${run.name}: ${name} stopped, refused with ${code}`);
+    throw await refuseCloud(run.connection._id, answer, named);
   }
   run.failed.add(name);
   run.items.push({
@@ -226,7 +237,7 @@ export async function convergeEnvironment(
   await step(
     run,
     "app",
-    [],
+    {},
     (api) => ensureApp(api, run),
     (outcome) => [{ step: "app", name, outcome }],
   );
@@ -234,7 +245,7 @@ export async function convergeEnvironment(
     await step(
       run,
       "storage",
-      ["app"],
+      { needs: ["app"], named: VOLUME_REFUSALS },
       async (api) =>
         giveAppVolume(api, projectId, await freshEnvironment(api, run)),
       (outcome) => [storageItemOf(name, outcome, storage.key)],
@@ -244,7 +255,7 @@ export async function convergeEnvironment(
     await step(
       run,
       "address",
-      ["app"],
+      { needs: ["app"], named: ADDRESS_REFUSALS },
       async (api) =>
         openEnvironment(
           api,
@@ -263,7 +274,7 @@ export async function convergeEnvironment(
     await step(
       run,
       "dashboard",
-      [],
+      { named: DASHBOARD_REFUSALS },
       async (api) =>
         ensureDashboard(
           api,
@@ -276,28 +287,28 @@ export async function convergeEnvironment(
   await step(
     run,
     "resources",
-    [],
+    {},
     (api) => ensureResources(api, run),
     (outcome) => [{ step: "resources", name, outcome }],
   );
   await step(
     run,
     "connection",
-    ["app", "resources"],
+    { needs: ["app", "resources"] },
     (api) => ensureConnection(api, run),
     (outcome) => [{ step: "connection", name, outcome }],
   );
   await step(
     run,
     "variables",
-    [],
+    {},
     (api) => ensureVariables(api, run),
     (outcome) => [{ step: "variables", name, outcome }],
   );
   await step(
     run,
     "deploy",
-    FILLING_STEPS,
+    { needs: FILLING_STEPS },
     (api) => deployEnvironment(api, projectId, environmentId, run.expected),
     (deployment) =>
       deployment === null ? [] : [deployItemOf(name, deployment)],

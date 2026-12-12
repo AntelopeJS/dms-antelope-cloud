@@ -69,9 +69,12 @@ function addressOutcomes(
     .map(({ name, port, outcome }) => [name, port, outcome]);
 }
 
+/** How each service that builds from a repository is reached: the databases the plan adds are not the app. */
 function network(cloud: MockCloud, projectId = PROJECT): unknown[][] {
+  const services = cloud.servicesOf(projectId);
   return cloud
     .networkOf(projectId)
+    .filter((_, index) => services[index].repository !== null)
     .map(({ environment, port, isPublic }) => [environment, port, isPublic]);
 }
 
