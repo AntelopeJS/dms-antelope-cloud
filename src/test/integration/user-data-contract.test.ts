@@ -10,7 +10,11 @@ import {
 import { type Actor, ConnectionRow, connections } from "../../connection/store";
 import { existingDraft, SetupRow, setups } from "../../setup/store";
 import { eventually, withMockCloud } from "../helpers/connection";
-import { clearModuleDocuments, insertModuleDocument } from "../helpers/mongo";
+import {
+  clearModuleDocuments,
+  insertModuleDocument,
+  onlyOnMongo,
+} from "../helpers/mongo";
 import { MOCK_CLOUD_PORT, TEST_SECRET_KEY } from "../stack";
 
 const OTHER_TENANT_ID = "tenant-user-data-contract-pending";
@@ -54,6 +58,7 @@ async function actorOf(tenantId: string): Promise<Actor> {
 }
 
 describe("User data the module keeps", () => {
+  onlyOnMongo();
   const cloud = withMockCloud();
 
   afterEach(async () => {
