@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   ci:
-    uses: AntelopeJS/.github/.github/workflows/ci-node.yml@v2
+    uses: AntelopeJS/.github/.github/workflows/ci-node.yml@w92c2a6ee-18-proof-ref
     with:
       # `pnpm run checks` does not emit `dist/` or bundle the DMS frontend.
       extra-commands: |
@@ -51,7 +51,7 @@ jobs:
     steps:
       - name: Pick the tier from the event, the target branch and the draft flag
         id: tier
-        uses: AntelopeJS/.github/.github/actions/ci-tier@v2
+        uses: AntelopeJS/.github/.github/actions/ci-tier@w92c2a6ee-18-proof-ref
 
   backend:
     needs: tier
@@ -81,7 +81,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:backend:shard ${{ matrix.shard }} ${{ strategy.job-total }}
       - if: ${{ !cancelled() }}
-        uses: AntelopeJS/.github/.github/actions/module-locks-committed@v2
+        uses: AntelopeJS/.github/.github/actions/module-locks-committed@w92c2a6ee-18-proof-ref
 
   backend-postgres:
     needs: tier
@@ -122,7 +122,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:backend:shard ${{ matrix.shard }} ${{ strategy.job-total }}
       - if: ${{ !cancelled() }}
-        uses: AntelopeJS/.github/.github/actions/module-locks-committed@v2
+        uses: AntelopeJS/.github/.github/actions/module-locks-committed@w92c2a6ee-18-proof-ref
 
   e2e:
     needs: tier
@@ -180,7 +180,7 @@ jobs:
         env:
           PLAYWRIGHT_BLOB_OUTPUT_DIR: e2e/blob-report
       - if: ${{ !cancelled() }}
-        uses: AntelopeJS/.github/.github/actions/module-locks-committed@v2
+        uses: AntelopeJS/.github/.github/actions/module-locks-committed@w92c2a6ee-18-proof-ref
       - if: always() && github.event_name == 'schedule'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -258,7 +258,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: AntelopeJS/.github/.github/workflows/module-locks-renovate.yml@v2
+    uses: AntelopeJS/.github/.github/workflows/module-locks-renovate.yml@w92c2a6ee-18-proof-ref
     secrets:
       RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -292,7 +292,7 @@ jobs:
       github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/') && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: write
-    uses: AntelopeJS/.github/.github/workflows/ci-renovate-sync.yml@v2
+    uses: AntelopeJS/.github/.github/workflows/ci-renovate-sync.yml@w92c2a6ee-18-proof-ref
     secrets:
       RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -310,7 +310,7 @@ jobs:
       - renovate-sync
     if: ${{ !cancelled() }}
     permissions: {}
-    uses: AntelopeJS/.github/.github/workflows/ci-verdict.yml@v2
+    uses: AntelopeJS/.github/.github/workflows/ci-verdict.yml@w92c2a6ee-18-proof-ref
     with:
       needs: ${{ toJSON(needs) }}
       required: '["ci"]'

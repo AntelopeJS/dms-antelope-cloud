@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   release:
-    uses: AntelopeJS/.github/.github/workflows/release-npm-public.yml@v2
+    uses: AntelopeJS/.github/.github/workflows/release-npm-public.yml@w92c2a6ee-18-proof-ref
     with:
       release-version: ${{ inputs.release-version }}
       release-commit: ${{ inputs.release-commit }}
