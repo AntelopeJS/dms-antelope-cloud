@@ -50,7 +50,7 @@ async function planAcmeBlog(page) {
 }
 
 /**
- * Creates the MongoDB Resources plans on production, and expects the app's
+ * Expects the MongoDB the apply created to run on production, and the app's
  * `MONGODB_URL` to follow what it publishes.
  *
  * @param {Page} page The owner's page
@@ -59,11 +59,9 @@ async function planAcmeBlog(page) {
 async function createMongoDb(page) {
   await openPage(page, "Resources");
   await page.getByRole("link", { name: /^production/ }).click();
-  await page.getByRole("button", { name: "Review plan" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Create on production" })
-    .click();
+  await expect(page.getByRole("button", { name: "Review plan" })).toHaveCount(
+    0,
+  );
   await expect(page.getByRole("link", { name: /MongoDB/ })).toContainText(
     "Running",
   );
@@ -77,31 +75,16 @@ async function createMongoDb(page) {
 }
 
 /**
- * Runs the Variables action on production after reading, in its dialog, the
- * values it shares and the folder it points the app's files at.
+ * Expects the Variables page to hold production's values the apply set, with
+ * none left to set.
  *
  * @param {Page} page The owner's page
  * @returns {Promise<void>}
  */
-async function setDecidedValues(page) {
+async function expectDecidedValuesSet(page) {
   await openPage(page, "Variables");
-  await page.getByRole("link", { name: /^production · \d+ missing$/ }).click();
-  await page
-    .getByRole("button", { name: /^Set \d+ values on production$/ })
-    .click();
-  const dialog = page.getByRole("dialog");
-  for (const line of [
-    "app · DMS_HTML_RENDER_SECRET: a secret generated now, the same on app and dashboard",
-    "dashboard · DMS_HTML_RENDER_SECRET: a secret generated now, the same on app and dashboard",
-    "app · AUTH_JWT_SECRET: a secret generated now",
-    `app · FILE_STORAGE_PATH: ${MOUNT_PATH}`,
-  ]) {
-    await expect(dialog.getByText(line, { exact: true })).toBeVisible();
-  }
-  await dialog.getByRole("button", { name: "Set on production" }).click();
-  await expect(
-    page.getByText(/^Values set\. The setup token is in your clipboard/),
-  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "production" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /\d+ missing$/ })).toHaveCount(0);
 }
 
 /** @type {Journey[]} */
@@ -274,7 +257,7 @@ export const journeys = [
 
         await step(
           ctx,
-          "Resources creates the MongoDB, and the app's MONGODB_URL follows it",
+          "the apply created the MongoDB on Production, and the app's MONGODB_URL follows it",
           async () => {
             await createMongoDb(page);
           },
@@ -282,9 +265,9 @@ export const journeys = [
 
         await step(
           ctx,
-          "Variables shares the htmlRender and bootstrap secrets between the app and the dashboard, and points FILE_STORAGE_PATH at the volume",
+          "the apply set the shared secrets and the volume folder, and Variables lists nothing missing on production",
           async () => {
-            await setDecidedValues(page);
+            await expectDecidedValuesSet(page);
           },
         );
 
