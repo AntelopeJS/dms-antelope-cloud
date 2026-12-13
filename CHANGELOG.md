@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.3.1
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.3.0...v0.3.1)
+
+### 🩹 Fixes
+
+- **connection:** Erase the user a sign-in names when the user is deleted ([#140](https://github.com/AntelopeJS/dms-antelope-cloud/pull/140))
+- Take a local DMS on PostgreSQL from sign-in to a running Production ([#134](https://github.com/AntelopeJS/dms-antelope-cloud/pull/134))
+
+### 📖 Documentation
+
+- Quote the current ^0.3.0 range in the installation guide ([#139](https://github.com/AntelopeJS/dms-antelope-cloud/pull/139))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.8 ([#135](https://github.com/AntelopeJS/dms-antelope-cloud/pull/135))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+- dada-sudo
+
 ## v0.3.0
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.2.0...v0.3.0)
