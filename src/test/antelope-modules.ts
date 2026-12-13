@@ -6,7 +6,7 @@ export const TEST_MODULE_SOURCES = {
   dms: {
     type: "package",
     package: "@antelopejs/dms",
-    version: "~0.28.0",
+    version: "~0.30.0",
   },
   mongodb: {
     type: "package",
@@ -21,17 +21,17 @@ export const TEST_MODULE_SOURCES = {
   "auth-jwt": {
     type: "package",
     package: "@antelopejs/auth-jwt",
-    version: "^1.1.2",
+    version: "^1.3.0",
   },
   api: {
     type: "package",
     package: "@antelopejs/api",
-    version: "~1.7.13",
+    version: "~1.8.0",
   },
   "file-storage-local": {
     type: "package",
     package: "@antelopejs/file-storage-local",
-    version: "^0.2.1",
+    version: "^0.3.0",
   },
   nodemailer: {
     type: "package",
