@@ -81,7 +81,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/auth-jwt",
-        version: "^1.1.2",
+        version: "^1.3.0",
       },
       config: { secret: process.env.AUTH_JWT_SECRET ?? "dev" },
     },
@@ -89,7 +89,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/api",
-        version: "~1.7.13",
+        version: "~1.8.0",
       },
       config: {
         servers: [{ protocol: "http", port: Number(process.env.PORT ?? 5010) }],
@@ -101,7 +101,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/file-storage-local",
-        version: "^0.2.1",
+        version: "^0.3.0",
       },
       config: {
         storagePath: resolve(__dirname, ".antelope/file-storage"),
