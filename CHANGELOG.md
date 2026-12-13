@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.0
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.3.1...v0.4.0)
+
+### 🩹 Fixes
+
+- **deps:** Move to core ~1.26.0 and the releases of the day ([#142](https://github.com/AntelopeJS/dms-antelope-cloud/pull/142), [#143](https://github.com/AntelopeJS/dms-antelope-cloud/pull/143))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.3.1
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.3.0...v0.3.1)
