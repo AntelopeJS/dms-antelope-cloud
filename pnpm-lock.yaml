@@ -41,7 +41,7 @@ importers:
         version: 0.0.2
       '@antelopejs/dms-frontend':
         specifier: ~0.13.0
-        version: 0.13.0(@antelopejs/core@1.26.1(mocha@11.8.0))
+        version: 0.13.1(@antelopejs/core@1.26.1(mocha@11.8.0))
       '@antelopejs/tooling-configs':
         specifier: ~0.11.1
         version: 0.11.9(knip@6.51.0(@clack/prompts@1.9.0))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(playwright-core@1.65.2)
@@ -128,8 +128,8 @@ packages:
       eslint:
         optional: true
 
-  '@antelopejs/dms-frontend@0.13.0':
-    resolution: {integrity: sha512-3hWAqFyavUgNKTMJ70Oc3JUFgjbUXjud+1gwKLrVERppPHavQH647TFxaiAw5lpHulT8ERhuBnell5UPLyRP9A==}
+  '@antelopejs/dms-frontend@0.13.1':
+    resolution: {integrity: sha512-pUYHfmKFxNULRU8nR8WLO4p86A/l2/KeiG1rpb8fpYFrdT0B4qBsWjRWnhBUgZO6dWs2Eaxl5uQtu3KkgqscyQ==}
     engines: {node: '>=22.12.0'}
     hasBin: true
     peerDependencies:
@@ -3111,7 +3111,7 @@ snapshots:
 
   '@antelopejs/dms-eslint-plugin@0.0.2': {}
 
-  '@antelopejs/dms-frontend@0.13.0(@antelopejs/core@1.26.1(mocha@11.8.0))':
+  '@antelopejs/dms-frontend@0.13.1(@antelopejs/core@1.26.1(mocha@11.8.0))':
     dependencies:
       '@antelopejs/core': 1.26.1(mocha@11.8.0)
       '@intlify/message-compiler': 11.4.27
