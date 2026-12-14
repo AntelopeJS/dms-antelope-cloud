@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.5.0
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.4.0...v0.5.0)
+
+### 🩹 Fixes
+
+- **deps:** Move to interface-dms 0.21 and dms 0.31 ([#147](https://github.com/AntelopeJS/dms-antelope-cloud/pull/147), [#148](https://github.com/AntelopeJS/dms-antelope-cloud/pull/148))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#146](https://github.com/AntelopeJS/dms-antelope-cloud/pull/146))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.9 ([#144](https://github.com/AntelopeJS/dms-antelope-cloud/pull/144))
+- **deps:** Update dependency @types/node to ^24.19.5 ([#145](https://github.com/AntelopeJS/dms-antelope-cloud/pull/145))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.4.0
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.3.1...v0.4.0)
