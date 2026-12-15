@@ -150,6 +150,8 @@ describe('the summary polling', () => {
 	it('reads the summary route again after 15 s when idle', async () => {
 		const stub = installDms({ data: summary() })
 		publishChip()
+		await vi.advanceTimersByTimeAsync(0)
+		stub.refresh.mockClear()
 		expect(dms.useApiData.mock.calls[0]?.[0]).toBe(
 			'/dms/pages/modules/antelope-cloud/changes/summary',
 		)
@@ -162,17 +164,40 @@ describe('the summary polling', () => {
 	it('reads every 750 ms while a job runs', async () => {
 		const stub = installDms({ data: summary({ job: job() }) })
 		publishChip()
+		await vi.advanceTimersByTimeAsync(0)
+		stub.refresh.mockClear()
 		await vi.advanceTimersByTimeAsync(1_500)
 		expect(stub.refresh).toHaveBeenCalledTimes(2)
 	})
 
-	it('reads every 5 s while signed out, so the chip shows soon after a sign-in', async () => {
-		const stub = installDms({
-			error: Object.assign(new Error('signed out'), { statusCode: 401 }),
-		})
+	it('never reads the summary with no session, whatever the delay', async () => {
+		const stub = installDms({ loggedIn: false })
 		publishChip()
-		await vi.advanceTimersByTimeAsync(5_000)
+		await vi.advanceTimersByTimeAsync(120_000)
+		expect(stub.refresh).not.toHaveBeenCalled()
+	})
+
+	it('reads at once at sign-in, keeps polling, and stops and hides the chip at sign-out', async () => {
+		const stub = installDms({ loggedIn: false, data: summary() })
+		publishChip()
+		const action = dms.registerHeaderAction.mock.calls[0]?.[0]
+
+		stub.loggedIn.value = true
+		await vi.advanceTimersByTimeAsync(0)
 		expect(stub.refresh).toHaveBeenCalledTimes(1)
+		await vi.advanceTimersByTimeAsync(15_000)
+		expect(stub.refresh).toHaveBeenCalledTimes(2)
+		await vi.advanceTimersByTimeAsync(15_000)
+		expect(stub.refresh).toHaveBeenCalledTimes(3)
+
+		stub.clear.mockClear()
+		stub.loggedIn.value = false
+		await vi.advanceTimersByTimeAsync(0)
+		expect(stub.clear).toHaveBeenCalledTimes(1)
+		await vi.advanceTimersByTimeAsync(120_000)
+		expect(stub.refresh).toHaveBeenCalledTimes(3)
+		stub.data.value = null
+		expect(action.isVisible()).toBe(false)
 	})
 
 	it('slows down to a read a minute for a user the route refuses', async () => {
@@ -180,6 +205,8 @@ describe('the summary polling', () => {
 			error: Object.assign(new Error('refused'), { statusCode: 403 }),
 		})
 		publishChip()
+		await vi.advanceTimersByTimeAsync(0)
+		stub.refresh.mockClear()
 		await vi.advanceTimersByTimeAsync(59_999)
 		expect(stub.refresh).not.toHaveBeenCalled()
 		await vi.advanceTimersByTimeAsync(1)
@@ -190,6 +217,8 @@ describe('the summary polling', () => {
 		const stub = installDms({ data: summary() })
 		vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
 		publishChip()
+		await vi.advanceTimersByTimeAsync(0)
+		stub.refresh.mockClear()
 		await vi.advanceTimersByTimeAsync(15_000)
 		expect(stub.refresh).not.toHaveBeenCalled()
 	})
