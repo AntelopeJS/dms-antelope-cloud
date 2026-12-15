@@ -11,7 +11,6 @@ import {
 } from '../utils/publish-state'
 
 const SUMMARY_KEY = 'antelope-cloud:publish-summary'
-const SIGNED_OUT_POLL_MS = 5_000
 const REFUSED_POLL_MS = 60_000
 
 /** What `usePublishSummary` hands to the chip and its popover. */
@@ -23,19 +22,20 @@ export interface PublishSummary {
 	state: ComputedRef<ChipState>
 	count: ComputedRef<number>
 	refresh: () => Promise<void>
+	/** Drops the cached summary, so the chip hides until the next read. */
+	clear: () => void
 }
 
 /**
  * How long to wait before reading the summary again: 750 ms while a publish job
- * runs, 15 s otherwise, 5 s while signed out so the chip shows soon after a
- * sign-in, and 60 s for a user the route refuses.
+ * runs, 15 s otherwise, and 60 s for a user the route refuses. The plugin
+ * polls only while a user is signed in.
  */
 export function nextPollDelay(
 	summary: ChangesSummary | null | undefined,
 	error: unknown,
 ): number {
 	const status = errorStatus(error)
-	if (status === 401) return SIGNED_OUT_POLL_MS
 	if (status !== undefined && HIDING_STATUSES.has(status))
 		return REFUSED_POLL_MS
 	return summary?.job?.status === 'running' ? RUNNING_POLL_MS : IDLE_POLL_MS
@@ -43,16 +43,18 @@ export function nextPollDelay(
 
 /**
  * The changes summary, shared by every caller through one key. The publish
- * chip plugin reads it again on the delay {@link nextPollDelay} gives. A 401,
- * 403 or 404 answer hides the chip.
+ * chip plugin reads it, only while a user is signed in, again on the delay
+ * {@link nextPollDelay} gives. A 401, 403 or 404 answer hides the chip. No
+ * read starts on its own: the plugin starts the first one at sign-in.
  */
 export function usePublishSummary(): PublishSummary {
-	const { data, error, refresh } = useApiData<ChangesSummary | null>(
+	const { data, error, refresh, clear } = useApiData<ChangesSummary | null>(
 		SUMMARY_ROUTE,
 		{
 			key: SUMMARY_KEY,
 			server: false,
 			lazy: true,
+			immediate: false,
 			default: () => null,
 		},
 	)
@@ -76,5 +78,6 @@ export function usePublishSummary(): PublishSummary {
 		state,
 		count,
 		refresh: () => refresh(),
+		clear: () => clear(),
 	}
 }

@@ -20,6 +20,8 @@ export interface ApiDataStub {
 	data: Ref<unknown>
 	error: Ref<unknown>
 	refresh: ReturnType<typeof vi.fn>
+	clear: ReturnType<typeof vi.fn>
+	loggedIn: Ref<boolean>
 }
 
 /** What a routed read answers for a URL; throwing makes the read fail. */
@@ -45,6 +47,8 @@ function routedStub(
 		data: ref(null),
 		error: ref(null),
 		refresh: vi.fn().mockResolvedValue(undefined),
+		clear: vi.fn(),
+		loggedIn: ref(true),
 	}
 	watch(
 		() => toValue(source),
@@ -80,6 +84,8 @@ export function installDms(
 		data: ref(answer.data ?? null),
 		error: ref(answer.error ?? null),
 		refresh: vi.fn().mockResolvedValue(undefined),
+		clear: vi.fn(),
+		loggedIn: ref(answer.loggedIn ?? true),
 	}
 	const routes = answer.routes ?? {}
 	routedReads.length = 0
@@ -89,6 +95,7 @@ export function installDms(
 	)
 	dms.refreshPageBlocks.mockResolvedValue(undefined)
 	vi.stubGlobal('useApiData', dms.useApiData)
+	vi.stubGlobal('useDmsUserSession', () => ({ loggedIn: stub.loggedIn }))
 	vi.stubGlobal('useAuthFetch', () => ({ $authFetch: dms.authFetch }))
 	vi.stubGlobal('refreshPageBlocks', dms.refreshPageBlocks)
 	vi.stubGlobal('registerHeaderAction', dms.registerHeaderAction)
