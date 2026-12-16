@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.6.0
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.5.0...v0.6.0)
+
+### 🩹 Fixes
+
+- **frontend:** Poll the publish summary only while signed in ([#150](https://github.com/AntelopeJS/dms-antelope-cloud/pull/150))
+- **deps:** Update antelopejs packages ([#151](https://github.com/AntelopeJS/dms-antelope-cloud/pull/151))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#149](https://github.com/AntelopeJS/dms-antelope-cloud/pull/149))
+- **deps:** Update the AntelopeJS module locks ([#152](https://github.com/AntelopeJS/dms-antelope-cloud/pull/152))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.5.0
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.4.0...v0.5.0)
