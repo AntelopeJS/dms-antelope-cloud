@@ -63,7 +63,7 @@ Keep the key. The module encrypts the stored AntelopeJS Cloud token with it, and
 | `@antelopejs/interface-core`                | `~0.5.5`  | `0.5.5`     |
 | `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
 | `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`     |
-| `@antelopejs/interface-dms`                 | `~0.21.0` | `0.21.1`    |
+| `@antelopejs/interface-dms`                 | `~0.21.0` | `0.21.2`    |
 
 <!-- antelopejs-docs-compat:end -->
 
