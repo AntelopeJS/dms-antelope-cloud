@@ -77,13 +77,13 @@ const MARK_TONES: Record<StepState, string> = {
 				<li
 					v-for="step in props.job.steps"
 					:key="step.id"
-					class="border-default bg-default flex min-w-0 items-start gap-2 rounded-md border p-2.5"
+					class="border-default bg-default border-thin flex min-w-0 items-start gap-2 rounded-md p-2.5"
 					:class="STEP_TONES[step.state]"
 					:data-testid="`route-step-${step.id}`"
 					:data-state="step.state"
 				>
 					<span
-						class="grid size-5.5 shrink-0 place-items-center rounded-full border text-xs"
+						class="rounded-pill border-thin grid size-5.5 shrink-0 place-items-center text-xs"
 						:class="MARK_TONES[step.state]"
 					>
 						<UIcon
@@ -98,7 +98,9 @@ const MARK_TONES: Record<StepState, string> = {
 						<b class="text-highlighted block truncate font-semibold">
 							{{ step.title }}
 						</b>
-						<small class="text-dimmed text-2xs mt-0.5 block truncate font-mono">
+						<small
+							class="text-dimmed text-2xs font-label mt-0.5 block truncate"
+						>
 							{{ step.detail }}
 						</small>
 					</span>
@@ -115,13 +117,13 @@ const MARK_TONES: Record<StepState, string> = {
 				<li
 					v-for="step in cloudSteps"
 					:key="step.id"
-					class="border-default bg-default flex min-w-0 items-start gap-2 rounded-md border p-2.5"
+					class="border-default bg-default border-thin flex min-w-0 items-start gap-2 rounded-md p-2.5"
 					:class="STEP_TONES[step.state]"
 					:data-testid="`route-cloud-${step.id}`"
 					:data-state="step.state"
 				>
 					<span
-						class="grid size-5.5 shrink-0 place-items-center rounded-full border text-xs"
+						class="rounded-pill border-thin grid size-5.5 shrink-0 place-items-center text-xs"
 						:class="MARK_TONES[step.state]"
 					>
 						<UIcon
@@ -196,7 +198,7 @@ const MARK_TONES: Record<StepState, string> = {
 					class="m-0 mt-1 list-none p-0"
 					data-testid="route-reached"
 				>
-					<li v-for="ref in reached" :key="ref" class="font-mono text-xs">
+					<li v-for="ref in reached" :key="ref" class="font-label text-xs">
 						{{ ref }}
 					</li>
 				</ul>
@@ -212,7 +214,7 @@ const MARK_TONES: Record<StepState, string> = {
 
 		<pre
 			v-if="log && log.log"
-			class="border-default bg-elevated text-toned m-0 max-h-60 max-w-full min-w-0 overflow-auto rounded-md border px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre"
+			class="border-default bg-elevated text-toned border-thin m-0 max-h-60 max-w-full min-w-0 overflow-auto rounded-md px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre"
 			:class="{ 'border-error/40 text-error': isFailed }"
 			data-testid="route-log"
 			>{{ log.log }}</pre>

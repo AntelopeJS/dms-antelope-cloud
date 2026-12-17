@@ -83,7 +83,7 @@ watch(lines, async () => {
 		<ol
 			v-if="lines.length > 0"
 			ref="list"
-			class="border-default bg-elevated m-0 max-h-[60vh] min-h-40 list-none overflow-auto rounded-md border p-2 font-mono text-xs"
+			class="border-default bg-elevated border-thin font-label m-0 max-h-[60vh] min-h-40 list-none overflow-auto rounded-md p-2 text-xs"
 			aria-label="Build log lines"
 		>
 			<LogLine v-for="(line, index) in lines" :key="index" :line="line" />

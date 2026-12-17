@@ -30,7 +30,7 @@ const message = computed(() => {
 
 <template>
 	<section
-		class="border-default bg-default flex min-w-0 flex-col gap-3 rounded-lg border p-4 text-sm"
+		class="border-default bg-default border-thin flex min-w-0 flex-col gap-3 rounded-lg p-4 text-sm"
 		data-testid="whats-live"
 	>
 		<header class="flex items-center gap-2">
@@ -68,7 +68,7 @@ const message = computed(() => {
 				</span>
 				<b
 					v-if="environment.version"
-					class="text-highlighted font-mono text-base"
+					class="text-highlighted font-label text-base"
 					data-testid="whats-live-version"
 				>
 					{{ environment.version }}
