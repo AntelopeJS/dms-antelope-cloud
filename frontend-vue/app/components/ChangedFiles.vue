@@ -96,7 +96,7 @@ const fileCountLabel = computed(
 				/>
 				<b class="text-highlighted font-semibold">{{ fileCountLabel }}</b>
 				<span
-					class="ml-auto flex shrink-0 gap-2 font-mono text-xs font-semibold"
+					class="font-label ml-auto flex shrink-0 gap-2 text-xs font-semibold"
 				>
 					<span class="text-success">+{{ lines.additions }}</span>
 					<span class="text-error">−{{ lines.deletions }}</span>
@@ -120,30 +120,30 @@ const fileCountLabel = computed(
 					<li
 						v-for="file in group.files"
 						:key="`${file.kind}:${file.path}`"
-						class="border-default flex h-7.5 min-w-0 items-center gap-2.5 not-first:border-t"
+						class="border-default not-first:border-t-thin flex h-7.5 min-w-0 items-center gap-2.5"
 					>
 						<span
-							class="text-3xs grid size-4.5 shrink-0 place-items-center rounded font-mono font-bold ring-1 ring-inset"
+							class="text-3xs font-label grid size-4.5 shrink-0 place-items-center rounded font-bold ring-1 ring-inset"
 							:class="KIND_PRESENTATION[file.kind].badge"
 							:title="KIND_PRESENTATION[file.kind].title"
 						>
 							{{ KIND_PRESENTATION[file.kind].letter }}
 						</span>
 						<span
-							class="text-highlighted min-w-0 truncate font-mono text-xs font-medium"
+							class="text-highlighted font-label min-w-0 truncate text-xs font-medium"
 						>
 							<span class="text-dimmed">{{ splitPath(file.path).dir }}</span>
 							{{ splitPath(file.path).base }}
 						</span>
 						<span
 							v-if="file.additions === null || file.deletions === null"
-							class="text-dimmed ml-auto shrink-0 font-mono text-xs"
+							class="text-dimmed font-label ml-auto shrink-0 text-xs"
 						>
 							binary
 						</span>
 						<span
 							v-else
-							class="ml-auto flex shrink-0 gap-2 font-mono text-xs font-semibold"
+							class="font-label ml-auto flex shrink-0 gap-2 text-xs font-semibold"
 						>
 							<span class="text-success">+{{ file.additions }}</span>
 							<span class="text-error">−{{ file.deletions }}</span>

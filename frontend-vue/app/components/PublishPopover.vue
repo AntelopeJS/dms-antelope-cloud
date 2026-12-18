@@ -45,7 +45,7 @@ const heading = computed(
 				<span data-testid="popover-heading">{{ heading }}</span>
 				<span
 					v-if="summary.branch"
-					class="text-muted font-mono text-xs font-normal"
+					class="text-muted font-label text-xs font-normal"
 				>
 					on {{ summary.branch }}
 				</span>
@@ -56,7 +56,7 @@ const heading = computed(
 				data-testid="popover-target"
 			>
 				Publishes to {{ environmentLabel(target.name) }}
-				<span class="font-mono">{{ target.branch }}</span>
+				<span class="font-label">{{ target.branch }}</span>
 			</p>
 		</div>
 
