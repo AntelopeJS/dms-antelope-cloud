@@ -6,6 +6,7 @@ import type {
 } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { dependencies, monthlyCostText } from "./format";
 import { unknownEnvironmentTexts } from "./content";
+import { databaseNameOf, shownVersionOf } from "./product-name";
 import { refusalMessageKey } from "./refusals";
 import type { ResourcesRead } from "./read";
 import { guardTexts } from "./guard";
@@ -19,10 +20,19 @@ const PLAN_ICONS = {
 
 function impactRows(plan: ResourcePlan): ConfirmDialogImpact[] {
   return [
-    ...plan.create.map(({ label, version, module, monthlyCost }) => ({
+    ...plan.create.map((planned) => ({
       icon: PLAN_ICONS.create,
-      label: `${label} ${version} for ${module}`,
-      count: monthlyCost ? monthlyCostText(monthlyCost) : undefined,
+      label: [
+        databaseNameOf(planned),
+        shownVersionOf(planned),
+        "for",
+        planned.module,
+      ]
+        .filter(Boolean)
+        .join(" "),
+      count: planned.monthlyCost
+        ? monthlyCostText(planned.monthlyCost)
+        : undefined,
     })),
     ...plan.existing.map(({ name, module }) => ({
       icon: PLAN_ICONS.existing,
@@ -45,7 +55,7 @@ function summaryOf(plan: ResourcePlan): string {
   const unbacked = plan.create.filter(({ backups }) => !backups);
   if (unbacked.length > 0) {
     sentences.push(
-      `${unbacked.map(({ label }) => label).join(", ")} ${unbacked.length === 1 ? "runs" : "run"} without backups: keep nothing in ${unbacked.length === 1 ? "it" : "them"} that you cannot rebuild.`,
+      `${unbacked.map(databaseNameOf).join(", ")} ${unbacked.length === 1 ? "runs" : "run"} without backups: keep nothing in ${unbacked.length === 1 ? "it" : "them"} that you cannot rebuild.`,
     );
   }
   const { servicesPerEnvironment, databasesPerEnvironment } = plan.limits;
