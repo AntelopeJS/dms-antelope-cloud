@@ -90,6 +90,27 @@ describe("A database sold under a name that is not its engine's", () => {
     }
   });
 
+  it("is called by that name when nothing carries its address into the app", () => {
+    const running = read("running");
+    const banner = resourcesBanner({
+      ...running,
+      connections: {
+        missing: [],
+        unfed: [
+          {
+            database: RUNNING,
+            path: "modules.redis.config.url",
+            suggestion: "REDIS_URL",
+          },
+        ],
+      },
+    });
+    assert.equal(
+      banner?.title,
+      "Nothing carries the address of Antelope Key-Value into the app",
+    );
+  });
+
   it("does not wear its engine's version as its own", () => {
     assert.equal(
       planDialog(read("planned")).impact?.[0].label,

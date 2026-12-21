@@ -34,6 +34,7 @@ const monthlyCostSchema = z.union([
 
 const figuresSchema = {
   label: z.string(),
+  productName: z.string().optional(),
   version: z.string(),
   volumeGb: z.number(),
   instances: z.number().int(),
@@ -232,7 +233,7 @@ function sumCosts(costs: (MonthlyCost | null)[]): MonthlyCost | null {
 function planned(
   entry: CatalogEntry,
   taken: ReadonlySet<string>,
-): PlannedResource {
+): PlannedResource & Pick<CatalogEntry, "productName"> {
   let name: string = entry.engine;
   for (let suffix = 2; taken.has(name); suffix += 1) {
     name = `${entry.engine}-${suffix}`;
@@ -242,6 +243,7 @@ function planned(
     engine: entry.engine,
     mode: entry.mode,
     label: entry.label,
+    productName: entry.productName,
     version: entry.version,
     volumeGb: entry.volumeGb,
     instances: entry.instances,
