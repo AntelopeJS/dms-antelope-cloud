@@ -17,7 +17,7 @@ export default defineConfig({
         path: "..",
         watchDir: ["src"],
         installCommand: PREBUILT ? [] : ["pnpm build"],
-        reloadCommand: ["pnpm exec tsc"],
+        reloadCommand: ["pnpm exec antelopejs-tsc"],
       },
       config: {
         apiUrl: process.env.ANTELOPE_CLOUD_API_URL || undefined,
