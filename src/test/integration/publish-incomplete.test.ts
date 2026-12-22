@@ -22,7 +22,6 @@ import {
   writeFiles,
 } from "../helpers/repository";
 import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
-import { DEFAULT_CATALOG } from "../mock-cloud-resources";
 
 const PRODUCTION = { ...PUBLISH_REQUEST, environment: "production" };
 
@@ -99,24 +98,17 @@ describe("Publish of a DMS in a development environment to a Production that can
       redis: packageModule("@antelopejs/redis"),
       api: apiModule(5010),
     });
-    cloud().setCatalog(
-      DEFAULT_CATALOG.map((entry) =>
-        entry.engine === "redis"
-          ? { ...entry, productName: "Antelope Key-Value" }
-          : entry,
-      ),
-    );
 
     const lacks = await lacksOnThePlan();
     const refused = await requestPublish(PRODUCTION);
 
     assert.deepEqual(
-      lacks.filter(([label]) => /Key-Value|Redis/.test(label)),
-      [["Production · Antelope Key-Value", "To create"]],
+      lacks.filter(([label]) => /Key-Value|Redis|Valkey/.test(label)),
+      [["Production · Antelope Key-Value Store", "To create"]],
     );
     assert.match(
       refused.refusal?.message ?? "",
-      /^Production cannot start yet: it lacks its app and its Antelope Key-Value\. /,
+      /^Production cannot start yet: it lacks its app and its Antelope Key-Value Store\. /,
     );
   });
 

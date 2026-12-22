@@ -58,6 +58,8 @@ const catalogEntrySchema = z.object({
   engine: z.enum(ENGINES),
   mode: z.enum(MODES),
   ...figuresSchema,
+  /** The service name Cloud creates it under, when that is not the engine's. */
+  serviceName: z.string().optional(),
   offered: z.boolean(),
   requiredTier: z.enum(TIERS),
 });
@@ -135,10 +137,12 @@ export const DEFAULT_CATALOG: CatalogEntry[] = [
   },
   {
     module: "@antelopejs/redis",
-    engine: "redis",
+    engine: "valkey",
     mode: "single",
-    label: "Redis",
-    version: "7",
+    label: "Valkey",
+    productName: "Antelope Key-Value Store",
+    serviceName: "key-value",
+    version: "9.1",
     volumeGb: 1,
     instances: 1,
     backups: false,
@@ -234,9 +238,10 @@ function planned(
   entry: CatalogEntry,
   taken: ReadonlySet<string>,
 ): PlannedResource & Pick<CatalogEntry, "productName"> {
-  let name: string = entry.engine;
+  const base = entry.serviceName ?? entry.engine;
+  let name = base;
   for (let suffix = 2; taken.has(name); suffix += 1) {
-    name = `${entry.engine}-${suffix}`;
+    name = `${base}-${suffix}`;
   }
   return {
     module: entry.module,

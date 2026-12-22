@@ -23,7 +23,11 @@ describe("Resources page derivation table", () => {
         ["@antelopejs/api", "Runs inside the app service", "neutral"],
         ["@antelopejs/mongodb", "MongoDB to create as mongodb", "warning"],
         ["@antelopejs/postgres", "PostgreSQL: not available", "error"],
-        ["@antelopejs/redis", "Redis to create as redis", "warning"],
+        [
+          "@antelopejs/redis",
+          "Antelope Key-Value Store to create as key-value",
+          "warning",
+        ],
         ["antelope-cloud", "Runs inside the app service", "neutral"],
       ],
     );

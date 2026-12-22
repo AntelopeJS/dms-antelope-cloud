@@ -188,7 +188,10 @@ export const RUNNING_MONGODB: EnvironmentResource = {
   monthlyCost: { included: false, currency: "EUR", floor: 6.4, ceiling: 9.6 },
 };
 
-/** The Redis the mock's `production` environment runs once a test says so. */
+/**
+ * The Redis the mock's `production` environment runs once a test says so, as
+ * an API that sends no `productName` answers: these tests cover the fallback.
+ */
 export const RUNNING_REDIS: EnvironmentResource = {
   serviceId: "svc-env-production-redis",
   name: "redis",
@@ -205,7 +208,11 @@ export const RUNNING_REDIS: EnvironmentResource = {
   monthlyCost: { included: false, currency: "EUR", floor: 1.2, ceiling: 2.4 },
 };
 
-/** A catalog of one module, Redis, that the Free plan runs: with it a Free environment can have something to create. */
+/**
+ * A catalog of one module, Redis, that the Free plan runs: with it a Free
+ * environment can have something to create. It plans a Redis with no
+ * `productName`, as an API older than the Valkey-only one does.
+ */
 export const FREE_REDIS_CATALOG: CatalogEntry[] = [
   {
     module: "@antelopejs/redis",

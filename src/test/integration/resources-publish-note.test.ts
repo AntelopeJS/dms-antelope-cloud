@@ -21,7 +21,7 @@ describe("Resources page publish note", () => {
 
     assert.equal(
       note?.title,
-      "This version needs 2 dependencies: MongoDB, Redis",
+      "This version needs 2 dependencies: MongoDB, Antelope Key-Value Store",
     );
     assert.equal(
       note?.description,
@@ -54,7 +54,10 @@ describe("Resources page publish note", () => {
 
     const note = await readBannerRoute("/publish-note", "production");
 
-    assert.equal(note?.title, "This version needs a dependency: Redis");
+    assert.equal(
+      note?.title,
+      "This version needs a dependency: Antelope Key-Value Store",
+    );
   });
 
   it("answers nothing for an environment that gains no resource", async () => {

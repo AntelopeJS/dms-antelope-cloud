@@ -27,13 +27,13 @@ describe("Resources page cards", () => {
     const cards = await readCards("production");
 
     assert.deepEqual(
-      cards.find(({ title }) => title === "Redis"),
+      cards.find(({ title }) => title === "Antelope Key-Value Store"),
       {
-        title: "Redis",
+        title: "Antelope Key-Value Store",
         state: "To create",
         stateTone: "warning",
         iconTone: "warning",
-        description: "7 · single node · 1 instance · 1 GB volume",
+        description: "single node · 1 instance · 1 GB volume",
         readout: [
           "REDIS_URL",
           "No backups",
@@ -55,7 +55,7 @@ describe("Resources page cards", () => {
       cards.map(({ title, state, stateTone }) => [title, state, stateTone]),
       [
         ["MongoDB", "Running", "success"],
-        ["Redis", "To create", "warning"],
+        ["Antelope Key-Value Store", "To create", "warning"],
         ["PostgreSQL", "Not available", "error"],
       ],
     );

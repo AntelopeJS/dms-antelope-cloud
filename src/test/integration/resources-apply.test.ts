@@ -28,7 +28,7 @@ describe("Resources page apply", () => {
       cards.map(({ title, state }) => [title, state]),
       [
         ["MongoDB", "Running"],
-        ["Redis", "Running"],
+        ["Antelope Key-Value Store", "Running"],
         ["PostgreSQL", "Not available"],
       ],
     );

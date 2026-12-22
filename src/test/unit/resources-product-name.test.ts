@@ -10,13 +10,11 @@ import type { ResourcesRead } from "../../resources/read";
 
 const REDIS_MODULE = "@antelopejs/redis";
 
-const FIGURES = {
-  productName: "Antelope Key-Value",
-  engine: "redis",
+const PRODUCT_NAME = "Antelope Key-Value Store";
+
+const SHARED = {
   mode: "single",
   module: REDIS_MODULE,
-  label: "Redis",
-  version: "8.10",
   volumeGb: 5,
   instances: 1,
   backups: false,
@@ -24,16 +22,34 @@ const FIGURES = {
   monthlyCost: null,
 } as const;
 
-const PLANNED: PlannedResource = { ...FIGURES, name: "key-value" };
+/**
+ * A new key-value database, as AntelopeJS Cloud plans one since it creates
+ * Valkey alone. `productName` is newer than the SDK's types.
+ */
+const PLANNED_VALKEY = {
+  ...SHARED,
+  productName: PRODUCT_NAME,
+  engine: "valkey",
+  label: "Valkey",
+  version: "9.1",
+  name: "key-value",
+} as const;
+const PLANNED: PlannedResource = PLANNED_VALKEY;
 
-const RUNNING: EnvironmentResource = {
-  ...FIGURES,
+/** A Redis created before: it keeps its engine, and is sold under the same name. */
+const RUNNING_REDIS = {
+  ...SHARED,
+  productName: PRODUCT_NAME,
+  engine: "redis",
+  label: "Redis",
+  version: "8.10",
   serviceId: "db",
   name: "redis",
   appName: "shop-redis",
-};
+} as const;
+const RUNNING: EnvironmentResource = RUNNING_REDIS;
 
-/** An environment that runs one Redis, or whose plan creates one. */
+/** An environment that runs one older Redis, or whose plan creates a Valkey. */
 function read(
   state: "running" | "planned",
   canApply = true,
@@ -85,8 +101,8 @@ describe("A database sold under a name that is not its engine's", () => {
       read("planned", false),
     ]) {
       const texts = textsOf(resources);
-      assert.match(texts, /Antelope Key-Value/);
-      assert.doesNotMatch(texts, /\bRedis\b/);
+      assert.match(texts, /Antelope Key-Value Store/);
+      assert.doesNotMatch(texts, /\bRedis\b|\bValkey\b/);
     }
   });
 
@@ -107,19 +123,35 @@ describe("A database sold under a name that is not its engine's", () => {
     });
     assert.equal(
       banner?.title,
-      "Nothing carries the address of Antelope Key-Value into the app",
+      "Nothing carries the address of Antelope Key-Value Store into the app",
     );
   });
 
   it("does not wear its engine's version as its own", () => {
     assert.equal(
       planDialog(read("planned")).impact?.[0].label,
-      "Antelope Key-Value for @antelopejs/redis",
+      "Antelope Key-Value Store for @antelopejs/redis",
     );
     const [card] = resourceCards([RUNNING], read("running").plan);
     assert.equal(
       cardItem(card, 0).description,
       "single node · 1 instance · 5 GB volume",
     );
+  });
+
+  it("is called by its engine's label and version when the API sends no product name", () => {
+    const planned = read("planned");
+    const older: PlannedResource = {
+      ...SHARED,
+      engine: "redis",
+      label: "Redis",
+      version: "7",
+      name: "redis",
+    };
+    const dialog = planDialog({
+      ...planned,
+      plan: { ...planned.plan, create: [older] },
+    });
+    assert.equal(dialog.impact?.[0].label, "Redis 7 for @antelopejs/redis");
   });
 });
