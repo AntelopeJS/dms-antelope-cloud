@@ -11,10 +11,12 @@ const PUBLISH_ACTION_ID = 'antelope-cloud-publish'
  * Puts the publish chip in the dashboard header and the popover behind it in a
  * side panel. The chip shows once the summary route answers for the signed-in
  * user, and goes away for a user it refuses. While a user is signed in the
- * plugin keeps the summary fresh for the whole app, skipping reads while the
- * tab is hidden. With no session it never reads the route: a 401 sends DMS to
- * the sign-in page, which breaks the onboarding of a new instance. Signing out
- * stops the polling and clears the summary.
+ * plugin keeps the summary fresh for the whole app: it polls, skipping reads
+ * while the tab is hidden, and reads at once when an action of the user
+ * refreshes the page, such as a publish that ends. With no session it never
+ * reads the route: a 401 sends DMS to the sign-in page, which breaks the
+ * onboarding of a new instance. Signing out stops the polling and clears the
+ * summary.
  */
 export default defineDmsPlugin(() => {
 	const { summary, error, isHidden, refresh, clear } = usePublishSummary()
@@ -49,6 +51,10 @@ export default defineDmsPlugin(() => {
 		},
 		{ immediate: true, flush: 'post' },
 	)
+
+	onPageBlocksRefresh(() => {
+		if (loggedIn.value) void refresh()
+	})
 
 	registerSidePanel({
 		id: PUBLISH_ACTION_ID,
