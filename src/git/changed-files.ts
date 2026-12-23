@@ -1,7 +1,8 @@
 import { copyFile, mkdtemp, rm, stat, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { git } from "./command";
+import type { WorkTree } from "./repository";
 
 /** How a file differs from the version it is compared with. */
 type ChangeKind = "added" | "modified" | "deleted";
@@ -29,36 +30,48 @@ const KINDS: ReadonlyMap<string, ChangeKind> = new Map([
   ["D", "deleted"],
 ]);
 const BINARY_COUNT = "-";
-const DIFF_OPTIONS = ["--no-renames", "--no-ext-diff", "--no-textconv", "-z"];
+const RAW_PREFIX = ":";
+const DIFF_OPTIONS = [
+  "--raw",
+  "--numstat",
+  "--no-abbrev",
+  "--no-renames",
+  "--no-ext-diff",
+  "--no-textconv",
+  "-z",
+];
 
 function lineCount(raw: string | undefined): number | null {
   return raw === undefined || raw === BINARY_COUNT ? null : Number(raw);
 }
 
 /**
- * Joins the `-z` outputs of `git diff --name-status` and `--numstat`, both
- * run with `--no-renames`, into one entry per path, in git's order.
+ * Reads the `-z` output of `git diff --raw --numstat --no-renames`: for each
+ * file a `:<modes> <objects> <status>` field and its path, then for each file
+ * a `<additions>\t<deletions>\t<path>` field. Answers one entry per path, in
+ * git's order.
  */
-function parseChangedFiles(nameStatus: string, numstat: string): ChangedFile[] {
+function parseChangedFiles(output: string): ChangedFile[] {
+  const statuses = new Map<string, string>();
   const counts = new Map<string, readonly [string, string]>();
-  for (const record of numstat.split("\0")) {
-    const [additions = "", deletions = "", ...path] = record.split("\t");
+  const fields = output.split("\0").values();
+  for (const field of fields) {
+    if (field.startsWith(RAW_PREFIX)) {
+      statuses.set(fields.next().value ?? "", field.slice(-1));
+      continue;
+    }
+    const [additions = "", deletions = "", ...path] = field.split("\t");
     if (path.length > 0) counts.set(path.join("\t"), [additions, deletions]);
   }
-  const fields = nameStatus.split("\0");
-  const files: ChangedFile[] = [];
-  for (let index = 0; index + 1 < fields.length; index += 2) {
-    const status = fields[index]?.charAt(0) ?? "";
-    const path = fields[index + 1] ?? "";
+  return [...statuses].map(([path, status]) => {
     const [additions, deletions] = counts.get(path) ?? [];
-    files.push({
+    return {
       kind: KINDS.get(status) ?? "modified",
       path,
       additions: lineCount(additions),
       deletions: lineCount(deletions),
-    });
-  }
-  return files;
+    };
+  });
 }
 
 /** The number of files and the lines a list of changes adds and deletes. */
@@ -78,13 +91,9 @@ async function diffFiles(
   range: readonly string[],
   env?: Readonly<Record<string, string>>,
 ): Promise<ChangedFile[]> {
-  const [nameStatus, numstat] = await Promise.all([
-    git(repository, ["diff", "--name-status", ...DIFF_OPTIONS, ...range], {
-      env,
-    }),
-    git(repository, ["diff", "--numstat", ...DIFF_OPTIONS, ...range], { env }),
-  ]);
-  return parseChangedFiles(nameStatus, numstat);
+  return parseChangedFiles(
+    await git(repository, ["diff", ...DIFF_OPTIONS, ...range], { env }),
+  );
 }
 
 /** The files that differ between two commits or trees. */
@@ -97,18 +106,14 @@ export function filesBetween(
 }
 
 /**
- * Copies the user's index to `copy` with its modification time, read before
+ * Copies the user's `index` to `copy` with its modification time, read before
  * the copy so that it is never newer than the content: git then takes the
  * stat data of the index entries, judges which ones are racily clean as it
  * would on the user's index, and hashes only the files that changed. Reads
  * the user's index and never writes it. Copies nothing when there is no index
  * to read, and git then hashes every file.
  */
-async function copyIndex(repository: string, copy: string): Promise<void> {
-  const index = resolve(
-    repository,
-    (await git(repository, ["rev-parse", "--git-path", "index"])).trim(),
-  );
+async function copyIndex(index: string, copy: string): Promise<void> {
   const stats = await stat(index).catch(() => null);
   if (stats === null) return;
   await copyFile(index, copy);
@@ -118,26 +123,26 @@ async function copyIndex(repository: string, copy: string): Promise<void> {
 /**
  * The files of the working copy, tracked and untracked but not ignored, that
  * differ from `base`. Reads them through an index of its own: a copy of the
- * user's index reset to `head` (an empty one for a branch with no commit), so
+ * user's index reset to HEAD (an empty one for a branch with no commit), so
  * the user's index is never touched.
  */
 export async function workingCopyFiles(
-  repository: string,
-  head: string | null,
+  workTree: WorkTree,
   base: string,
 ): Promise<ChangedFile[]> {
+  const { path, head } = workTree;
   const folder = await mkdtemp(join(tmpdir(), "antelope-cloud-index-"));
   try {
     const index = join(folder, "index");
     const env = { GIT_INDEX_FILE: index };
     if (head) {
-      await copyIndex(repository, index);
-      await git(repository, ["read-tree", "--reset", head], { env });
+      await copyIndex(workTree.index, index);
+      await git(path, ["read-tree", "--reset", head], { env });
     } else {
-      await git(repository, ["read-tree", "--empty"], { env });
+      await git(path, ["read-tree", "--empty"], { env });
     }
-    await git(repository, ["add", "--all"], { env });
-    return await diffFiles(repository, ["--cached", base], env);
+    await git(path, ["add", "--all"], { env });
+    return await diffFiles(path, ["--cached", base], env);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

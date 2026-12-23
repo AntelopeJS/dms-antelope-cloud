@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { realpath } from "node:fs/promises";
+import { resolve } from "node:path";
 import { git, lastLine, redactCredentials, runGit } from "./command";
 import { notARepository, type Refusal } from "./refusal";
 import { branchOfRef, environmentOfBranch, releaseNumber } from "./refs";
@@ -37,15 +39,21 @@ export type Release = {
   readonly taggedAt: string;
 };
 
-/** What the module reads of the repository before it shows or publishes anything. */
-export type RepositorySnapshot = {
+/** The work tree of a repository, at the folder that is its root. */
+export type WorkTree = {
   readonly path: string;
-  /** The branch HEAD names, `null` when HEAD is detached. */
-  readonly branch: string | null;
+  /** The file git keeps the user's index in, which exists once something was staged. */
+  readonly index: string;
   /** The commit HEAD points to, `null` on a branch with no commit yet. */
   readonly head: string | null;
   /** The id of the empty tree in this repository's hash. */
   readonly emptyTree: string;
+};
+
+/** What the module reads of the repository before it shows or publishes anything. */
+export type RepositorySnapshot = WorkTree & {
+  /** The branch HEAD names, `null` when HEAD is detached. */
+  readonly branch: string | null;
   /** The annotated `release/v<N>` tags of the repository, newest first. */
   readonly releases: readonly Release[];
   /** The highest N of every `release/v<N>` tag, local or on origin, 0 for none. */
@@ -60,7 +68,7 @@ export type RepositoryRead =
   | { readonly kind: "refused"; readonly refusal: Refusal }
   | { readonly kind: "read"; readonly snapshot: RepositorySnapshot };
 
-const RELEASE_FIELDS = [
+const REF_FIELDS = [
   "%(refname:strip=2)",
   "%(objectname)",
   "%(objecttype)",
@@ -73,13 +81,15 @@ const RELEASE_FIELDS = [
   "%(taggerdate:iso-strict)",
   "%(*subject)",
 ];
-const ENVIRONMENT_FIELDS = ["%(refname:strip=2)", "%(objectname)"];
 const ANNOTATED = "tag";
 const COMMIT = "commit";
 const PEELED_SUFFIX = "^{}";
 /** The refs of origin the module reads: its branches and its version tags. */
 const ORIGIN_REFS = ["refs/heads/*", "refs/tags/release/*"];
 const EMAIL_BRACKETS = /^<|>$/gu;
+const EMPTY_TREE_OBJECT = "tree 0\0";
+const SHA256 = "sha256";
+const WORK_TREE_OUTPUT = /^(.+?)\n(.+?)\n(.+?)\n(?:([\da-f]{40,64})\n)?$/su;
 
 /**
  * Splits `for-each-ref` output written with fields joined and ended by NUL:
@@ -99,10 +109,6 @@ function parseRecords(output: string, fieldCount: number): string[][] {
     records.push(record);
   }
   return records;
-}
-
-function forEachRefFormat(fields: readonly string[]): string {
-  return `--format=${fields.join("%00")}%00`;
 }
 
 function parseRelease(fields: readonly string[]): Release | null {
@@ -139,43 +145,35 @@ function parseRelease(fields: readonly string[]): Release | null {
   };
 }
 
-async function readReleases(
-  path: string,
-): Promise<{ releases: Release[]; highest: number }> {
-  const output = await git(path, [
-    "for-each-ref",
-    forEachRefFormat(RELEASE_FIELDS),
-    "refs/tags/release/",
-  ]);
-  const records = parseRecords(output, RELEASE_FIELDS.length);
-  const releases = records
-    .map(parseRelease)
-    .filter((release) => release !== null)
-    .sort((a, b) => b.number - a.number);
-  const highest = Math.max(
-    0,
-    ...records.map(([tag = ""]) => releaseNumber(tag) ?? 0),
-  );
-  return { releases, highest };
-}
+type LocalRefs = Pick<
+  RepositorySnapshot,
+  "releases" | "highestReleaseNumber" | "localEnvironments"
+>;
 
-async function readLocalEnvironments(
-  path: string,
-): Promise<Map<string, string>> {
+async function readLocalRefs(path: string): Promise<LocalRefs> {
   const output = await git(path, [
     "for-each-ref",
-    forEachRefFormat(ENVIRONMENT_FIELDS),
+    `--format=${REF_FIELDS.join("%00")}%00`,
+    "refs/tags/release/",
     "refs/heads/env/",
   ]);
-  const environments = new Map<string, string>();
-  for (const [branch = "", commit = ""] of parseRecords(
-    output,
-    ENVIRONMENT_FIELDS.length,
-  )) {
-    const name = environmentOfBranch(branch);
-    if (name !== null) environments.set(name, commit);
+  const records = parseRecords(output, REF_FIELDS.length);
+  const localEnvironments = new Map<string, string>();
+  for (const [name = "", object = ""] of records) {
+    const environment = environmentOfBranch(name);
+    if (environment !== null) localEnvironments.set(environment, object);
   }
-  return environments;
+  return {
+    releases: records
+      .map(parseRelease)
+      .filter((release) => release !== null)
+      .sort((a, b) => b.number - a.number),
+    highestReleaseNumber: Math.max(
+      0,
+      ...records.map(([name = ""]) => releaseNumber(name) ?? 0),
+    ),
+    localEnvironments,
+  };
 }
 
 /** Parses `git ls-remote` output into each ref and the object it points to. */
@@ -328,28 +326,46 @@ function originReleaseNumbers(origin: OriginState): number[] {
   });
 }
 
-/** Why the folder at `path` is not the root of a git work tree, or `null` when it is. */
-export async function readWorkTreeRoot(path: string): Promise<Refusal | null> {
-  const top = await runGit(path, ["rev-parse", "--show-toplevel"]);
-  if (top.exitCode !== 0) {
-    return notARepository(path, lastLine(top.stderr) || "git did not answer");
-  }
-  const [root, folder] = await Promise.all([
-    realpath(top.stdout.trim()),
-    realpath(path),
-  ]);
-  if (root !== folder) {
-    return notARepository(path, `its work tree starts at ${root}`);
-  }
-  return null;
-}
+type WorkTreeRead =
+  | { readonly kind: "refused"; readonly refusal: Refusal }
+  | { readonly kind: "read"; readonly workTree: WorkTree };
 
-async function optionalOutput(
-  path: string,
-  args: readonly string[],
-): Promise<string | null> {
-  const output = await runGit(path, args);
-  return output.exitCode === 0 ? output.stdout.trim() : null;
+/**
+ * Reads the work tree whose root is the folder at `path`. A git older than
+ * 2.25 knows only sha1 and prints `--show-object-format` back.
+ */
+export async function readWorkTree(path: string): Promise<WorkTreeRead> {
+  const { stdout, stderr } = await runGit(path, [
+    "rev-parse",
+    "--show-object-format",
+    "--git-path",
+    "index",
+    "--show-toplevel",
+    "--quiet",
+    "--verify",
+    "HEAD^{commit}",
+  ]);
+  const [, hash, index, top, head] = WORK_TREE_OUTPUT.exec(stdout) ?? [];
+  if (!index || !top) {
+    const reason = lastLine(stderr) || "git did not answer";
+    return { kind: "refused", refusal: notARepository(path, reason) };
+  }
+  const [root, folder] = await Promise.all([realpath(top), realpath(path)]);
+  if (root !== folder) {
+    const reason = `its work tree starts at ${root}`;
+    return { kind: "refused", refusal: notARepository(path, reason) };
+  }
+  return {
+    kind: "read",
+    workTree: {
+      path,
+      index: resolve(path, index),
+      head: head ?? null,
+      emptyTree: createHash(hash === SHA256 ? SHA256 : "sha1")
+        .update(EMPTY_TREE_OBJECT)
+        .digest("hex"),
+    },
+  };
 }
 
 /**
@@ -358,8 +374,8 @@ async function optionalOutput(
  * when HEAD is detached or names a ref outside `refs/heads/`.
  */
 async function readBranch(path: string): Promise<string | null> {
-  const ref = await optionalOutput(path, ["symbolic-ref", "--quiet", "HEAD"]);
-  return ref === null ? null : branchOfRef(ref);
+  const ref = await runGit(path, ["symbolic-ref", "--quiet", "HEAD"]);
+  return ref.exitCode === 0 ? branchOfRef(ref.stdout.trim()) : null;
 }
 
 /**
@@ -371,35 +387,23 @@ export async function readRepository(
   path: string,
   origin: OriginRead,
 ): Promise<RepositoryRead> {
-  const refusal = await readWorkTreeRoot(path);
-  if (refusal) return { kind: "refused", refusal };
-  const [branch, head, emptyTree, local, localEnvironments, originState] =
-    await Promise.all([
-      readBranch(path),
-      optionalOutput(path, [
-        "rev-parse",
-        "--quiet",
-        "--verify",
-        "HEAD^{commit}",
-      ]),
-      git(path, ["hash-object", "-t", "tree", "--stdin"]),
-      readReleases(path),
-      readLocalEnvironments(path),
-      readOriginAs(path, origin),
-    ]);
+  const read = await readWorkTree(path);
+  if (read.kind === "refused") return read;
+  const [branch, local, originState] = await Promise.all([
+    readBranch(path),
+    readLocalRefs(path),
+    readOriginAs(path, origin),
+  ]);
   return {
     kind: "read",
     snapshot: {
-      path,
+      ...read.workTree,
+      ...local,
       branch,
-      head,
-      emptyTree: emptyTree.trim(),
-      releases: local.releases,
       highestReleaseNumber: Math.max(
-        local.highest,
+        local.highestReleaseNumber,
         ...originReleaseNumbers(originState),
       ),
-      localEnvironments,
       origin: originState,
     },
   };

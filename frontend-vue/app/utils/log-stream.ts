@@ -31,7 +31,7 @@ export type LevelFilter = 'all' | 'warn' | 'error'
 
 /** The viewer's whole state. */
 export interface LogState {
-	/** Oldest first, at most {@link MAX_LINES}. */
+	/** Oldest first, at most {@link MAX_LINES} and {@link DROP_BATCH_LINES} more. */
 	readonly lines: readonly LogEntry[]
 	/** The cursor to resume from: the last line's, kept when old lines drop out. */
 	readonly cursor: string | null
@@ -67,8 +67,11 @@ export type LogAction = {
 	[K in keyof LogActions]: LogActionOf<K>
 }[keyof LogActions]
 
-/** The lines the viewer keeps; older ones drop out. */
+/** The newest lines the viewer always keeps. */
 export const MAX_LINES = 2000
+
+/** How many older lines drop out together. */
+export const DROP_BATCH_LINES = 200
 
 /** A viewer that has not connected yet. */
 export const INITIAL_LOG_STATE: LogState = {
@@ -91,6 +94,16 @@ const LEVELS_SHOWN: Readonly<Record<LevelFilter, ReadonlySet<string> | null>> =
 		warn: new Set(['warn', 'warning', 'error', 'fatal']),
 		error: new Set(['error', 'fatal']),
 	}
+
+function withLine(
+	lines: readonly LogEntry[],
+	entry: LogEntry,
+): readonly LogEntry[] {
+	const next = [...lines, entry]
+	return next.length > MAX_LINES + DROP_BATCH_LINES
+		? next.slice(-MAX_LINES)
+		: next
+}
 
 function isClosedReason(status: RelayStatus): status is ClosedReason {
 	return CLOSED_STATUSES.has(status)
@@ -120,7 +133,7 @@ const HANDLERS: Handlers = {
 		if (entry.cursor === state.cursor) return state
 		return {
 			...state,
-			lines: [...state.lines, entry].slice(-MAX_LINES),
+			lines: withLine(state.lines, entry),
 			cursor: entry.cursor,
 			connection:
 				state.connection.kind === 'sleeping'

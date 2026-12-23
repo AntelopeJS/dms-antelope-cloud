@@ -5,6 +5,7 @@ import {
 	type LogAction,
 	type LogEntry,
 	type LogState,
+	DROP_BATCH_LINES,
 	MAX_LINES,
 	reduceLog,
 	type SseRequest,
@@ -71,18 +72,21 @@ describe('reduceLog', () => {
 		expect(state.lines.map(({ cursor }) => cursor)).toEqual(['1', '2'])
 	})
 
-	it(`keeps the newest ${MAX_LINES} lines and resumes from the newest`, () => {
-		const entries = Array.from({ length: MAX_LINES + 5 }, (_, index) =>
+	it(`drops old lines ${DROP_BATCH_LINES} at a time, down to the newest ${MAX_LINES}, and resumes from the newest`, () => {
+		const most = MAX_LINES + DROP_BATCH_LINES
+		const entries = Array.from({ length: most }, (_, index) =>
 			entry(String(index + 1)),
 		)
 
-		const state = receive(INITIAL_LOG_STATE, ...entries)
+		const full = receive(INITIAL_LOG_STATE, ...entries)
+		const dropped = receive(full, entry(String(most + 1)))
 
-		expect([state.lines.length, state.lines[0]?.cursor, state.cursor]).toEqual([
-			MAX_LINES,
-			'6',
-			String(MAX_LINES + 5),
-		])
+		expect([full.lines.length, full.lines[0]?.cursor]).toEqual([most, '1'])
+		expect([
+			dropped.lines.length,
+			dropped.lines[0]?.cursor,
+			dropped.cursor,
+		]).toEqual([MAX_LINES, String(DROP_BATCH_LINES + 2), String(most + 1)])
 	})
 
 	it('keeps the time of the first drop while reconnecting, and a line puts the stream back to live', () => {
