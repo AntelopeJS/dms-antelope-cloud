@@ -11,7 +11,7 @@ import {
   forgetOrigin,
   originObject,
   readOrigin,
-  readWorkTreeRoot,
+  readWorkTree,
 } from "./repository";
 import { isPublishing } from "./write-lock";
 
@@ -52,7 +52,8 @@ export async function moveEnvironmentBranch(
   commit: CommitId,
 ): Promise<BranchMove> {
   if (isPublishing()) return refused("publish_running");
-  if (await readWorkTreeRoot(path)) return refused("not_a_repository");
+  const read = await readWorkTree(path);
+  if (read.kind === "refused") return refused("not_a_repository");
   const branch = environmentBranch(environment);
   const ref = branchRef(branch);
   const origin = await readOrigin(path, [ref]);

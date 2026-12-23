@@ -150,8 +150,7 @@ export async function readUnpublished(
 ): Promise<Unpublished> {
   const { since, pending } = releaseStanding(snapshot);
   const files = await workingCopyFiles(
-    snapshot.path,
-    snapshot.head,
+    snapshot,
     since?.commit ?? snapshot.emptyTree,
   );
   return { since, pending, files };
@@ -162,9 +161,9 @@ export async function readUncommitted(
   snapshot: RepositorySnapshot,
   unpublished: Unpublished,
 ): Promise<readonly ChangedFile[]> {
-  const { head, path, emptyTree } = snapshot;
+  const { head, emptyTree } = snapshot;
   if (head === (unpublished.since?.commit ?? null)) return unpublished.files;
-  return workingCopyFiles(path, head, head ?? emptyTree);
+  return workingCopyFiles(snapshot, head ?? emptyTree);
 }
 
 /**
