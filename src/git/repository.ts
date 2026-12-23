@@ -145,7 +145,6 @@ function parseRelease(fields: readonly string[]): Release | null {
   };
 }
 
-/** What one `git for-each-ref` lists: the versions, and the environment branches. */
 type LocalRefs = Pick<
   RepositorySnapshot,
   "releases" | "highestReleaseNumber" | "localEnvironments"
@@ -327,15 +326,13 @@ function originReleaseNumbers(origin: OriginState): number[] {
   });
 }
 
-/** The work tree whose root is a folder, or why the folder is not one. */
 type WorkTreeRead =
   | { readonly kind: "refused"; readonly refusal: Refusal }
   | { readonly kind: "read"; readonly workTree: WorkTree };
 
 /**
- * Reads the work tree whose root is the folder at `path` in one git call,
- * which fails after it printed the rest when HEAD names no commit. A git older
- * than 2.25 knows only sha1 and prints `--show-object-format` back.
+ * Reads the work tree whose root is the folder at `path`. A git older than
+ * 2.25 knows only sha1 and prints `--show-object-format` back.
  */
 export async function readWorkTree(path: string): Promise<WorkTreeRead> {
   const { stdout, stderr } = await runGit(path, [
