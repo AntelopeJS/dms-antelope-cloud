@@ -12,6 +12,7 @@ export const dms = {
 	useApiData: vi.fn(),
 	authFetch: vi.fn(),
 	refreshPageBlocks: vi.fn(),
+	onPageBlocksRefresh: vi.fn(),
 	registerHeaderAction: vi.fn(),
 	registerSidePanel: vi.fn(),
 }
@@ -98,6 +99,7 @@ export function installDms(
 	vi.stubGlobal('useDmsUserSession', () => ({ loggedIn: stub.loggedIn }))
 	vi.stubGlobal('useAuthFetch', () => ({ $authFetch: dms.authFetch }))
 	vi.stubGlobal('refreshPageBlocks', dms.refreshPageBlocks)
+	vi.stubGlobal('onPageBlocksRefresh', dms.onPageBlocksRefresh)
 	vi.stubGlobal('registerHeaderAction', dms.registerHeaderAction)
 	vi.stubGlobal('registerSidePanel', dms.registerSidePanel)
 	return stub

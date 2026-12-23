@@ -45,7 +45,8 @@ export function nextPollDelay(
  * The changes summary, shared by every caller through one key. The publish
  * chip plugin reads it, only while a user is signed in, again on the delay
  * {@link nextPollDelay} gives. A 401, 403 or 404 answer hides the chip. No
- * read starts on its own: the plugin starts the first one at sign-in.
+ * read starts on its own: the plugin starts the first one at sign-in, and the
+ * refresh a page makes once its realtime topics connect leaves the summary out.
  */
 export function usePublishSummary(): PublishSummary {
 	const { data, error, refresh, clear } = useApiData<ChangesSummary | null>(
@@ -55,6 +56,7 @@ export function usePublishSummary(): PublishSummary {
 			server: false,
 			lazy: true,
 			immediate: false,
+			refreshOnPageRefresh: false,
 			default: () => null,
 		},
 	)
