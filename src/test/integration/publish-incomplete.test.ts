@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { withMockCloud } from "../helpers/connection";
 import { withManagedConnection } from "../helpers/managed";
+import { lacksOnThePlan } from "../helpers/managed-production";
 import { postTo } from "../helpers/pages";
 import {
   apiModule,
@@ -89,6 +90,25 @@ describe("Publish of a DMS in a development environment to a Production that can
     assert.match(
       refused.refusal?.message ?? "",
       /^Production cannot start yet: it lacks its app, its MongoDB 8\.0 and 2 variables\. Nothing was pushed\./,
+    );
+  });
+
+  it("names a database by the name it is sold under, not its engine's, as First-run setup does", async () => {
+    await writeProjectConfig({
+      redis: packageModule("@antelopejs/redis"),
+      api: apiModule(5010),
+    });
+
+    const lacks = await lacksOnThePlan();
+    const refused = await requestPublish(PRODUCTION);
+
+    assert.deepEqual(
+      lacks.filter(([label]) => /Key-Value|Redis|Valkey/.test(label)),
+      [["Production · Antelope Key-Value Store", "To create"]],
+    );
+    assert.match(
+      refused.refusal?.message ?? "",
+      /^Production cannot start yet: it lacks its app and its Antelope Key-Value Store\. /,
     );
   });
 

@@ -34,6 +34,7 @@ const monthlyCostSchema = z.union([
 
 const figuresSchema = {
   label: z.string(),
+  productName: z.string().optional(),
   version: z.string(),
   volumeGb: z.number(),
   instances: z.number().int(),
@@ -57,6 +58,8 @@ const catalogEntrySchema = z.object({
   engine: z.enum(ENGINES),
   mode: z.enum(MODES),
   ...figuresSchema,
+  /** The service name Cloud creates it under, when that is not the engine's. */
+  serviceName: z.string().optional(),
   offered: z.boolean(),
   requiredTier: z.enum(TIERS),
 });
@@ -134,10 +137,12 @@ export const DEFAULT_CATALOG: CatalogEntry[] = [
   },
   {
     module: "@antelopejs/redis",
-    engine: "redis",
+    engine: "valkey",
     mode: "single",
-    label: "Redis",
-    version: "7",
+    label: "Valkey",
+    productName: "Antelope Key-Value Store",
+    serviceName: "key-value",
+    version: "9.1",
     volumeGb: 1,
     instances: 1,
     backups: false,
@@ -232,16 +237,18 @@ function sumCosts(costs: (MonthlyCost | null)[]): MonthlyCost | null {
 function planned(
   entry: CatalogEntry,
   taken: ReadonlySet<string>,
-): PlannedResource {
-  let name: string = entry.engine;
+): PlannedResource & Pick<CatalogEntry, "productName"> {
+  const base = entry.serviceName ?? entry.engine;
+  let name = base;
   for (let suffix = 2; taken.has(name); suffix += 1) {
-    name = `${entry.engine}-${suffix}`;
+    name = `${base}-${suffix}`;
   }
   return {
     module: entry.module,
     engine: entry.engine,
     mode: entry.mode,
     label: entry.label,
+    productName: entry.productName,
     version: entry.version,
     volumeGb: entry.volumeGb,
     instances: entry.instances,

@@ -11,6 +11,7 @@ import { MODULE_URL_PREFIX } from "@antelopejs/interface-dms/page";
 import { MODULE_ID } from "../pages/slugs";
 import { monthlyCostText, plural } from "./format";
 import type { ProjectModules } from "./modules";
+import { databaseNameOf, shownVersionOf } from "./product-name";
 import type { ResourcesRead } from "./read";
 
 type Environment = Extract<ResourcesRead, { kind: "ok" }>;
@@ -106,7 +107,7 @@ export function resourceCards(
 function figuresOf(
   resource: EnvironmentResource | PlannedResource,
 ): Pick<NavCardItem, "description" | "readout"> {
-  const { version, mode, instances, volumeGb, backups } = resource;
+  const { mode, instances, volumeGb, backups } = resource;
   const readout = [
     `${resource.connectionVariable}`,
     backups ? "Backed up off the cluster" : "No backups",
@@ -114,7 +115,14 @@ function figuresOf(
   if (resource.monthlyCost) readout.push(monthlyCostText(resource.monthlyCost));
   if (resource.module) readout.push(`Serves ${resource.module}`);
   return {
-    description: `${version} · ${MODE_TEXTS[mode]} · ${plural(instances, "instance")} · ${volumeGb} GB volume`,
+    description: [
+      shownVersionOf(resource),
+      MODE_TEXTS[mode],
+      plural(instances, "instance"),
+      `${volumeGb} GB volume`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
     readout,
   };
 }
@@ -129,14 +137,14 @@ interface CardFigures {
 function cardFigures(card: ResourceCard): CardFigures {
   if (card.state === "running") {
     return {
-      title: card.resource.label,
+      title: databaseNameOf(card.resource),
       state: CARD_STATES.running.label,
       details: figuresOf(card.resource),
     };
   }
   if (card.state === "planned" || card.state === "refused") {
     return {
-      title: card.planned.label,
+      title: databaseNameOf(card.planned),
       state: CARD_STATES[card.state].label,
       details: figuresOf(card.planned),
     };
@@ -187,14 +195,14 @@ function placementsOf(module: string, environment: Environment): Placement[] {
       })),
     ...plan.create
       .filter((planned) => planned.module === module)
-      .map(({ label, name }) =>
+      .map((planned) =>
         plan.canApply
           ? {
-              text: `${label} to create as ${name}`,
+              text: `${databaseNameOf(planned)} to create as ${planned.name}`,
               tone: CARD_STATES.planned.tone,
             }
           : {
-              text: `${label} refused by your plan`,
+              text: `${databaseNameOf(planned)} refused by your plan`,
               tone: CARD_STATES.refused.tone,
             },
       ),

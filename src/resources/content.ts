@@ -5,6 +5,7 @@ import type {
 import type { NavCardItem } from "@antelopejs/interface-dms/base/nav-card-grid";
 import type { Connection, Unfed } from "./connect";
 import { dependencies } from "./format";
+import { databaseNameOf } from "./product-name";
 import type { ResourcesRead } from "./read";
 import { environmentRoute, RESOURCES_ROUTES, resourcesPageUrl } from "./routes";
 
@@ -41,7 +42,9 @@ function connectBanner(
   environment: string,
   missing: readonly Connection[],
 ): BannerContent {
-  const databases = unique(missing.map(({ database }) => database.label));
+  const databases = unique(
+    missing.map(({ database }) => databaseNameOf(database)),
+  );
   const variables = unique(missing.map(({ variable }) => variable));
   const one = variables.length === 1;
   return {
@@ -68,7 +71,7 @@ function unfedBanner([first]: readonly [Unfed, ...Unfed[]]): BannerContent {
   return {
     tone: "warning",
     icon: "i-ph-plugs",
-    title: `Nothing carries the address of ${first.database.label} into the app`,
+    title: `Nothing carries the address of ${databaseNameOf(first.database)} into the app`,
     description: `antelope.config.ts has no envOverrides entry that feeds ${first.path}. Add one, such as ${first.suggestion}: "${first.path}", and AntelopeJS Cloud sets it from the database.`,
   };
 }
@@ -130,7 +133,7 @@ export function publishNote(read: ResourcesRead): BannerContent | null {
   if (read.kind !== "ok" || read.plan.create.length === 0) return null;
   const { create, canApply } = read.plan;
   const { name } = read.environment;
-  const labels = create.map(({ label }) => label).join(", ");
+  const labels = create.map(databaseNameOf).join(", ");
   const modules = create.map(({ module }) => module).join(", ");
   const detected = `Detected from ${modules} in antelope.config.ts.`;
   const one = create.length === 1;

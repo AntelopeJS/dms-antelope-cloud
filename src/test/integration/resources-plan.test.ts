@@ -68,7 +68,7 @@ describe("Resources page plan", () => {
       },
       {
         icon: "i-ph-plus",
-        label: "Redis 7 for @antelopejs/redis",
+        label: "Antelope Key-Value Store for @antelopejs/redis",
         count: "€1.20 – €2.40 / month",
       },
       {
@@ -79,7 +79,7 @@ describe("Resources page plan", () => {
     ]);
     assert.equal(
       dialog.description,
-      "Monthly cost: €7.60 – €12.00 / month. Redis runs without backups: keep nothing in it that you cannot rebuild. Services: 2 / 50 now, 4 after.",
+      "Monthly cost: €7.60 – €12.00 / month. Antelope Key-Value Store runs without backups: keep nothing in it that you cannot rebuild. Services: 2 / 50 now, 4 after.",
     );
   });
 

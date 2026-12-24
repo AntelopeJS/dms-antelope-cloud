@@ -27,6 +27,7 @@ import {
 } from "../environments/roles";
 import { type Database, plannedConnections } from "../resources/connect";
 import { readProjectModules } from "../resources/modules";
+import { databaseNameOf, shownVersionOf } from "../resources/product-name";
 import {
   type DecidedFacts,
   type DecidedPlan,
@@ -448,13 +449,13 @@ function lacksOf(
 ): EnvironmentLack[] {
   return [
     ...serviceLacks(state, expected),
-    ...(state.plan?.create ?? []).map(
-      ({ label, version, module }): EnvironmentLack => ({
-        kind: "resource",
-        label: `${label} ${version}`,
-        module,
-      }),
-    ),
+    ...(state.plan?.create ?? []).map((planned): EnvironmentLack => ({
+      kind: "resource",
+      label: [databaseNameOf(planned), shownVersionOf(planned)]
+        .filter(Boolean)
+        .join(" "),
+      module: planned.module,
+    })),
     ...variableLacks(state, expected),
   ];
 }

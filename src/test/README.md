@@ -69,7 +69,7 @@ The e2e run drives the mock over HTTP with these routes:
 | `POST /__mock/managed-project` | Limits the managed token to another project: `{ "projectId": "prj-other" }` makes it answer 403 on `prj-acme-shop` |
 | `POST /__mock/resources` | Sets the databases an environment runs: `{ "environmentId": "env-production", "resources": [...] }` |
 | `POST /__mock/tier` | Sets the tier of the workspace's plan, `"pro"` at start: `{ "tier": "free" }` makes a preview environment, a third service and a second database refuse as the Free plan does |
-| `POST /__mock/catalog` | Replaces the catalog of modules that need a database: `{ "entries": [...] }`. At start it holds `@antelopejs/mongodb`, `@antelopejs/redis` (from the Hobby tier), `@antelopejs/mysql` (from Pro) and `@antelopejs/postgres`, which it does not offer |
+| `POST /__mock/catalog` | Replaces the catalog of modules that need a database: `{ "entries": [...] }`. At start it holds `@antelopejs/mongodb`, `@antelopejs/redis` (a Valkey under the product name "Antelope Key-Value Store" and service name `key-value`, as the API plans one; from the Hobby tier), `@antelopejs/mysql` (from Pro) and `@antelopejs/postgres`, which it does not offer |
 | `POST /__mock/volumes/refuse` | Refuses every volume a service asks for with a 409 and this error code, as AntelopeJS Cloud does past a ceiling of the workspace's plan: `{ "code": "cloud.errors.limits.volumes_per_workspace" }`; `{ "code": null }` accepts them again |
 | `POST /__mock/apply-busy` | Makes the apply answer 503, as when another apply holds the lock: `{ "busy": true }` |
 | `GET /__mock/variables` | Answers `{ variables, published, revealSecrets, refusedKey }`, secret values included |
