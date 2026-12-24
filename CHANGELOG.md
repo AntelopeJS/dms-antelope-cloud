@@ -1,5 +1,47 @@
 # Changelog
 
+## v0.7.0
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.6.0...v0.7.0)
+
+### 🚀 Enhancements
+
+- Run on dms 0.32.0 and interface-dms 0.22.0 ([#174](https://github.com/AntelopeJS/dms-antelope-cloud/pull/174))
+
+### 🔥 Performance
+
+- **git:** Read the unpublished changes with 7 git processes, not 12 ([#169](https://github.com/AntelopeJS/dms-antelope-cloud/pull/169))
+- **publish:** Read the publish summary once per page load ([#172](https://github.com/AntelopeJS/dms-antelope-cloud/pull/172))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#155](https://github.com/AntelopeJS/dms-antelope-cloud/pull/155))
+- **deps:** Update the AntelopeJS module locks ([#159](https://github.com/AntelopeJS/dms-antelope-cloud/pull/159))
+- **deps:** Update the AntelopeJS module locks ([#161](https://github.com/AntelopeJS/dms-antelope-cloud/pull/161))
+- **deps:** Update the AntelopeJS module locks ([#163](https://github.com/AntelopeJS/dms-antelope-cloud/pull/163))
+- **deps:** Update the AntelopeJS module locks ([#166](https://github.com/AntelopeJS/dms-antelope-cloud/pull/166))
+- Compile and type-check with TypeScript 7 ([#167](https://github.com/AntelopeJS/dms-antelope-cloud/pull/167), [#168](https://github.com/AntelopeJS/dms-antelope-cloud/pull/168))
+- **deps:** Update the AntelopeJS module locks ([#171](https://github.com/AntelopeJS/dms-antelope-cloud/pull/171))
+- **deps:** Update the AntelopeJS module locks ([#173](https://github.com/AntelopeJS/dms-antelope-cloud/pull/173))
+
+### 🏡 Chore
+
+- **deps:** Update axllent/mailpit docker tag to v1.35 ([#154](https://github.com/AntelopeJS/dms-antelope-cloud/pull/154))
+- **deps:** Update antelopejs packages ([#153](https://github.com/AntelopeJS/dms-antelope-cloud/pull/153))
+- Design systems that restyle shape, type, shell and charts, with… ([#158](https://github.com/AntelopeJS/dms-antelope-cloud/pull/158))
+- **deps:** Update antelopejs packages ([#160](https://github.com/AntelopeJS/dms-antelope-cloud/pull/160))
+- **deps:** Update antelopejs packages ([#162](https://github.com/AntelopeJS/dms-antelope-cloud/pull/162))
+- **deps:** Update antelopejs packages ([#165](https://github.com/AntelopeJS/dms-antelope-cloud/pull/165))
+- **deps:** Update antelopejs packages ([#170](https://github.com/AntelopeJS/dms-antelope-cloud/pull/170))
+
+#### ⚠️ Breaking Changes
+
+- Run on dms 0.32.0 and interface-dms 0.22.0 ([#174](https://github.com/AntelopeJS/dms-antelope-cloud/pull/174))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.6.0
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.5.0...v0.6.0)
