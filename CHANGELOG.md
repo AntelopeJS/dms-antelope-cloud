@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.7.1
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.7.0...v0.7.1)
+
+### 🔥 Performance
+
+- **connection:** Show the page without waiting for the cloud API ([#175](https://github.com/AntelopeJS/dms-antelope-cloud/pull/175))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.7.0
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.6.0...v0.7.0)
