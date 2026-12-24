@@ -40,7 +40,7 @@ A design-lint finding is fixed, never recorded: no `eslint-suppressions.json` ex
 
 ## DMS guidance
 
-For DMS architecture, page or component changes, load the `dms`, `dms-module` and `dms-pages` skills shipped with the installed `@antelopejs/dms` package. For frontend SDK changes, read the [frontend module guide](https://github.com/AntelopeJS/dms/blob/main/packages/dms/docs/02.building/08.frontend-layer.md); for the development workflow, use `dms-project` and this repository's CONTRIBUTING.md. The module's guide lives in `docs/`, one Diátaxis mode per page, and the DMS site publishes it.
+For DMS architecture, page or component changes, load the `dms`, `dms-module` and `dms-pages` skills shipped with the installed `@antelopejs/dms` package. For frontend SDK changes, read the [frontend module guide](https://dms.antelopejs.com/docs/frontend/frontend-modules); for the development workflow, use `dms-project` and this repository's CONTRIBUTING.md. The module's guide lives in `docs/`, one Diátaxis mode per page, and the DMS site publishes it.
 
 If these skills are missing, install the [AntelopeJS agent skills plugin](https://github.com/AntelopeJS/agent-skills). Claude Code can run `/antelopejs:sync-skills`; Codex can run `npx -y github:AntelopeJS/agent-skills sync --target codex` from the module root after dependency installation.
 
