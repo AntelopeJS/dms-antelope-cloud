@@ -129,6 +129,7 @@ export class ConnectionPage extends PageController(
   static status = KeyValueList({
     title: "AntelopeJS Cloud API",
     fetchUrl: connectionRoute(CONNECTION_ROUTES.apiStatus),
+    fetchOnServer: false,
     skeletonCount: STATUS_ROWS,
   });
 
