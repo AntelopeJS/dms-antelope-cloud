@@ -64,7 +64,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/mongodb",
-        version: "~1.9.0",
+        version: "~1.9.4",
       },
       config: {
         url:
@@ -75,6 +75,13 @@ export default defineConfig({
           process.env.MONGO_DATABASE ??
           process.env.MONGODB_DATABASE ??
           "dms_antelope_cloud_playground",
+      },
+    },
+    "event-store-database": {
+      source: {
+        type: "package",
+        package: "@antelopejs/event-store-database",
+        version: "~0.1.0",
       },
     },
     "auth-jwt": {
@@ -89,7 +96,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/api",
-        version: "~1.8.0",
+        version: "~1.9.0",
       },
       config: {
         servers: [{ protocol: "http", port: Number(process.env.PORT ?? 5010) }],
