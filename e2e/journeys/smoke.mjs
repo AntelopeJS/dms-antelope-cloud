@@ -85,6 +85,21 @@ export const journeys = [
           await expect(status).toContainText("HTTP 503");
         },
       );
+
+      await step(
+        ctx,
+        "Connection arrives before an API that never answers is given up on",
+        async () => {
+          await mock("health", { kind: "silent" });
+          const response = await page.reload();
+          const html = await response?.text();
+          expect(html).toContain("AntelopeJS Cloud API");
+          expect(html).not.toContain("No answer within 3 s");
+          await expect(page.getByRole("definition").nth(1)).toContainText(
+            "No answer within 3 s",
+          );
+        },
+      );
     },
   },
 ];
