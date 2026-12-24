@@ -58,6 +58,9 @@ export default defineConfig({
           },
         }
       : { mongodb: { source: TEST_MODULE_SOURCES.mongodb } }),
+    "event-store-database": {
+      source: TEST_MODULE_SOURCES["event-store-database"],
+    },
     "auth-jwt": {
       source: TEST_MODULE_SOURCES["auth-jwt"],
       config: { secret: JWT_SECRET },
