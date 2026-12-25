@@ -9,7 +9,8 @@ import {
   send,
   write,
 } from "./actions";
-import type { DecidedPlan, PlannedValue } from "./decided";
+import { type DecidedPlan, type PlannedValue, secretGroupOf } from "./decided";
+import type { ProjectConfig } from "./project-config";
 import { readVariables, type VariablesRead } from "./read";
 
 const MESSAGE_KEY_PREFIX = "$dms_antelope_cloud.errors.";
@@ -176,6 +177,34 @@ export async function writeDecided(
     written.push(sent);
   }
   return { written, outcome: "written" };
+}
+
+/**
+ * Replaces each secret the project owns that an environment holds, the setup
+ * token included, with a generated one. Services that hold the same secret
+ * get the same new value. A variable that follows a resource, an address and
+ * a credential of another service stay as they are.
+ *
+ * @throws What the SDK throws for a call AntelopeJS Cloud does not accept
+ */
+export async function renewSecrets(
+  api: CloudApi,
+  at: { readonly projectId: string; readonly environmentId: string },
+  config: ProjectConfig,
+): Promise<void> {
+  const { projectId, environmentId } = at;
+  const { variables } = await api.listVariables(projectId, environmentId);
+  const values = new Map<string, string>();
+  for (const { serviceId, key, origin } of variables) {
+    const group = origin.type === "manual" ? secretGroupOf(config, key) : null;
+    if (group === null) continue;
+    const value = values.get(group) ?? generated();
+    values.set(group, value);
+    await api.setVariable(projectId, environmentId, serviceId, key, {
+      value,
+      secret: true,
+    });
+  }
 }
 
 /**

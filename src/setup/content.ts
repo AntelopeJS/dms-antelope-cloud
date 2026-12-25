@@ -439,7 +439,7 @@ function stageItem(
     type: "mono",
     detail: fills
       ? "A new environment, filled as Production is, with its own database, addresses and secrets."
-      : "A new environment with the services of Production.",
+      : "A new environment with the services of Production and its own generated secrets.",
   };
 }
 

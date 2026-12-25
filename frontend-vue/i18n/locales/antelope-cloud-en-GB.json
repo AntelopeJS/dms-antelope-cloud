@@ -24,6 +24,7 @@
 			"dashboard_repository_not_visible": "AntelopeJS Cloud can't see this repository yet, so it cannot build the dashboard from it: install the AntelopeJS Cloud GitHub App on it, then try again.",
 			"dashboard_service_limit": "The plan of the workspace includes no more services in this environment, so the dashboard was not created.",
 			"deployment_not_found": "This project ran no such deployment.",
+			"environment_copy_unfinished": "AntelopeJS Cloud did not confirm that the new environment has secrets of its own. If the environment is in the list, delete it, then create it again.",
 			"environment_limit": "Your plan includes no more environments. Free runs Production only; Hobby adds Staging.",
 			"environment_name_required": "Name the environment.",
 			"environment_name_taken": "This project already has an environment with that name.",

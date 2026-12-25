@@ -229,6 +229,22 @@ const DASHBOARD_DECISIONS: readonly (readonly [string, Decision])[] = [
   [CLIENT_IP_VARIABLE, { kind: "fixed", value: CLIENT_IP_HEADER }],
 ];
 
+/**
+ * Which generated secret a service holds under `key`: variables of one group
+ * hold the same value, as the plan gives them. `null` for a variable the plan
+ * never generates, such as an address or a credential of another service.
+ */
+export function secretGroupOf(
+  config: ProjectConfig,
+  key: string,
+): string | null {
+  if (key === SETUP_TOKEN_VARIABLE) return key;
+  const ofDashboard = new Map(DASHBOARD_DECISIONS).get(key);
+  const paths = new Map(Object.entries(config.envOverrides)).get(key) ?? [];
+  const decision = ofDashboard ?? decisionOf(config, paths);
+  return decision?.kind === "secret" ? (decision.shared ?? key) : null;
+}
+
 function dashboardWants(facts: DecidedFacts): Wanted[] {
   const { dashboard } = facts;
   if (dashboard === null) return [];
