@@ -5,7 +5,7 @@ import {
 } from "@antelopejs/cloud-sdk";
 import { cloudSettings } from "../config";
 import { type ActiveConnection, isManaged } from "./current";
-import { loggedFetch } from "./logged-fetch";
+import { asErrorCode, loggedFetch } from "./logged-fetch";
 import { open } from "./seal";
 
 const CLOUD_TIMEOUT_MS = 10_000;
@@ -58,6 +58,9 @@ const UNREACHABLE: Extract<CloudFailure, { kind: "unreachable" }> = {
   kind: "unreachable",
 };
 
+/** The code of a refusal that names none, as the SDK gives it. */
+const NO_CODE = "api_error";
+
 const CLIENT_ERRORS = { from: 400, to: 499 };
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
@@ -68,9 +71,11 @@ function revoked(connection: ActiveConnection): CloudFailure {
 }
 
 function failureOf(
-  { status, code }: CloudApiError,
+  error: CloudApiError,
   connection: ActiveConnection,
 ): CloudFailure {
+  const { status } = error;
+  const code = asErrorCode(error.code) ?? NO_CODE;
   if (status === HTTP_UNAUTHORIZED) return revoked(connection);
   if (status === HTTP_NOT_FOUND) return { kind: "missing", code };
   if (status === HTTP_FORBIDDEN) return { kind: "forbidden", code };
