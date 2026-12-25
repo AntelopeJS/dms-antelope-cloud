@@ -79,6 +79,22 @@ export async function cancel(tenantId: string): Promise<void> {
   await announce(tenantId);
 }
 
+/**
+ * Ends the pending sign-ins of a user who may no longer sign a workspace in:
+ * those they started, in every workspace, since the right to the module's
+ * pages is the platform owner's. A finished sign-in stays.
+ *
+ * @param unnamedIn The workspaces whose pending sign-in ends too when it
+ * names no user, as one an earlier version stored.
+ */
+export async function endSignInsOf(
+  userId: string,
+  unnamedIn: readonly string[] = [],
+): Promise<void> {
+  const tenantIds = await connections().removeStartedBy(userId, unnamedIn);
+  for (const tenantId of tenantIds) await announce(tenantId);
+}
+
 /** What the Choose project dialog sends. */
 export type ProjectChoice = z.infer<typeof projectChoiceSchema>;
 
@@ -145,15 +161,20 @@ export async function disconnect(tenantId: string): Promise<void> {
 
 /**
  * Deletes whatever the module stores for the tenant, its token and its
- * first-run setup included.
+ * first-run setup included, and stops following its deployments.
  */
-export async function signOut(tenantId: string): Promise<void> {
-  refuseWhenManaged();
+export async function forgetTenant(tenantId: string): Promise<void> {
   stopFollowing(tenantId);
   await Promise.all([
     connections().delete(tenantId),
     setups().delete(tenantId),
   ]);
+}
+
+/** Signs the tenant out: {@link forgetTenant}, then its open pages read again. */
+export async function signOut(tenantId: string): Promise<void> {
+  refuseWhenManaged();
+  await forgetTenant(tenantId);
   await announce(tenantId);
   await announceProject(tenantId);
 }

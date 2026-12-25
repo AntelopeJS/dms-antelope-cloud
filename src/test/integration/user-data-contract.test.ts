@@ -136,7 +136,7 @@ describe("User data the module keeps", () => {
     });
 
     assert.equal(await actorOf(ids.member), null);
-    assert.equal(await actorOf(ids.memberPending), null);
+    assert.equal(await connections().read(ids.memberPending), undefined);
     assert.deepEqual(await actorOf(ids.stranger), {
       userId: null,
       name: "Legacy Name",

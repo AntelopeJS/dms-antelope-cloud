@@ -33,8 +33,8 @@ const actorSchema = z
   .nullable();
 
 /**
- * The DMS user who started or finished a sign-in, `null` once that user is
- * deleted. A bare name an earlier version stored reads with `userId: null`.
+ * The DMS user who started or finished a sign-in, `null` once the user who
+ * finished it is deleted. A bare name an earlier version stored reads with `userId: null`.
  */
 export type Actor = z.infer<typeof actorSchema>;
 
@@ -219,34 +219,41 @@ export class ConnectionModel extends BasicDataModel(
   }
 
   /**
-   * Erases the deleted user from the sign-ins they started or finished: `null`
-   * replaces the actor of every row that holds their id, whatever its tenant.
-   * A bare name an earlier version stored names no user id, so it goes from
-   * the rows of `tenantIds`, the workspaces the user belonged to.
+   * Deletes the pending sign-ins the user started, whatever their tenant, so
+   * that nobody can approve their codes any more. One an earlier version
+   * stored names no user id, so it goes from `unnamedIn`, the workspaces the
+   * user belonged to.
+   *
+   * @returns The tenants whose sign-in it deleted.
+   */
+  async removeStartedBy(
+    userId: string,
+    unnamedIn: readonly string[] = [],
+  ): Promise<string[]> {
+    const started = (await this.pending()).filter(({ _id, startedBy }) =>
+      startedBy?.userId ? startedBy.userId === userId : unnamedIn.includes(_id),
+    );
+    for (const { _id, device } of started) {
+      await this.flow(_id, device).delete().run();
+    }
+    return started.map(({ _id }) => _id);
+  }
+
+  /**
+   * Erases the deleted user from the sign-ins they finished: `null` replaces
+   * the actor of every row that holds their id, whatever its tenant. A bare
+   * name an earlier version stored names no user id, so it goes from the rows
+   * of `tenantIds`, the workspaces the user belonged to.
    */
   async forgetUser(
     userId: string,
     tenantIds: readonly string[],
   ): Promise<void> {
     await this.table
-      .filter((row) => row.key("startedBy").key("userId").eq(userId))
-      .update({ startedBy: null })
-      .run();
-    await this.table
       .filter((row) => row.key("connectedBy").key("userId").eq(userId))
       .update({ connectedBy: null })
       .run();
     for (const tenantId of tenantIds) {
-      await this.table
-        .filter((row) =>
-          row
-            .key("_id")
-            .eq(tenantId)
-            .and(row.key("state").eq("pending"))
-            .and(row.key("startedBy").key("userId").default(null).eq(null)),
-        )
-        .update({ startedBy: null })
-        .run();
       await this.table
         .filter((row) =>
           row

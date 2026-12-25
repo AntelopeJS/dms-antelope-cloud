@@ -1,12 +1,14 @@
 import { RegisterSchema } from "@antelopejs/interface-database-decorators";
 import {
   Hook,
+  type MemberChangeHookPayload,
   RegisterHook,
   UnregisterHook,
   type UserDeletedHookPayload,
 } from "@antelopejs/interface-dms/hooks";
 import { AddFrontendModule } from "@antelopejs/interface-dms/page";
 import { cloudSettings } from "./config";
+import { endSignInsOf, forgetTenant } from "./connection/actions";
 import { resumeDeviceFlows, stopDeviceFlows } from "./connection/device-flow";
 import { connections, SCHEMA_NAME } from "./connection/store";
 import { stopFollowing } from "./deployments/follow";
@@ -34,21 +36,38 @@ export async function registerPages(): Promise<void> {
   await import("./pages/setup");
 }
 
-/** Erases the deleted user from the sign-ins the module keeps. */
+/** Ends the pending sign-ins of a member who leaves a workspace or stops owning it. */
+async function endLeavingOwnerSignIns(
+  change: MemberChangeHookPayload,
+): Promise<void> {
+  if (
+    change.kind === "removed" ||
+    (change.kind === "ownership" && !change.isTenantOwner)
+  ) {
+    await endSignInsOf(change.userId);
+  }
+}
+
+/** Ends the deleted user's pending sign-ins and erases them from the finished ones. */
 async function forgetDeletedUser(
   payload: UserDeletedHookPayload,
 ): Promise<void> {
+  await endSignInsOf(payload.userId, payload.tenantIds);
   await connections().forgetUser(payload.userId, payload.tenantIds);
 }
 
 export async function startModule(): Promise<void> {
   await RegisterSchema(SCHEMA_NAME);
+  RegisterHook(Hook.TENANT_DELETED, forgetTenant);
+  RegisterHook(Hook.MEMBER_BEING_CHANGED, endLeavingOwnerSignIns);
   RegisterHook(Hook.USER_DELETED, forgetDeletedUser);
   if (!cloudSettings().managed) await resumeDeviceFlows();
   await AddFrontendModule(frontendRegistration());
 }
 
 export function stopModule(): void {
+  UnregisterHook(Hook.TENANT_DELETED, forgetTenant);
+  UnregisterHook(Hook.MEMBER_BEING_CHANGED, endLeavingOwnerSignIns);
   UnregisterHook(Hook.USER_DELETED, forgetDeletedUser);
   stopDeviceFlows();
   stopFollowing();
