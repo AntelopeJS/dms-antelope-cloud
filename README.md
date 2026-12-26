@@ -57,13 +57,13 @@ Keep the key. The module encrypts the stored AntelopeJS Cloud token with it, and
 
 | Package                                     | Supported | Tested with |
 | ------------------------------------------- | --------- | ----------- |
-| `@antelopejs/cloud-sdk`                     | `~0.3.0`  | `0.3.0`     |
-| `@antelopejs/core`                          | `~1.26.0` | `1.26.2`    |
-| `@antelopejs/interface-api`                 | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-core`                | `~0.5.5`  | `0.5.5`     |
-| `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
-| `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`     |
-| `@antelopejs/interface-dms`                 | `~0.22.0` | `0.22.0`    |
+| `@antelopejs/cloud-sdk`                     | `~0.3.0`  | `0.3.1`     |
+| `@antelopejs/core`                          | `~1.27.0` | `1.27.0`    |
+| `@antelopejs/interface-api`                 | `~0.4.0`  | `0.4.1`     |
+| `@antelopejs/interface-core`                | `~0.5.5`  | `0.5.6`     |
+| `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.8`     |
+| `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.1`     |
+| `@antelopejs/interface-dms`                 | `~0.23.0` | `0.23.0`    |
 
 <!-- antelopejs-docs-compat:end -->
 

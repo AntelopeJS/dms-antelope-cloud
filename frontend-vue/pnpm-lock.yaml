@@ -16,8 +16,8 @@ importers:
         version: 3.5.47(typescript@5.9.3)
     devDependencies:
       '@antelopejs/dms-eslint-plugin':
-        specifier: ~0.0.4
-        version: 0.0.6(eslint@9.39.5)
+        specifier: ~0.0.7
+        version: 0.0.7(eslint@9.39.5)
       '@vitejs/plugin-vue':
         specifier: ^6.0.0
         version: 6.1.1(vite@7.3.7)(vue@3.5.47(typescript@5.9.3))
@@ -51,8 +51,9 @@ importers:
 
 packages:
 
-  '@antelopejs/dms-eslint-plugin@0.0.6':
-    resolution: {integrity: sha512-HYeSv/1+4vid7p9Y/3rHOj66YjHEf0GHZMF1c7xnhQqaPwEH3dF2CmCWGpuUUj/UBuobsGAntUlx31KKy1hX9g==}
+  '@antelopejs/dms-eslint-plugin@0.0.7':
+    resolution: {integrity: sha512-V1WBYz5finbRaOhsqa/ki6QjNW1qFxF5bDAU+fcp9q+pIs2biXQzi2NL21DT1JDxazT6/cZeAAZOkL+RANo/3Q==}
+    engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
       eslint: ^9.24.0 || ^10.0.0
@@ -1453,7 +1454,7 @@ packages:
 
 snapshots:
 
-  '@antelopejs/dms-eslint-plugin@0.0.6(eslint@9.39.5)':
+  '@antelopejs/dms-eslint-plugin@0.0.7(eslint@9.39.5)':
     optionalDependencies:
       eslint: 9.39.5
 

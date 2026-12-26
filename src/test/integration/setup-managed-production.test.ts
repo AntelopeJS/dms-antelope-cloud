@@ -18,7 +18,6 @@ import {
   EMPTY_PRODUCTION,
   held,
   lacksOnThePlan,
-  PROJECT,
   productionServices,
   removeVariable,
   secretOf,
@@ -31,6 +30,7 @@ import { PUBLISH_REQUEST, requestPublish } from "../helpers/publishing";
 import { GITHUB_REPOSITORY } from "../helpers/repository";
 import { listRows } from "../helpers/variables";
 import type { MockCloud } from "../mock-cloud";
+import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
 import { z } from "zod";
 
 const SECRET = /^[0-9a-f]{64}$/;
