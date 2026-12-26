@@ -89,11 +89,11 @@
     "zod": "^3.25.0"
   },
   "devDependencies": {
-    "@antelopejs/core": "~1.26.0",
+    "@antelopejs/core": "~1.27.0",
     "@antelopejs/dms": "~0.32.0",
     "@antelopejs/dms-eslint-plugin": "~0.0.4",
-    "@antelopejs/dms-frontend": "~0.13.0",
-    "@antelopejs/tooling-configs": "~0.12.0",
+    "@antelopejs/dms-frontend": "~0.14.0",
+    "@antelopejs/tooling-configs": "~0.13.0",
     "@playwright/test": "~1.66.0",
     "@types/mocha": "^10",
     "@types/node": "^24.19.5",
@@ -113,7 +113,7 @@
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "@antelopejs/core": "~1.26.0"
+    "@antelopejs/core": "~1.27.0"
   },
   "engines": {
     "node": ">=24"
