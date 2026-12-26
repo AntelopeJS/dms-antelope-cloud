@@ -96,7 +96,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/api",
-        version: "~1.9.0",
+        version: "~1.10.0",
       },
       config: {
         servers: [{ protocol: "http", port: Number(process.env.PORT ?? 5010) }],
@@ -120,7 +120,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/nodemailer",
-        version: "^0.0.17",
+        version: "^0.1.0",
       },
       config: {
         host: process.env.SMTP_HOST ?? "127.0.0.1",

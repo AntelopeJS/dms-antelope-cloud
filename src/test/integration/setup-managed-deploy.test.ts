@@ -8,7 +8,6 @@ import {
   DASHBOARD_PORT,
   DEVELOPMENT_ENVIRONMENT,
   EMPTY_PRODUCTION,
-  PROJECT,
   productionRepository,
   steps,
   withEmptyProduction,
@@ -22,6 +21,7 @@ import {
   writeFiles,
 } from "../helpers/repository";
 import type { MockCloud } from "../mock-cloud";
+import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
 
 const BRANCH = "env/production";
 const PROMOTION = /^POST .*\/environments\/env-production\/promotion$/;

@@ -6,7 +6,6 @@ import {
   held,
   lacksOnThePlan,
   PRODUCTION,
-  PROJECT,
   steps,
   withEmptyProduction,
 } from "../helpers/managed-production";
@@ -17,7 +16,10 @@ import {
   waitForJob,
 } from "../helpers/publishing";
 import type { MockCloud } from "../mock-cloud";
-import { MOCK_MANAGED_TOKEN } from "../mock-cloud-managed";
+import {
+  MOCK_MANAGED_PROJECT_ID as PROJECT,
+  MOCK_MANAGED_TOKEN,
+} from "../mock-cloud-managed";
 
 const VOLUME_LIMIT = "cloud.errors.limits.volumes_per_workspace";
 const TIER_REFUSAL = "cloud.errors.settings.tier.storage";

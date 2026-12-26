@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import {
   bannerSchema,
-  PROJECT,
   withEmptyProduction,
 } from "../helpers/managed-production";
 import { insertModuleDocument } from "../helpers/mongo";
 import { readRoute } from "../helpers/pages";
+import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
 
 interface StoredFailureRow {
   readonly step: string;

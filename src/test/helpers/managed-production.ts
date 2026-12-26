@@ -3,7 +3,7 @@ import type { EnvironmentResource } from "@antelopejs/cloud-sdk";
 import { z } from "zod";
 import type { MockCloud } from "../mock-cloud";
 import {
-  MOCK_MANAGED_PROJECT_ID,
+  MOCK_MANAGED_PROJECT_ID as PROJECT,
   MOCK_MANAGED_TOKEN,
 } from "../mock-cloud-managed";
 import { DEFAULT_CATALOG } from "../mock-cloud-resources";
@@ -23,7 +23,6 @@ import {
   writeFiles,
 } from "./repository";
 
-export const PROJECT = MOCK_MANAGED_PROJECT_ID;
 export const API_PORT = 5010;
 export const DASHBOARD_PORT = 3000;
 export const DASHBOARD_DOCKERFILE = "frontend.Dockerfile";
