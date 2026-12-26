@@ -3,7 +3,12 @@ import { PROJECT_REFUSALS } from "../connection/actions";
 import { answerOf, answerText, callCloud } from "../connection/cloud";
 import { logDecision } from "../log";
 import type { ActiveConnection } from "../connection/current";
-import { callOrRefuse, refuseCloud } from "../connection/refusals";
+import {
+  callOrRefuse,
+  type CloudRefusals,
+  refuseCloud,
+} from "../connection/refusals";
+import { COPY_REFUSALS, createEnvironment } from "../environments/copy";
 import { defaultBranch } from "../environments/pipeline";
 import { convergeEnvironment } from "./converge";
 import type { RolloutItem } from "./items";
@@ -20,6 +25,10 @@ export type { RolloutItem, StorageItem } from "./items";
 const ENVIRONMENT_LIMIT = "cloud.errors.limits.environments_per_project";
 const ENVIRONMENT_NAME_TAKEN = "cloud.errors.project.environment_name_taken";
 const PRODUCTION = "production";
+const STAGE_REFUSALS: CloudRefusals = {
+  ...PROJECT_REFUSALS,
+  codes: COPY_REFUSALS,
+};
 
 type StageOutcome = Extract<RolloutItem, { step: "environment" }>["outcome"];
 
@@ -34,7 +43,7 @@ async function applyStage(
     return "existing";
   }
   const created = await callCloud(connection, (api) =>
-    api.environments.create(projectId, {
+    createEnvironment(api, projectId, {
       name,
       branch: defaultBranch(name),
       cloneFrom,
@@ -47,7 +56,7 @@ async function applyStage(
   if (created.kind === "refused" && created.code === ENVIRONMENT_NAME_TAKEN) {
     return "existing";
   }
-  throw await refuseCloud(connection._id, created, PROJECT_REFUSALS);
+  throw await refuseCloud(connection._id, created, STAGE_REFUSALS);
 }
 
 /** What the rollout did, in order, and the chosen stages the plan has no room for. */
@@ -205,7 +214,7 @@ function leftAsItIs({ address, dashboard, storage }: Expected): RolloutItem[] {
  * app on, or a dashboard AntelopeJS Cloud cannot run, the rest is done and
  * the reason is reported once. A plan that keeps the services of a project,
  * `fill` being `null`, creates each stage with the services of Production
- * and nothing else.
+ * and secrets of its own, and nothing else.
  */
 export async function applyRollout(
   connection: ActiveConnection,

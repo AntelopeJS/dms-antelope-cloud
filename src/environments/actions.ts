@@ -29,6 +29,10 @@ import { inPromotionTurn } from "../git/write-lock";
 import { LINKED_SERVICES_NOT_DEPLOYED } from "../setup/deploy";
 import { incompleteRefusal } from "../setup/guard";
 import { slugify } from "../slug";
+import {
+  COPY_REFUSALS,
+  createEnvironment as createCloudEnvironment,
+} from "./copy";
 import { followPromotion, isFollowing } from "./follower";
 import { defaultBranch, promotionRoute, promotionTarget } from "./pipeline";
 
@@ -54,6 +58,7 @@ const UNDER_WAY = new Set<EnvironmentDeployment["status"]>([
 const ENVIRONMENT_REFUSALS: CloudRefusals = {
   missing: UNKNOWN_ENVIRONMENT,
   codes: new Map([
+    ...COPY_REFUSALS,
     [
       "cloud.errors.limits.environments_per_project",
       conflict("environment_limit"),
@@ -290,7 +295,8 @@ export function parseNewEnvironment(
 
 /**
  * Creates an environment in the project, building `env/<name>` unless the
- * dialog names another branch, and copying the services of `cloneFrom`.
+ * dialog names another branch, and copying the services of `cloneFrom` with
+ * secrets of its own.
  */
 export async function createEnvironment(
   tenantId: string,
@@ -301,7 +307,7 @@ export async function createEnvironment(
   await callProject(
     project,
     (api, projectId) =>
-      api.environments.create(projectId, {
+      createCloudEnvironment(api, projectId, {
         name: input.name,
         branch: input.branch || defaultBranch(slugify(input.name)),
         cloneFrom: input.cloneFrom || null,

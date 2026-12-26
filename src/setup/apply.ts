@@ -231,7 +231,8 @@ async function inApplyTurn<T>(
  * builds, the databases its modules need, the app's connection to them and
  * the variables AntelopeJS Cloud decides, generated secrets included. A
  * project the plan links keeps the services and the network settings it has,
- * and each stage it adds starts with the services of Production.
+ * and each stage it adds starts with the services of Production and
+ * secrets of its own.
  * The project a connection AntelopeJS Cloud manages reaches is never created
  * or chosen here, and its repository is never linked: Cloud keeps that to the
  * workspace's members, so a project that builds another repository stops the

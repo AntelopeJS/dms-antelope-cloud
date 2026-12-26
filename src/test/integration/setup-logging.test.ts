@@ -22,6 +22,9 @@ const CHANNEL = "antelope-cloud";
 const SERVICES = `/api/cloud/projects/${PROJECT}/environments/env-production/services`;
 const RESOURCES = `/api/cloud/projects/${PROJECT}/environments/env-production/resource-plan/apply`;
 
+const FREE_TEXT =
+  "The value sk_live_mock_echoed is refused\n[WARN] POST /api/cloud/forged 200";
+
 const DEVELOPMENT_DATABASE: EnvironmentResource = {
   serviceId: "svc-env-development-mongodb",
   name: "mongodb",
@@ -101,6 +104,30 @@ describe("Logging of the plan and the apply of a managed project", () => {
         "apply production: resources failed, AntelopeJS Cloud answered 503 cloud.errors.resources.apply_in_progress",
       ),
       "the failed step",
+    );
+  });
+
+  it("logs a refusal in free text as its status alone, on one line", async () => {
+    cloud().failRequests({
+      when: (request) => request === `POST ${RESOURCES}`,
+      status: 422,
+      code: FREE_TEXT,
+    });
+
+    const lines = await logged(async () => {
+      await postTo("setup", "/apply");
+    });
+
+    assert.ok(lines.includes(`POST ${RESOURCES} 422`), "the refused call");
+    assert.ok(
+      lines.includes(
+        "apply production: resources failed, AntelopeJS Cloud answered 422 api_error",
+      ),
+      "the failed step",
+    );
+    assert.deepEqual(
+      lines.filter((line) => /sk_live|forged|\n/.test(line)),
+      [],
     );
   });
 
