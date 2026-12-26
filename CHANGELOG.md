@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.8.0
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.7.1...v0.8.0)
+
+### 🚀 Enhancements
+
+- Run on dms 0.33.0 and interface-dms 0.23.0 ([#180](https://github.com/AntelopeJS/dms-antelope-cloud/pull/180))
+
+### 🩹 Fixes
+
+- Keep connections, copied environments and log lines in step with their workspace ([#179](https://github.com/AntelopeJS/dms-antelope-cloud/pull/179))
+
+### 📖 Documentation
+
+- Merge the guide into five pages ([#176](https://github.com/AntelopeJS/dms-antelope-cloud/pull/176))
+
+### 🏡 Chore
+
+- **deps:** Run the playground and the tests on mongodb 1.10 ([#178](https://github.com/AntelopeJS/dms-antelope-cloud/pull/178))
+
+#### ⚠️ Breaking Changes
+
+- Run on dms 0.33.0 and interface-dms 0.23.0 ([#180](https://github.com/AntelopeJS/dms-antelope-cloud/pull/180))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.7.1
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.7.0...v0.7.1)
