@@ -37,7 +37,7 @@ modules: {
 }
 ```
 
-Use the version npm lists. [Installation](./docs/2.installation.md) also covers the git form.
+Use the version npm lists. [Install the module](./docs/1.introduction.md#install-the-module) also covers the git form.
 
 ## Quick start
 
@@ -75,12 +75,11 @@ The module also needs:
 
 ## Documentation
 
-- [Introduction](./docs/1.introduction.md): what the module adds, where it runs and where it keeps the token
-- [Installation](./docs/2.installation.md)
-- [Configuration](./docs/3.configuration.md)
-- Usage: [Overview](./docs/4.usage/1.overview.md), [Connection](./docs/4.usage/2.connection.md), [First-run setup](./docs/4.usage/3.first-run-setup.md), [Publishing](./docs/4.usage/4.publishing.md), [Environments](./docs/4.usage/5.environments.md), [Dashboard](./docs/4.usage/6.dashboard.md), [Resources](./docs/4.usage/7.resources.md), [Variables](./docs/4.usage/8.variables.md), [Deployments and logs](./docs/4.usage/9.deployments-and-logs.md)
+- [Introduction and install](./docs/1.introduction.md): what the module adds, where it runs, how to install it and its options
+- [First-run setup](./docs/2.first-run-setup.md): the six steps that put a project online, and the Connection page
+- [Publishing and environments](./docs/3.publishing.md): versions, promotions and what refuses them
+- [Resources, variables and logs](./docs/4.resources-and-variables.md): what an environment runs with, its deployments and the What's live widget
 - [Development environment](./docs/5.development-environment.md): the `managed` connection AntelopeJS Cloud gives a development environment
-- [Extending](./docs/6.extending.md): the What's live widget on another page
 
 The DMS site publishes the guide from [`docs/`](./docs).
 
