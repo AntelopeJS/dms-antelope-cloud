@@ -11,7 +11,7 @@ export const TEST_MODULE_SOURCES = {
   mongodb: {
     type: "package",
     package: "@antelopejs/mongodb",
-    version: "~1.9.4",
+    version: "~1.10.0",
   },
   postgres: {
     type: "package",
