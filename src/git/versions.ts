@@ -219,6 +219,7 @@ async function commitsBetween(
   const range = previous === null ? [commit] : [`${previous}..${commit}`];
   const output = await git(path, [
     "log",
+    "--no-show-signature",
     `--format=${COMMIT_FIELDS.join("%x00")}`,
     "-z",
     ...range,

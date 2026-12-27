@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { z } from "zod";
 import { callApi, ownerToken, readJson } from "../helpers/api";
@@ -252,6 +254,37 @@ describe("Version details", function () {
 
     const refused = [404, "This repository has published no such version."];
     assert.deepEqual(answers, [refused, refused]);
+  });
+});
+
+describe("Version details of a signed commit", function () {
+  this.timeout(TIMEOUT_MS);
+
+  it("names the commit by its id alone when git is set to show signatures", async () => {
+    repository = await newRepository();
+    const key = join(repository.path, ".git", "signing-key");
+    execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", key]);
+    for (const [name, value] of [
+      ["gpg.format", "ssh"],
+      ["user.signingKey", key],
+      ["commit.gpgSign", "true"],
+      ["log.showSignature", "true"],
+    ] as const) {
+      await git(repository.path, "config", name, value);
+    }
+    await writeFiles(repository.path, { "pages/orders.ts": "orders\n" });
+    await publishAndWait();
+
+    const { commits } = await readJson(
+      versionRoute(1, "/details"),
+      detailSchema,
+      await ownerToken(),
+    );
+
+    assert.deepEqual(
+      commits.map(({ sha }) => sha),
+      [await git(repository.path, "rev-parse", "HEAD")],
+    );
   });
 });
 
