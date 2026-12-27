@@ -31,10 +31,17 @@ function line(message: string, level = 'info') {
 	return { at: '2026-11-10T10:00:00.000Z', level, message, instance: 'web-1' }
 }
 
-async function mountViewer(environment: string) {
+async function mountViewer(
+	environment: string,
+	answer: { data: typeof SOURCES | null; error?: Error } = { data: SOURCES },
+) {
 	const requests: SseRequest[] = []
-	const sources = ref(SOURCES)
-	vi.stubGlobal('useApiData', () => ({ data: sources }))
+	const sources = ref(answer.data)
+	const error = ref(answer.error ?? null)
+	vi.stubGlobal('useApiData', () => ({ data: sources, error }))
+	vi.stubGlobal('useApiErrorPresenter', () => ({
+		resolveError: (failure: Error) => ({ message: failure.message }),
+	}))
 	vi.stubGlobal('useDmsRoute', () => ({ query: { environment } }))
 	vi.stubGlobal('useDmsRuntimeConfig', () => ({
 		public: { dms: { baseURL: 'http://api.test' } },
@@ -79,6 +86,44 @@ describe('AntelopeCloudLogViewer', () => {
 		await flushPromises()
 
 		expect(requests).toHaveLength(1)
+	})
+
+	it.each([
+		[
+			'the sources could not be read',
+			{ data: null, error: new Error('AntelopeJS Cloud did not answer.') },
+			'The environments could not be readAntelopeJS Cloud did not answer.',
+		],
+		[
+			'the project has no environment',
+			{ data: { environments: [] } },
+			'This project has no environment yetLogs show here once one runs a service.',
+		],
+		[
+			'the environment runs no service',
+			{
+				data: {
+					environments: [{ id: 'env-qa', name: 'qa', services: [] }],
+				},
+			},
+			'qa runs no service yetLogs show here once it runs one.',
+		],
+	])(
+		'says that %s, and does not wait for a line that cannot come',
+		async (_, answer, text) => {
+			const { wrapper, requests } = await mountViewer('env-qa', answer)
+
+			expect(wrapper.find('[data-testid="log-waiting"]').exists()).toBe(false)
+			expect(wrapper.find('[data-testid="log-notice"]').text()).toBe(text)
+			expect(requests).toHaveLength(0)
+		},
+	)
+
+	it('waits without a notice while the sources are on their way', async () => {
+		const { wrapper } = await mountViewer('env-production', { data: null })
+
+		expect(wrapper.find('[data-testid="log-waiting"]').exists()).toBe(true)
+		expect(wrapper.find('[data-testid="log-notice"]').exists()).toBe(false)
 	})
 
 	it('offers a service switch only for an environment that runs more than one service', async () => {

@@ -90,7 +90,7 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
     const project = await readCloud(access.connection, (api) =>
       api.readProject(access.projectId),
     );
-    if (project.kind !== "ok") return NO_SOURCES;
+    if (project.kind !== "ok") throw refuseRead(project);
     return {
       environments: project.value.environments.map(
         ({ id, name, services }) => ({
