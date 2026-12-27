@@ -6,7 +6,6 @@ import {
   type ProjectDeployment,
 } from "@antelopejs/cloud-sdk";
 import type {
-  CommitDeployment,
   Deployment,
   DeploymentDetail,
   DeploymentFailure,
@@ -20,7 +19,6 @@ import {
   BUILD_PHASES,
   type CloudStatus,
   isTerminal,
-  LIFECYCLE,
   type Phase,
   parseStatus,
   phaseOf,
@@ -249,6 +247,12 @@ async function routeRecords(
   return { records, cutShort: false };
 }
 
+function isRouteMissing(
+  error: unknown,
+): error is CloudApiError & { status: typeof HTTP_NOT_FOUND } {
+  return error instanceof CloudApiError && error.status === HTTP_NOT_FOUND;
+}
+
 async function readRecords(
   api: CloudApi,
   projectId: string,
@@ -258,9 +262,7 @@ async function readRecords(
   try {
     return await routeRecords(api, projectId);
   } catch (error) {
-    if (!(error instanceof CloudApiError) || error.status !== HTTP_NOT_FOUND) {
-      throw error;
-    }
+    if (!isRouteMissing(error)) throw error;
   }
   return {
     records: await composedRecords(api, environments, history),
@@ -336,6 +338,33 @@ export async function readDeployments(
     historyReader(api),
   );
   return withEnvironments(records, environments);
+}
+
+/**
+ * The {@link PAGE_SIZE} newest deployments of one environment, newest first,
+ * in one request. While the Cloud project route answers 404, composes them
+ * from that environment's services' histories, as {@link readDeployments} does.
+ */
+export async function readNewestDeployments(
+  api: CloudApi,
+  projectId: string,
+  environment: EnvironmentDetail,
+): Promise<Deployment[]> {
+  try {
+    const page = await api.projectDeployments.list(projectId, {
+      environmentId: environment.id,
+      limit: PAGE_SIZE,
+    });
+    return withEnvironments(page.deployments.map(fromRoute), [environment]);
+  } catch (error) {
+    if (!isRouteMissing(error)) throw error;
+  }
+  const composed = await composedRecords(
+    api,
+    [environment],
+    historyReader(api),
+  );
+  return withEnvironments(composed, [environment]);
 }
 
 function revisionOfDeployment(
@@ -415,7 +444,8 @@ function queuePositionOf(
 
 type CloudDeployment = Awaited<ReturnType<CloudApi["readDeployment"]>>;
 
-function failureOf(
+/** Why a failed or cancelled deployment stopped, and null in every other phase. */
+export function failureOf(
   phase: Phase,
   detail: CloudDeployment,
 ): DeploymentFailure | null {
@@ -510,53 +540,4 @@ export async function rollBack(
     moved.push(move.serviceName);
   }
   return { kind: "done", environmentName: plan.environmentName };
-}
-
-async function deploymentOfCommit(
-  api: CloudApi,
-  projectId: string,
-  environment: EnvironmentDetail,
-  commit: string,
-): Promise<{ id: string; phase: Phase } | null> {
-  const found = [environment.target, environment.serving].find(
-    (one) => one?.commit === commit,
-  );
-  if (found) {
-    const isServing = environment.serving?.id === found.id;
-    return {
-      id: found.id,
-      phase: phaseOf(parseStatus(found.status), isServing),
-    };
-  }
-  const deployments = await readDeployments(api, projectId);
-  const newest = deployments.find(
-    (one) => one.environment.id === environment.id && one.commit === commit,
-  );
-  return newest ? { id: newest.id, phase: newest.phase } : null;
-}
-
-/**
- * The deployment of `commit` on an environment: its target or serving one,
- * else the newest the project ran of it, a replaced or cancelled one
- * included. Null while the Cloud has run none.
- */
-export async function readCommitDeployment(
-  api: CloudApi,
-  projectId: string,
-  environment: EnvironmentDetail,
-  commit: string,
-): Promise<CommitDeployment | null> {
-  const found = await deploymentOfCommit(api, projectId, environment, commit);
-  if (!found) return null;
-  const { id, phase } = found;
-  if (LIFECYCLE[phase].step !== "reached") {
-    return { id, phase, reached: "queued", failure: null };
-  }
-  const detail = await api.readDeployment(id);
-  return {
-    id,
-    phase,
-    reached: reachedStep(detail.builds ?? []),
-    failure: failureOf(phase, detail),
-  };
 }

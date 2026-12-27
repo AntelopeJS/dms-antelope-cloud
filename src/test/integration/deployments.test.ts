@@ -24,6 +24,8 @@ const ROUTE_LIST = [
 
 const PROJECT_ROUTE = "GET /api/cloud/projects/prj-acme-shop/deployments";
 
+const ENVIRONMENTS_ROUTE = "GET /api/cloud/projects/prj-acme-shop/environments";
+
 const publishStepsSchema = z.object({
   state: z.string(),
   deploymentId: z.string().optional(),
@@ -72,6 +74,19 @@ function replacedStory(): MockDeployment[] {
       revisions: [],
     },
   ];
+}
+
+function newerPreviewHistory(count: number): MockDeployment[] {
+  return productionHistory(count).map((deployment) => ({
+    ...deployment,
+    id: `dep-preview-many-${deployment.number}`,
+    environmentId: "env-preview",
+    branch: "env/preview",
+    createdAt: new Date(
+      Date.UTC(2026, 10, 11, 0, deployment.number),
+    ).toISOString(),
+    revisions: [],
+  }));
 }
 
 function progressStreams(streams: readonly string[]): number {
@@ -354,6 +369,49 @@ describe("Deployments page gate and publish steps", () => {
     assert.deepEqual(
       [missing.state, missing.deploymentId],
       ["waiting", undefined],
+    );
+  });
+});
+
+describe("Publish steps of a commit the environment neither targets nor serves", () => {
+  const cloud = withMockCloud();
+
+  it("finds a commit's replaced deployment behind another environment's 150 newer ones, in one read of the environments and one of the deployments", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set([...replacedStory(), ...newerPreviewHistory(150)]);
+    const before = cloud().requests.length;
+
+    const cancelled = await readPublishSteps("production", "5");
+
+    assert.deepEqual(
+      [cancelled.state, cancelled.deploymentId],
+      ["following", "dep-production-5"],
+    );
+    const asked = cloud().requests.slice(before);
+    assert.deepEqual(
+      asked.filter((request) =>
+        [ENVIRONMENTS_ROUTE, PROJECT_ROUTE].includes(request),
+      ),
+      [ENVIRONMENTS_ROUTE, PROJECT_ROUTE],
+    );
+  });
+
+  it("waits for an unknown commit while the project route answers 404, reading the histories of the followed environment's services only", async () => {
+    await connectProject(cloud());
+    cloud().deployments.setProjectRoute(false);
+    const before = cloud().requests.length;
+
+    const unknown = await readPublishSteps("preview", "f");
+
+    assert.equal(unknown.state, "waiting");
+    const asked = cloud().requests.slice(before);
+    assert.deepEqual(
+      asked.filter((request) => request === ENVIRONMENTS_ROUTE),
+      [ENVIRONMENTS_ROUTE],
+    );
+    assert.deepEqual(
+      asked.filter((request) => request.includes("/services/")),
+      ["GET /api/cloud/services/svc-preview-web/deployments"],
     );
   });
 });
