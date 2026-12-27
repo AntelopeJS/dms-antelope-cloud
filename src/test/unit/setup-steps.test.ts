@@ -50,6 +50,7 @@ const APPLIED_TO = "prj-acme-shop";
 
 const READY: SetupFacts = {
   connection: CONNECTED,
+  revoked: false,
   project: NEW_PROJECT,
   repository: GITHUB,
   appliedTo: null,

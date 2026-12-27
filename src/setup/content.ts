@@ -351,7 +351,12 @@ export function stepBanner({
   steps,
 }: SetupState): BannerContent | null {
   const step = currentStep(steps);
-  if (step === "connect") return connectionBanner(facts.connection, undefined);
+  if (step === "connect") {
+    return connectionBanner(
+      facts.connection,
+      facts.revoked ? "revoked" : undefined,
+    );
+  }
   if (step === "project") return PROJECT_STEP;
   if (step === "repository" && facts.repositoryLink.kind === "differs") {
     return repositoryDiffersStep(
