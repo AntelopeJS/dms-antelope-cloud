@@ -78,8 +78,8 @@ export function tagAlreadyMade(tag: ReleaseTag): string {
 /** The detail of the push step: one tag and two branches. */
 export const PUSH_DETAIL = "tag + 2 branches";
 
-/** How long the push may run: a large first push over a slow link takes minutes. */
-const PUSH_TIMEOUT_MS = 15 * 60_000;
+/** How long a push may run: a large first push over a slow link takes minutes. */
+export const PUSH_TIMEOUT_MS = 15 * 60_000;
 
 const ATOMIC_FAILURE = "atomic push failed";
 const REFUSED_MARK = "!";

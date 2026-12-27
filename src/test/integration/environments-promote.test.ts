@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { mock } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import {
@@ -8,6 +10,8 @@ import {
 } from "@antelopejs/interface-dms/realtime";
 import { z } from "zod";
 import { PROJECT_TOPICS } from "../../connection/announce";
+import { moveEnvironmentBranch } from "../../git/promotion";
+import { commitId, environmentName } from "../../git/refs";
 import {
   eventually,
   postRoute,
@@ -16,6 +20,7 @@ import {
 } from "../helpers/connection";
 import { postTo, readRoute } from "../helpers/pages";
 import {
+  beforeOriginAnswers,
   git,
   newRepository,
   originBranch,
@@ -393,5 +398,38 @@ describe("Environments page creation and deletion", () => {
       (await readRows()).map(({ label }) => label),
       ["Staging", "Production"],
     );
+  });
+});
+
+/** How much faster the time limits of the promotion under test run out: a minute in 2 s. */
+const SPEED = 30;
+
+describe("Push of a promotion that takes more than a minute", function () {
+  this.timeout(20_000);
+
+  const accelerated = new AsyncLocalStorage<boolean>();
+
+  beforeEach(() => {
+    const { setTimeout: wait } = globalThis;
+    mock.method(globalThis, "setTimeout", (run: () => void, ms?: number) =>
+      wait(run, accelerated.getStore() ? (ms ?? 0) / SPEED : ms),
+    );
+  });
+
+  afterEach(() => mock.restoreAll());
+
+  it("moves the next stage's branch on origin", async () => {
+    const repository = await newRepository();
+    const { path } = repository;
+    const commit = commitId((await pushPipeline(path)).staging);
+    assert.ok(commit);
+    await beforeOriginAnswers(repository, "receive-pack", "sleep 3");
+
+    const move = await accelerated.run(true, () =>
+      moveEnvironmentBranch(path, environmentName("production"), commit),
+    );
+
+    assert.deepEqual(move, { kind: "pushed" });
+    assert.equal(await originBranch(path, PRODUCTION_BRANCH), commit);
   });
 });
