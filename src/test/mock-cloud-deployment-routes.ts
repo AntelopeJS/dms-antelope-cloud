@@ -14,7 +14,7 @@ import { type CloudEnvironment, projectOf } from "./mock-cloud-environments";
 import type { MockEvent } from "./mock-cloud-feed";
 
 /** The seconds a busy log read asks the reader to wait, in its `Retry-After`. */
-const BUSY_RETRY_AFTER_S = 30;
+const BUSY_RETRY_AFTER_S = 8;
 
 type Revision = MockDeployment["revisions"][number];
 

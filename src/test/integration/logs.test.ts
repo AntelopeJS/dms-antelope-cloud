@@ -138,7 +138,7 @@ describe("Logs page stream", () => {
         retry,
         statusSchema.parse(JSON.parse(data)),
       ]),
-      [["status", "30000", { status: "busy", retryMs: 30_000 }]],
+      [["status", "8000", { status: "busy", retryMs: 8_000 }]],
     );
   });
 
