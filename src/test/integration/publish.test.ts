@@ -393,6 +393,9 @@ describe("Publish requests", function () {
     ["environment", { ...PUBLISH_REQUEST, environment: "production" }],
     ["environment", { ...PUBLISH_REQUEST, environment: "Pre view" }],
     ["versionName", { ...PUBLISH_REQUEST, versionName: "two\nlines" }],
+    ["message", { ...PUBLISH_REQUEST, message: "a\0b" }],
+    ["versionName", { ...PUBLISH_REQUEST, versionName: "a\0b" }],
+    ["releaseNotes", { ...PUBLISH_REQUEST, releaseNotes: "a\0b" }],
   ] as const) {
     it(`refuses a request whose ${field} is ${JSON.stringify(body[field])}, writing nothing`, async () => {
       const answer = await requestPublish(body);
