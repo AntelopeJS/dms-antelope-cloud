@@ -19,7 +19,7 @@ import {
   serviceRolesOf,
 } from "../environments/roles";
 import { connectEnvironment } from "../resources/apply";
-import { writeDecided } from "../variables/decide";
+import { inVariablesTurn, writeDecided } from "../variables/decide";
 import {
   type Deployment,
   deployEnvironment,
@@ -312,7 +312,7 @@ export async function convergeEnvironment(
     run,
     "variables",
     {},
-    (api) => ensureVariables(api, run),
+    (api) => inVariablesTurn(projectId, () => ensureVariables(api, run)),
     (outcome) => [{ step: "variables", name, outcome }],
   );
   await step(

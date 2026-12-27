@@ -10,6 +10,7 @@ import {
   send,
   write,
 } from "./actions";
+import { inTurn } from "../turns";
 import { type DecidedPlan, type PlannedValue, secretGroupOf } from "./decided";
 import type { ProjectConfig } from "./project-config";
 import { readVariables, type VariablesRead } from "./read";
@@ -209,6 +210,19 @@ export async function renewSecrets(
 }
 
 /**
+ * Runs `run`, which reads what a project's environments lack and then writes
+ * it, once every such run on the project has ended: two that read together
+ * would each generate their own secrets, and the later write would replace
+ * the value the earlier run gave out.
+ */
+export function inVariablesTurn<T>(
+  projectId: string | null,
+  run: () => Promise<T>,
+): Promise<T> {
+  return inTurn(`variables ${projectId}`, run);
+}
+
+/**
  * Sets the values AntelopeJS Cloud can decide on an environment of the
  * project the tenant publishes: the addresses of its app and its dashboard,
  * the header AntelopeJS Cloud's gateway sets, and the secrets the project
@@ -224,6 +238,15 @@ export async function renewSecrets(
  * AntelopeJS Cloud refuses
  */
 export async function setDecided(
+  tenantId: string,
+  environment: string,
+): Promise<DecidedAnswer> {
+  const stored = await readConnection(tenantId);
+  const projectId = stored?.state === "connected" ? stored.projectId : null;
+  return inVariablesTurn(projectId, () => setMissing(tenantId, environment));
+}
+
+async function setMissing(
   tenantId: string,
   environment: string,
 ): Promise<DecidedAnswer> {
