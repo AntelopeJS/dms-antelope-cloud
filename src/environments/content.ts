@@ -234,9 +234,10 @@ function rowAddresses(
       canAddDashboard: false,
     };
   }
+  const address =
+    known.hasDashboard && known.hasOneApp ? known.app : environment.url;
   return {
-    address:
-      known.hasDashboard && known.hasOneApp ? known.app : environment.url,
+    address: address === known.dashboard ? null : address,
     dashboard: known.dashboard,
     canAddDashboard: hasDockerfile && !known.hasDashboard,
   };
