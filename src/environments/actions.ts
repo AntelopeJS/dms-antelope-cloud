@@ -319,7 +319,8 @@ export function parseNewEnvironment(
 /**
  * Creates an environment in the project, building `env/<name>` unless the
  * dialog names another branch, and copying the services of `cloneFrom` with
- * secrets of its own.
+ * secrets of its own. The tenant's open pages read the project again even
+ * after a refusal, which may leave the environment in the list.
  */
 export async function createEnvironment(
   tenantId: string,
@@ -327,17 +328,20 @@ export async function createEnvironment(
 ): Promise<void> {
   if (!input) throw refuse(ENVIRONMENT_NAME_REQUIRED);
   const project = await linkedProject(tenantId);
-  await callProject(
-    project,
-    (api, projectId) =>
-      createCloudEnvironment(api, projectId, {
-        name: input.name,
-        branch: input.branch || defaultBranch(slugify(input.name)),
-        cloneFrom: input.cloneFrom || null,
-      }),
-    ENVIRONMENT_REFUSALS,
-  );
-  await announceProject(tenantId);
+  try {
+    await callProject(
+      project,
+      (api, projectId) =>
+        createCloudEnvironment(api, projectId, {
+          name: input.name,
+          branch: input.branch || defaultBranch(slugify(input.name)),
+          cloneFrom: input.cloneFrom || null,
+        }),
+      ENVIRONMENT_REFUSALS,
+    );
+  } finally {
+    await announceProject(tenantId);
+  }
 }
 
 /** Deletes an environment of the project. AntelopeJS Cloud refuses a protected one. */

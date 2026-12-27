@@ -357,6 +357,31 @@ describe("Environments page creation and deletion", () => {
     );
   });
 
+  it("has open pages read the list again after a copy AntelopeJS Cloud did not confirm, which may be in it", async () => {
+    const announced: RealtimeMessage[] = [];
+    const unsubscribe = SubscribeMessage(PROJECT_TOPICS[1], (message) =>
+      announced.push(message),
+    );
+    cloud().failRequests({
+      when: (request) =>
+        request === `POST /api/cloud/projects/${PROJECT}/environments`,
+      status: 504,
+      code: null,
+    });
+
+    const refused = await postTo("environments", "/create", {
+      name: "QA",
+      cloneFrom: "env-production",
+    });
+    await eventually(
+      () => Promise.resolve(announced.length),
+      (count) => count > 0,
+    );
+    unsubscribe();
+
+    assert.deepEqual([refused.status, announced.length], [409, 1]);
+  });
+
   it("deletes an environment that is not protected", async () => {
     const remove = await postTo(
       "environments",
