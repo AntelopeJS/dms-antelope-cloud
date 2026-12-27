@@ -34,7 +34,7 @@ describe('ChangedFiles', () => {
 		const row = wrapper.find('li')
 		expect(row.find('span[title="Modified"]').text()).toBe('M')
 		expect(row.find('.text-dimmed').text()).toBe('pages/orders/')
-		expect(row.text()).toContain('list.ts')
+		expect(row.find('.text-highlighted').text()).toBe('pages/orders/list.ts')
 		expect(row.text()).toContain('+24')
 		expect(row.text()).toContain('−6')
 	})

@@ -133,7 +133,7 @@ const fileCountLabel = computed(
 							class="text-highlighted font-label min-w-0 truncate text-xs font-medium"
 						>
 							<span class="text-dimmed">{{ splitPath(file.path).dir }}</span>
-							{{ splitPath(file.path).base }}
+							<span>{{ splitPath(file.path).base }}</span>
 						</span>
 						<span
 							v-if="file.additions === null || file.deletions === null"
