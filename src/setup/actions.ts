@@ -29,7 +29,12 @@ import { slugify } from "../slug";
 import { readProjectConfig } from "../variables/project-config";
 import { logPlan } from "../log";
 import { type EnvironmentDeploy, plannedDeploy } from "./deploy";
-import { blocking, readEnvironment, readExpected } from "./lacks";
+import {
+  blocking,
+  MISSING_ENVIRONMENT,
+  readEnvironment,
+  readExpected,
+} from "./lacks";
 import { servicesPlanOf } from "./rollout";
 import {
   type RepositoryLink,
@@ -240,7 +245,11 @@ async function readRepositoryLink(
     : { kind: "differs", linked: linked.value };
 }
 
-/** What each environment the plan fills in the project `projectId` still lacks of what it puts there. */
+/**
+ * What each environment the plan fills in the project `projectId` still lacks
+ * of what it puts there. One the project does not have lacks itself, except a
+ * stage the workspace's plan refused.
+ */
 async function readLacks(
   stored: ActiveConnection,
   projectId: string,
@@ -249,16 +258,18 @@ async function readLacks(
 ): Promise<SetupLacks> {
   const expected = await readExpected(repository);
   const names = [PRODUCTION, ...(setup?.environments ?? [])];
+  const refused: readonly string[] = setup?.notOnPlan ?? [];
   const read = await readCloud(stored, async (api) => {
-    const environments = await api.environments.list(projectId);
-    return Promise.all(
-      environments
-        .filter(({ name }) => names.includes(name))
-        .map(async ({ id, name }) => ({
-          name,
-          reading: await readEnvironment(api, projectId, id, expected),
-        })),
-    );
+    const listed = await api.environments.list(projectId);
+    const readings = names.map(async (name) => {
+      const found = listed.find((environment) => environment.name === name);
+      if (!found && refused.includes(name)) return [];
+      const reading = found
+        ? await readEnvironment(api, projectId, found.id, expected)
+        : MISSING_ENVIRONMENT;
+      return [{ name, reading }];
+    });
+    return (await Promise.all(readings)).flat();
   });
   if (read.kind !== "ok") return { kind: "unread" };
   const deploys: EnvironmentDeploy[] = [];

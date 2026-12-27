@@ -161,6 +161,8 @@ function lackItem(
     detail,
   });
   switch (lack.kind) {
+    case "environment":
+      return row("environment", "Environment", "Missing");
     case "app":
       return row("app", "App", "To create", appDetail(address, storage));
     case "app_address":

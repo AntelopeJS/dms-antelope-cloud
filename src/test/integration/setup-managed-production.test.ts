@@ -318,6 +318,29 @@ describe("First-run setup of a managed project whose app and dashboard hold a se
   });
 });
 
+describe("First-run setup of a managed project that has no Production", () => {
+  const cloud = withEmptyProduction();
+
+  it("is not ready after an apply, which never creates Production, and says where to create it", async () => {
+    cloud().setEnvironments(PROJECT, [DEVELOPMENT_ENVIRONMENT]);
+
+    const { warning } = await apply();
+
+    assert.equal(
+      warning,
+      "Production does not exist in this project: create it on the Environments page.",
+    );
+    assert.deepEqual(await steps(), [
+      "Done",
+      "Done",
+      "Done",
+      "Now",
+      "Waiting",
+      "Waiting",
+    ]);
+  });
+});
+
 describe("First-run setup of a managed project whose Production is half applied or refused", () => {
   const cloud = withEmptyProduction();
 
