@@ -179,7 +179,7 @@ describe("Environments page promotion, followed until it serves or fails", () =>
     assert.deepEqual([announcements.length, later], [1, settled]);
   });
 
-  it("follows a Production that tracks no branch too, and stops at the first read that finds it serving the commit", async () => {
+  it("follows a Production that tracks no branch too, and stops at the first read after the promotion that finds it serving the commit", async () => {
     cloud().setEnvironments(PROJECT, pipeline(commits, null));
     await promoteStaging();
     listenToProjectPages();
@@ -187,7 +187,7 @@ describe("Environments page promotion, followed until it serves or fails", () =>
     await announcedOnce();
     const [settled, later] = await readsAfterSettling();
 
-    assert.deepEqual([announcements.length, settled, later], [1, 1, 1]);
+    assert.deepEqual([announcements.length, settled, later], [1, 2, 2]);
   });
 
   it("follows Production once when Staging is promoted twice", async () => {

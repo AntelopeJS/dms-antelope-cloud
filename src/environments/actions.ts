@@ -213,7 +213,9 @@ async function reachNextStage(
 ): Promise<PromotionAnswer> {
   const route = promotionRoute(to, environments);
   if (route.kind === "refused") throw refuse(conflict(route.refusal));
-  if (route.kind === "cloud") return deployThroughCloud(project, to.id, commit);
+  if (route.kind === "cloud") {
+    return inPromotionTurn(() => deployHeldCommit(project, to.id, commit));
+  }
   const { environment } = route;
   return inPromotionTurn(async () => {
     const move = await moveEnvironmentBranch(
@@ -235,8 +237,8 @@ async function reachNextStage(
  * it from AntelopeJS Cloud directly, unless a deployment of it is under way or
  * an earlier promotion pushed it and AntelopeJS Cloud has not started it yet.
  * What the next stage serves keeps the traffic until the new version passes
- * its health check. Promotions that push run one after the other, and none
- * while a publish runs.
+ * its health check. Promotions run one after the other, and none pushes while
+ * a publish runs.
  *
  * @throws The refusal of an environment that is the last stage, outside the
  * pipeline, or that serves no version a full commit id names; of a next stage
