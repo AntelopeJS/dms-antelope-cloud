@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { z } from "zod";
@@ -12,12 +13,12 @@ import {
   newRepository,
   pushFromAnotherClone,
   refObject,
-  REPOSITORY_AUTHOR,
   type TestRepository,
   writeFiles,
 } from "../helpers/repository";
 
 const TIMEOUT_MS = 30_000;
+const DETAILS_GIT_PROCESSES = 5;
 const LIST_PATH = pageRoutePath("/modules/antelope-cloud/versions", "/list");
 const OWNER = { name: "Test Owner", email: "owner@test.local" };
 
@@ -43,7 +44,7 @@ const listSchema = z.object({
   total: z.number(),
 });
 
-const detailSchema = versionSchema.extend({
+const detailSchema = versionSchema.strict().extend({
   releaseNotes: z.string(),
   previous: z
     .object({ number: z.number(), tag: z.string(), name: z.string() })
@@ -54,14 +55,6 @@ const detailSchema = versionSchema.extend({
       path: z.string(),
       additions: z.number().nullable(),
       deletions: z.number().nullable(),
-    }),
-  ),
-  commits: z.array(
-    z.object({
-      sha: z.string(),
-      subject: z.string(),
-      author: z.string(),
-      date: z.string(),
     }),
   ),
 });
@@ -156,7 +149,7 @@ describe("Version details", function () {
 
   beforeEach(publishTwoVersions);
 
-  it("details a version with its notes, the version before it, and the files and commits since that one", async () => {
+  it("details a version with its notes, the version before it, and the files changed since that one", async () => {
     const detail = await readJson(
       versionRoute(2, "/details"),
       detailSchema,
@@ -177,13 +170,6 @@ describe("Version details", function () {
       { kind: "modified", path: "pages/orders.ts", additions: 1, deletions: 0 },
       { kind: "added", path: "pages/quotes.ts", additions: 1, deletions: 0 },
     ]);
-    assert.deepEqual(
-      detail.commits.map(({ subject, author }) => [subject, author]),
-      [
-        ["Add quote request detail page", OWNER.name],
-        ["Add quotes to orders", REPOSITORY_AUTHOR.name],
-      ],
-    );
     assert.deepEqual(detail.environments, ["preview"]);
   });
 
@@ -201,10 +187,6 @@ describe("Version details", function () {
         ["added", "pages/legacy.ts"],
         ["added", "pages/orders.ts"],
       ],
-    );
-    assert.deepEqual(
-      detail.commits.map(({ sha }) => sha),
-      [first],
     );
   });
 
@@ -257,33 +239,35 @@ describe("Version details", function () {
   });
 });
 
-describe("Version details of a signed commit", function () {
+describe("Git processes of a version's details", function () {
   this.timeout(TIMEOUT_MS);
 
-  it("names the commit by its id alone when git is set to show signatures", async () => {
-    repository = await newRepository();
-    const key = join(repository.path, ".git", "signing-key");
-    execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", key]);
-    for (const [name, value] of [
-      ["gpg.format", "ssh"],
-      ["user.signingKey", key],
-      ["commit.gpgSign", "true"],
-      ["log.showSignature", "true"],
-    ] as const) {
-      await git(repository.path, "config", name, value);
-    }
-    await writeFiles(repository.path, { "pages/orders.ts": "orders\n" });
-    await publishAndWait();
+  let traces: string;
 
-    const { commits } = await readJson(
-      versionRoute(1, "/details"),
-      detailSchema,
-      await ownerToken(),
-    );
+  beforeEach(async () => {
+    await publishTwoVersions();
+    traces = await mkdtemp(join(tmpdir(), "antelope-cloud-traces-"));
+  });
 
-    assert.deepEqual(
-      commits.map(({ sha }) => sha),
-      [await git(repository.path, "rev-parse", "HEAD")],
+  afterEach(async () => {
+    delete process.env.GIT_TRACE2_EVENT;
+    await rm(traces, { recursive: true, force: true });
+  });
+
+  it("read no commit history once origin is listed", async () => {
+    const token = await ownerToken();
+    const path = versionRoute(2, "/details");
+    await callApi(path, token);
+
+    process.env.GIT_TRACE2_EVENT = traces;
+    const { status } = await callApi(path, token);
+    const processes = await readdir(traces);
+
+    assert.equal(status, 200);
+    assert.ok(processes.length > 0, "git wrote no trace");
+    assert.ok(
+      processes.length <= DETAILS_GIT_PROCESSES,
+      `${processes.length} git processes, over ${DETAILS_GIT_PROCESSES}`,
     );
   });
 });
@@ -353,12 +337,6 @@ describe("Versions after a refused push", function () {
         ["added", "elsewhere.txt"],
         ["added", "pages/quotes.ts"],
       ],
-    );
-    assert.deepEqual(
-      detail.commits
-        .map(({ subject }) => subject.replace(/^Merge branch .*/u, "Merge"))
-        .sort(),
-      ["Add quote request detail page", "Merge", "Pushed from another machine"],
     );
   });
 
