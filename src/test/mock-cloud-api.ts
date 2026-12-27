@@ -127,8 +127,8 @@ export interface MockState {
   variables: VariablesState;
   /** Every deployment of the environments, which decide what each serves and targets. */
   deployments: MockDeploymentState;
-  /** How many of the next Cloud API requests answer 502 once the mock acted on them. */
-  lostAnswers: number;
+  /** How many of the next Cloud API requests that `when` accepts answer 502 once the mock acted on them. */
+  lostAnswers: { count: number; when: (request: string) => boolean };
   /** Settles when held project creations go on, `undefined` while none are held. */
   heldCreations: Promise<void> | undefined;
   /** The slug of each held project creation. */
@@ -524,7 +524,8 @@ export function cloudReply(
       : { status: failure.status, text: JSON.stringify(failure.code) };
   }
   const reply = routeReply(state, method, request);
-  if (state.lostAnswers === 0) return reply;
-  state.lostAnswers -= 1;
+  const { count, when } = state.lostAnswers;
+  if (count === 0 || !when(`${method} ${request.path}`)) return reply;
+  state.lostAnswers = { count: count - 1, when };
   return LOST_ANSWER;
 }

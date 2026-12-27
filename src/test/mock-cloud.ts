@@ -169,9 +169,10 @@ export interface MockCloud extends MockResources {
   push(branch: string, commit: string): void;
   /**
    * Acts on each of the next `count` Cloud API requests, then answers it 502:
-   * answers lost on their way back.
+   * answers lost on their way back. With `when`, only the requests it says
+   * yes to, given their `"METHOD /path"`, count and lose their answer.
    */
-  loseAnswers(count: number): void;
+  loseAnswers(count: number, when?: (request: string) => boolean): void;
   /**
    * Holds each project creation it receives, unacted on, until the function
    * it returns releases them all.
@@ -259,7 +260,7 @@ function initialState(origin: string): MockState {
     resources: createResourcesState(),
     variables: defaultVariables(),
     deployments: createDeploymentState(),
-    lostAnswers: 0,
+    lostAnswers: { count: 0, when: () => true },
     heldCreations: undefined,
     heldSlugs: [],
     keyedCreations: new Map(),
@@ -458,8 +459,8 @@ function environmentMethods(
     push(branch, commit) {
       pushBranch(state, branch, commit);
     },
-    loseAnswers(count) {
-      state.lostAnswers = count;
+    loseAnswers(count, when = () => true) {
+      state.lostAnswers = { count, when };
     },
     holdProjectCreations() {
       return holdProjectCreations(state);

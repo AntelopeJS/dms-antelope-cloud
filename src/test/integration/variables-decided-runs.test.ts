@@ -56,4 +56,28 @@ describe("Variables page sets a secret two services share", () => {
     assert.ok(app);
     assert.equal(app, dashboard);
   });
+
+  for (const [service, key] of [
+    ["app", "/BOOTSTRAP_SECRET"],
+    ["dashboard", "/DMS_BOOTSTRAP_SECRET"],
+  ]) {
+    it(`on both when it runs again after the answer to the ${service}'s write was lost`, async () => {
+      cloud().loseAnswers(
+        1,
+        (request) => request.startsWith("PUT") && request.endsWith(key),
+      );
+
+      const lost = await postVariables(ACTION);
+      const left = shared();
+      const again = await postVariables(ACTION);
+
+      assert.deepEqual(
+        [lost.status, left, again.status],
+        [502, [undefined, undefined], 200],
+      );
+      const [app, dashboard] = shared();
+      assert.ok(app);
+      assert.equal(app, dashboard);
+    });
+  }
 });
