@@ -390,7 +390,6 @@ async function submit(): Promise<void> {
 	refusalMessage.value = null
 	refusalFix.value = null
 	isInterrupted.value = false
-	stopFollowing()
 	try {
 		const answer = await $authFetch<{ job: PublishJob }>(props.publishUrl, {
 			method: 'POST',
