@@ -81,7 +81,7 @@ The e2e run drives the mock over HTTP with these routes:
 | `POST /__mock/deployments/drop` | Ends every open stream as a network drop would; `{ "outage": true }` also answers 503 to log reads until `restore` |
 | `POST /__mock/deployments/restore` | Answers log reads again after an outage |
 | `POST /__mock/deployments/sleep` | Scales a service to zero or wakes it: `{ "serviceId": "…", "sleeping": true }` |
-| `POST /__mock/deployments/busy` | Answers the next log reads with 429 and `Retry-After: 30`: `{ "times": 1 }` |
+| `POST /__mock/deployments/busy` | Answers the next log reads with 429 and `Retry-After: 8`: `{ "times": 1 }` |
 | `POST /__mock/deployments/fail-rollbacks` | Answers a service's next rollbacks with 500: `{ "serviceId": "…", "times": 1 }` |
 | `POST /__mock/deployments/project-route` | Serves the project deployments route, or answers it with 404: `{ "available": false }` |
 | `POST /__mock/environments` | Sets a project's environments and replaces their deployments: `{ "projectId": "prj-acme-shop", "environments": [{ "id": "env-production", "name": "production", "serving": { "number": 2, "commit": "<sha>" }, "services": ["web"] }] }`. Each serves `serving` and targets `target`, `serving` unless it names another, such as `{ "number": 3, "commit": "<sha>", "status": "building" }`. Their services build from `acme/acme-shop` unless an environment names another `repository`, or `null` for none. A service is its name, or an object that also names its `dockerfilePath`, its `volume`, its `port`, whether it `isPublic`, and whether it is a `managed` database |

@@ -19,8 +19,8 @@ import {
 
 const PRODUCTION_LOGS =
   "/modules/antelope-cloud/logs?environment=env-production";
-/** Past the 30 s a busy log read asks the viewer to wait, as the mock's `Retry-After` says. */
-const AFTER_THE_BUSY_WAIT = { timeout: 45_000 };
+/** Past the 8 s a busy log read asks the viewer to wait, as the mock's `Retry-After` says. */
+const AFTER_THE_BUSY_WAIT = { timeout: 20_000 };
 
 /**
  * Starts as the Logs journeys do: the mock reset, the workspace connected to

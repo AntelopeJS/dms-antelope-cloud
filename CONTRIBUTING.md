@@ -97,7 +97,7 @@ To try the managed connection, also set `ANTELOPE_CLOUD_TOKEN=mock-managed-token
 
 Before the first `pnpm e2e`, install Chromium with `pnpm exec playwright install chromium`. The run takes free ports of its own, so it runs beside `pnpm dev` and `pnpm frontend:dev`. Only its mock cloud API listens on the fixed port 4010, so stop a mock you started there. The first run builds the dashboard, which takes a few minutes. A later run reuses that build from `~/.cache/dms-e2e/frontend` while its inputs are unchanged. Each journey records its checks and a screenshot of each step under `evidence/<feature>/<journey>/` of the run's folder, along with the run's logs. The run's folder is in `DMS_E2E_RUNS`, the system temp folder's `dms-e2e/` by default.
 
-CI picks the journeys by event. A pull request runs the `@smoke` journeys, or all of them once it carries the `ci:full` label. The merge queue, a manual dispatch and a push to `main` run all of them. Every run splits its journeys across two jobs with Playwright's `--shard`, and the nightly run merges the shards' reports.
+CI picks the journeys by event. A pull request runs the `@smoke` journeys, or all of them once it carries the `ci:full` label. The merge queue, a manual dispatch and a push to `main` run all of them. A pull request without that label splits its journeys across two jobs with Playwright's `--shard`, every other run across four. The kit cuts the shards by the seconds `e2e/test-weights.json` records per journey, and counts a journey the file does not name as the median. The nightly run merges the shards' reports.
 
 No test calls a real AntelopeJS Cloud. Point the module at the mock in `src/test/mock-cloud.ts`, and give the mock a route when a page needs a new cloud endpoint.
 
