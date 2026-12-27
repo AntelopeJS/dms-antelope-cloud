@@ -149,7 +149,8 @@ function refusalOf(answer: Exclude<ApplyAnswer, { kind: "applied" }>): Refusal {
  * apps are then connected to its databases, those it ran before included:
  * each gets the variable the project's `envOverrides` feed the module's
  * address from, following the connection variable the database publishes.
- * The tenant's open Resources pages then read again.
+ * The tenant's open Resources pages then read again, even after a refusal,
+ * which may come once the databases exist.
  *
  * @throws The refusal to answer with, as an `HTTPResult` whose message is an
  * i18n key the dashboard translates.
@@ -175,11 +176,11 @@ export async function applyResources(
       ? tryConnect(api, projectId, environment, config)
       : applied;
   });
+  await announceResources(tenantId);
   if (outcome.kind === "revoked") await announce(tenantId);
   if (outcome.kind === "missing") throw refuse(APPLY_REFUSALS.missing);
   if (outcome.kind !== "ok") {
     throw refuse(cloudRefusal(outcome, APPLY_REFUSALS));
   }
-  await announceResources(tenantId);
   if (outcome.value.kind !== "applied") throw refuse(refusalOf(outcome.value));
 }

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { type CloudApi, CloudApiError } from "@antelopejs/cloud-sdk";
 import { HTTPResult } from "@antelopejs/interface-api";
+import { announce } from "../connection/announce";
 import { readConnection } from "../connection/current";
 import {
   failedReadRefusal,
@@ -214,7 +215,8 @@ export async function renewSecrets(
  * owns, generated here and sent as secrets. The plan is computed from a new
  * read, so a variable a service holds by then is left as it is. A generated
  * secret is never logged nor stored, and none is answered but the setup
- * token, once.
+ * token, once. When a write is refused, the tenant's open pages read again,
+ * to show the values set before it.
  *
  * @param environment The environment, by id or by name
  * @throws The refusal of a tenant without a project, of an environment the
@@ -244,6 +246,9 @@ export async function setDecided(
     );
     written.push(...writes.written);
     return writes.outcome;
+  }).catch(async (error: unknown) => {
+    await announce(tenantId);
+    throw error;
   });
   const token = written.find(
     ({ planned }) => planned.content.kind === "setup_token",
