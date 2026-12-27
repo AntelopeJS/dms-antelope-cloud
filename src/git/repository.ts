@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { access, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
-import { git, lastLine, redactCredentials, runGit } from "./command";
+import { firstErrorLine, git, redactCredentials, runGit } from "./command";
 import { notARepository, type Refusal } from "./refusal";
 import { branchOfRef, environmentOfBranch, releaseNumber } from "./refs";
 
@@ -210,7 +210,7 @@ async function listOrigin(
     return {
       kind: "unreachable",
       url: redactCredentials(url),
-      reason: redactCredentials(lastLine(listing.stderr)),
+      reason: redactCredentials(firstErrorLine(listing.stderr)),
     };
   }
   return {
@@ -353,7 +353,7 @@ export async function readWorkTree(path: string): Promise<WorkTreeRead> {
   const [, hash, index, mergeHead, top, head] =
     WORK_TREE_OUTPUT.exec(stdout) ?? [];
   if (!index || !mergeHead || !top) {
-    const reason = lastLine(stderr) || "git did not answer";
+    const reason = firstErrorLine(stderr) || "git did not answer";
     return { kind: "refused", refusal: notARepository(path, reason) };
   }
   const [root, folder] = await Promise.all([realpath(top), realpath(path)]);

@@ -16,6 +16,7 @@ import {
   redactCredentials,
   runGit,
 } from "../../git/command";
+import { stepFailure } from "../../git/publish-steps";
 
 const SLEEP_ALIAS = ["-c", "alias.wait=!sleep 1", "wait"];
 
@@ -169,6 +170,29 @@ describe("a git call past its time limit", () => {
 
     assert.equal(output.exitCode, -1);
     await assert.rejects(access(join(folder, ".git", "index.lock")));
+  });
+
+  it("reports the time limit, not what a hook printed before it", async () => {
+    await writeFile(
+      join(folder, ".git", "hooks", "pre-commit"),
+      "#!/bin/sh\necho 'Running checks'\nsleep 5\n",
+    );
+
+    const output = await runGit(folder, ["commit", "-m", "Slow hook"], {
+      env: {
+        GIT_AUTHOR_NAME: "Test",
+        GIT_AUTHOR_EMAIL: "test@example.test",
+        GIT_COMMITTER_NAME: "Test",
+        GIT_COMMITTER_EMAIL: "test@example.test",
+      },
+      timeoutMs: 500,
+    });
+
+    assert.match(output.stderr, /Running checks/u);
+    assert.equal(
+      stepFailure("commit", output),
+      "The commit failed: git did not finish within 0.5 s",
+    );
   });
 });
 

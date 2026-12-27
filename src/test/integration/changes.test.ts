@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { dirname } from "node:path";
+import { chmod, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import {
   PUBLISH_REQUEST,
   publishAndWait,
@@ -341,5 +342,50 @@ describe("Publish refusals", function () {
 
     await expectRefused("nothing_to_publish");
     assert.deepEqual((await readSummary()).files, []);
+  });
+});
+
+describe("Publish refusals that repeat why git failed", function () {
+  this.timeout(TIMEOUT_MS);
+
+  let path: string;
+
+  beforeEach(async () => {
+    ({ path } = await newRepository());
+    await writeFiles(path, { "a.txt": "a\n" });
+  });
+
+  it("says that origin refused the ssh key, not git's closing advice or ssh's warning", async () => {
+    const ssh = join(path, ".git", "fake-ssh");
+    await writeFile(
+      ssh,
+      `#!/bin/sh
+echo "Warning: Permanently added 'git.example.test' to the list of known hosts." >&2
+echo "git@git.example.test: Permission denied (publickey)." >&2
+exit 255
+`,
+    );
+    await chmod(ssh, 0o755);
+    await git(path, "config", "core.sshCommand", ssh);
+    const url = "git@git.example.test:acme/shop.git";
+    await git(path, "remote", "set-url", "origin", url);
+
+    const { refusal } = await readSummary();
+
+    assert.equal(
+      refusal?.message,
+      `origin (${url}) did not answer: git@git.example.test: Permission denied (publickey).`,
+    );
+  });
+
+  it("says that another user owns the folder, not the command git suggests", async () => {
+    process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER = "1";
+    try {
+      const { refusal } = await readSummary();
+
+      assert.match(refusal?.message ?? "", /detected dubious ownership/u);
+    } finally {
+      delete process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER;
+    }
   });
 });

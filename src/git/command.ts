@@ -27,6 +27,7 @@ export interface GitOutput {
   /** The exit code; `-1` when git could not start, timed out or printed too much. */
   readonly exitCode: number;
   readonly stdout: string;
+  /** What git printed on standard error, after the reason when `exitCode` is `-1`. */
   readonly stderr: string;
 }
 
@@ -46,7 +47,7 @@ export class GitError extends Error {
   ) {
     super(
       redactCredentials(
-        `git ${args[0] ?? ""} failed: ${lastLine(output.stderr) || `exit code ${output.exitCode}`}`,
+        `git ${args[0] ?? ""} failed: ${firstErrorLine(output.stderr) || `exit code ${output.exitCode}`}`,
       ),
     );
     this.name = "GitError";
@@ -66,27 +67,18 @@ export function commandLine(args: readonly string[]): string {
   return redactCredentials(["git", ...words].join(" "));
 }
 
-/** The last non-empty line of a text, trimmed. */
-export function lastLine(text: string): string {
-  const lines = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  return lines.pop() ?? "";
-}
-
 const ERROR_PREFIX = /^(?:error|fatal):\s*/u;
-const HINT_PREFIX = "hint:";
+const NOTE_PREFIX = /^(?:hint|warning):/iu;
 
 /**
- * The first line git printed that is not a hint, without its `error:` or
+ * The first line git printed that is no hint or warning, without its `error:` or
  * `fatal:` prefix: `tag 'release/v1' already exists`. Empty when there is none.
  */
 export function firstErrorLine(text: string): string {
   const line = text
     .split("\n")
     .map((entry) => entry.trim())
-    .find((entry) => entry !== "" && !entry.startsWith(HINT_PREFIX));
+    .find((entry) => entry !== "" && !NOTE_PREFIX.test(entry));
   return line?.replace(ERROR_PREFIX, "") ?? "";
 }
 
@@ -226,7 +218,7 @@ export function runGit(
           : {
               exitCode: -1,
               stdout: stdout(),
-              stderr: `${stderr()}${failure ?? "git ended without an exit code"}`,
+              stderr: `${failure ?? "git ended without an exit code"}\n${stderr()}`,
             },
       );
     };
