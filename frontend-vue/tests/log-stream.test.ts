@@ -60,6 +60,7 @@ function follower(open: (request: SseRequest) => { close(): void }) {
 			waits.push(ms)
 			return Promise.resolve()
 		},
+		renewSession: () => Promise.resolve(false),
 		random: () => 0,
 	})
 	return { actions, waits, stop, state: () => state }

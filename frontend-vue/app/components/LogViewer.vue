@@ -62,6 +62,7 @@ const LEVELS: readonly { readonly id: LevelFilter; readonly label: string }[] =
 
 const { data: sources, error } = useApiData<LogSources>(() => props.sourcesUrl)
 const { resolveError } = useApiErrorPresenter()
+const { refreshSession, redirectToAuth } = useSessionRecovery()
 const route = useDmsRoute()
 const baseUrl = useDmsRuntimeConfig().public.dms.baseURL
 
@@ -194,6 +195,12 @@ function wait(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+async function renewSession(): Promise<boolean> {
+	const renewed = await refreshSession()
+	if (!renewed) await redirectToAuth()
+	return renewed
+}
+
 function start(): void {
 	stop?.()
 	stop = null
@@ -209,6 +216,7 @@ function start(): void {
 		dispatch,
 		cursor: () => state.value.cursor,
 		wait,
+		renewSession,
 	})
 }
 

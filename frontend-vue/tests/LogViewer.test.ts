@@ -43,6 +43,11 @@ async function mountViewer(
 	vi.stubGlobal('useApiErrorPresenter', () => ({
 		resolveError: (failure: Error) => ({ message: failure.message }),
 	}))
+	const session = {
+		refreshSession: vi.fn().mockResolvedValue(true),
+		redirectToAuth: vi.fn().mockResolvedValue(undefined),
+	}
+	vi.stubGlobal('useSessionRecovery', () => session)
 	vi.stubGlobal('useDmsRoute', () => ({ query: { environment } }))
 	vi.stubGlobal('useDmsRuntimeConfig', () => ({
 		public: { dms: { baseURL: 'http://api.test' } },
@@ -53,7 +58,7 @@ async function mountViewer(
 	})
 	const wrapper = mount(LogViewer, { props: PROPS })
 	await flushPromises()
-	return { wrapper, requests, sources }
+	return { wrapper, requests, sources, session }
 }
 
 function lines(wrapper: Awaited<ReturnType<typeof mountViewer>>['wrapper']) {
@@ -176,6 +181,38 @@ describe('AntelopeCloudLogViewer', () => {
 
 		expect(requests).toHaveLength(5)
 		expect(named).toEqual(opened)
+	})
+
+	it('resumes after the last line once the DMS session that ran out is renewed', async () => {
+		vi.useFakeTimers()
+		const { wrapper, requests } = await mountViewer('env-production')
+
+		requests[0]?.onEvent('line', line('Listening'), '7')
+		requests[0]?.onError?.({ status: 401 })
+		requests[0]?.onClose?.('error')
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(250)
+
+		expect(requests).toHaveLength(2)
+		expect(requests[1]?.url).toContain('&after=7')
+		expect(wrapper.find('[data-testid="log-notice"] b').text()).toBe(
+			'Reconnecting…',
+		)
+	})
+
+	it('goes to the sign-in of the DMS when its session cannot be renewed, and does not say AntelopeJS Cloud refused', async () => {
+		vi.useFakeTimers()
+		const { wrapper, requests, session } = await mountViewer('env-production')
+		session.refreshSession.mockResolvedValue(false)
+
+		requests[0]?.onError?.({ status: 401 })
+		requests[0]?.onClose?.('error')
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(60_000)
+
+		expect(session.redirectToAuth).toHaveBeenCalledOnce()
+		expect(wrapper.find('[data-testid="log-notice"]').exists()).toBe(false)
+		expect(requests).toHaveLength(1)
 	})
 
 	it('says the environment is sleeping', async () => {
