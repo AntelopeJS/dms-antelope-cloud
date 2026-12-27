@@ -17,15 +17,18 @@ export const heldSchema = z.object({
  * What the services of the mock hold, by service name: each variable's
  * name, and its value.
  *
+ * @param {string} [environmentId] The environment whose services to read, every one's when left out
  * @returns {Promise<Record<"app" | "dashboard", Map<string, string>>>}
  */
-export async function heldByService() {
+export async function heldByService(environmentId = "") {
   const { variables } = heldSchema.parse(await mockState("variables"));
   /** @param {string} name */
   const of = (name) =>
     new Map(
       variables.flatMap(({ serviceId, key, value }) =>
-        serviceId.endsWith(`-${name}`) ? [[key, value ?? ""]] : [],
+        serviceId.endsWith(`${environmentId}-${name}`)
+          ? [[key, value ?? ""]]
+          : [],
       ),
     );
   return { app: of("app"), dashboard: of("dashboard") };

@@ -244,12 +244,13 @@ async function expectProductionVariables(page) {
   await openPage(page, "Variables");
   await page.getByRole("link", { name: /^production/ }).click();
   await expect(page.getByText(/ANTELOPE_CLOUD_/)).toHaveCount(0);
-  const held = await heldByService();
+  const held = await heldByService(PRODUCTION_ID);
   for (const keys of [held.app.keys(), held.dashboard.keys()]) {
     expect(
       [...keys].filter((key) => key.startsWith("ANTELOPE_CLOUD_")),
     ).toEqual([]);
   }
+  expect(STARTER_NEEDS.app.filter((key) => !held.app.has(key))).toEqual([]);
   expect(
     STARTER_NEEDS.dashboard.filter((key) => !held.dashboard.has(key)),
   ).toEqual([]);
@@ -340,7 +341,7 @@ export const journeys = [
             await mock("volumes/refuse", { code: null });
             await applyFrom(page, "Apply again");
             await expectReady(ctx, page);
-            const held = await heldByService();
+            const held = await heldByService(PRODUCTION_ID);
             expect(held.app.get("FILE_STORAGE_PATH")).toBe(MOUNT_PATH);
           },
         );
