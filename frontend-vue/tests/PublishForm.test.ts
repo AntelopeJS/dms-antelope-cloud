@@ -218,6 +218,21 @@ describe('PublishForm', () => {
 		expect(wrapper.find('form').exists()).toBe(false)
 	})
 
+	it('says the form could not be loaded when the first read of the changes fails', () => {
+		installDms({ error: new Error('502') })
+		const wrapper = mount(PublishForm, { props: PROPS })
+		expect(wrapper.find('[data-testid="publish-unread"]').text()).toBe(
+			'Could not load the publish form. Reload the page to try again.',
+		)
+	})
+
+	it('keeps the form when a later read of the changes fails', () => {
+		installDms({ data: summary(), error: new Error('502') })
+		const wrapper = mount(PublishForm, { props: PROPS })
+		expect(form(wrapper).message.exists()).toBe(true)
+		expect(wrapper.find('[data-testid="publish-unread"]').exists()).toBe(false)
+	})
+
 	it('opens the dialog on 202, reads the status every 750 ms while it runs, and refreshes the page when it succeeds', async () => {
 		installDms({ data: summary() })
 		const running = job({

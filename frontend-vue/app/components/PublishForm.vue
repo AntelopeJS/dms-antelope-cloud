@@ -74,10 +74,13 @@ interface CloudFollow {
 }
 
 const { $authFetch } = useAuthFetch()
-const { data: summary, refresh: refreshSummary } =
-	useApiData<ChangesSummary | null>(() => props.summaryUrl, {
-		default: () => null,
-	})
+const {
+	data: summary,
+	error: summaryError,
+	refresh: refreshSummary,
+} = useApiData<ChangesSummary | null>(() => props.summaryUrl, {
+	default: () => null,
+})
 
 const message = ref('')
 const versionName = ref('')
@@ -542,6 +545,14 @@ async function submit(): Promise<void> {
 				/>
 			</div>
 		</form>
+		<UAlert
+			v-else-if="summaryError"
+			color="error"
+			variant="subtle"
+			icon="i-ph-warning-circle-light"
+			title="Could not load the publish form. Reload the page to try again."
+			data-testid="publish-unread"
+		/>
 
 		<UButton
 			v-if="job && !isDialogOpen"
