@@ -45,6 +45,16 @@ function developmentWrites(cloud: MockCloud): string[] {
   );
 }
 
+const rowsSchema = z.object({
+  items: z.array(z.object({ id: z.string(), value: z.string() })),
+});
+
+/** What the plan says it does with Production. */
+async function productionRow(): Promise<string | undefined> {
+  const { items } = await readRoute("setup", "/plan", rowsSchema);
+  return items.find(({ id }) => id === "production")?.value;
+}
+
 const EXPECTED_LACKS: [string, string][] = [
   ["Production · App", "To create"],
   ["Production · Dashboard", "To create"],
@@ -92,6 +102,7 @@ describe("First-run setup of a managed project whose Production is empty", () =>
 
   it("plans the app with its volume, the dashboard, the database and every variable Production lacks, and nothing of Development", async () => {
     assert.deepEqual(await lacksOnThePlan(), EXPECTED_LACKS);
+    assert.equal(await productionRow(), "Gets what it lacks");
   });
 
   it("applies all of it to Production in an order that lets each part start, wires it, and leaves Development alone", async () => {
@@ -129,6 +140,7 @@ describe("First-run setup of a managed project whose Production is empty", () =>
     );
     assert.deepEqual(developmentWrites(cloud()), []);
     assert.deepEqual(await lacksOnThePlan(), []);
+    assert.equal(await productionRow(), "Kept as it is");
   });
 
   it("gives the app and the dashboard the same generated secrets where they must share one", async () => {

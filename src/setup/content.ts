@@ -26,13 +26,14 @@ import {
 } from "./progress-content";
 import {
   currentStep,
+  type SetupFacts,
   type SetupState,
   type SetupStep,
   type StepStatus,
 } from "./steps";
 import { servicesPlanOf } from "./rollout";
 import { type AppStorage, notesOf, plannedNotes, storageItem } from "./storage";
-import type { ExtraStage } from "./store";
+import type { ExtraStage, StoredSetup } from "./store";
 
 /** The routes of the First-run setup page, relative to it. */
 export const SETUP_ROUTES = {
@@ -168,8 +169,18 @@ function repositoryNotVisibleStep(repository: string): BannerContent {
   };
 }
 
-function notOnPlanText(stages: readonly string[]): string {
-  return `${stages.map(environmentLabel).join(" and ")} ${stages.length === 1 ? "is" : "are"} not on your plan: it includes no more environments. Production receives publishes directly.`;
+/**
+ * That the plan of the workspace has no room for the stages `notOnPlan`, among
+ * the `chosen` ones. Production receives publishes only when no stage exists.
+ */
+function notOnPlanText(
+  notOnPlan: readonly string[],
+  chosen: readonly string[],
+): string {
+  const refusal = `${notOnPlan.map(environmentLabel).join(" and ")} ${notOnPlan.length === 1 ? "is" : "are"} not on your plan: it includes no more environments.`;
+  return notOnPlan.length === chosen.length
+    ? `${refusal} Production receives publishes directly.`
+    : refusal;
 }
 
 /** Why the app of a planned project gets no address. */
@@ -199,6 +210,9 @@ function dashboardNote(port: number): string {
 
 /** What an applied plan could not give the project it created. */
 interface Unreached {
+  /** The stages the plan of the workspace has no room for, among the `chosen` ones. */
+  readonly notOnPlan: readonly string[];
+  readonly chosen: readonly string[];
   /** Why the app has no address, `undefined` when it has one or the plan gives none. */
   readonly unopened?: Unopened;
   /** The port the dashboard's Dockerfile exposes, which AntelopeJS Cloud runs no service on. */
@@ -212,12 +226,15 @@ interface Unreached {
  * room for, why the app has no address, and why the dashboard was not
  * created. `undefined` when it left nothing out.
  */
-function leftOut(
-  notOnPlan: readonly string[],
-  { unopened, dashboardPort, storageNotes = [] }: Unreached,
-): string | undefined {
+function leftOut({
+  notOnPlan,
+  chosen,
+  unopened,
+  dashboardPort,
+  storageNotes = [],
+}: Unreached): string | undefined {
   const notes = [
-    ...(notOnPlan.length === 0 ? [] : [notOnPlanText(notOnPlan)]),
+    ...(notOnPlan.length === 0 ? [] : [notOnPlanText(notOnPlan, chosen)]),
     ...(unopened === undefined ? [] : [UNOPENED[unopened].note]),
     ...(dashboardPort === undefined ? [] : [dashboardNote(dashboardPort)]),
     ...storageNotes,
@@ -235,7 +252,11 @@ interface Planned {
   readonly storage: AppStorage | null;
 }
 
-function unreachedOf({ address, dashboard, storage }: Planned): Unreached {
+function unreachedOf({
+  address,
+  dashboard,
+  storage,
+}: Planned): Omit<Unreached, "notOnPlan" | "chosen"> {
   return {
     unopened:
       address === null || address.kind === "public" ? undefined : address.kind,
@@ -244,6 +265,8 @@ function unreachedOf({ address, dashboard, storage }: Planned): Unreached {
     storageNotes: plannedNotes(storage),
   };
 }
+
+const PRODUCTION = "production";
 
 const PUBLISH_NEXT =
   "Applying the plan publishes no version: publish one from Unpublished changes, then promote it from the Environments page.";
@@ -259,14 +282,19 @@ function readyText({ address, dashboard }: Planned): string {
 
 function doneStep(
   slug: string,
-  notOnPlan: readonly ExtraStage[],
+  setup: Pick<StoredSetup, "environments" | "notOnPlan"> | undefined,
   planned: Planned,
 ): BannerContent {
+  const left = leftOut({
+    notOnPlan: setup?.notOnPlan ?? [],
+    chosen: setup?.environments ?? [],
+    ...unreachedOf(planned),
+  });
   return {
     tone: "success",
     icon: "i-ph-check-circle",
     title: `${slug} is ready on AntelopeJS Cloud`,
-    description: leftOut(notOnPlan, unreachedOf(planned)) ?? readyText(planned),
+    description: left ?? readyText(planned),
     actions: [{ label: "Open Overview", to: modulePageSlug("overview") }],
   };
 }
@@ -282,10 +310,12 @@ export interface ApplyAnswer {
  * gives the app no address or creates no dashboard.
  */
 export function applyAnswer(checklist: ApplyItem[]): ApplyAnswer {
-  const notOnPlan = checklist.flatMap((item) =>
-    item.step === "environment" && item.outcome === "not_on_plan"
-      ? [item.name]
-      : [],
+  const stages = checklist.flatMap((item) =>
+    item.step === "environment" && item.name !== PRODUCTION ? [item] : [],
+  );
+  const chosen = stages.map(({ name }) => name);
+  const notOnPlan = stages.flatMap(({ name, outcome }) =>
+    outcome === "not_on_plan" ? [name] : [],
   );
   const [unopened] = checklist.flatMap((item) =>
     item.step === "address" &&
@@ -313,7 +343,7 @@ export function applyAnswer(checklist: ApplyItem[]): ApplyAnswer {
     ...failuresOf(checklist).map(failureText),
     ...(lacking.length === 0 ? [] : [lacksText(lacking)]),
     ...unconfirmed,
-    leftOut(notOnPlan, { unopened, dashboardPort, storageNotes }),
+    leftOut({ notOnPlan, chosen, unopened, dashboardPort, storageNotes }),
   ].filter((note) => note !== undefined);
   return notes.length === 0
     ? { checklist }
@@ -372,11 +402,7 @@ export function stepBanner({
       : (unfinishedStep(facts, setup, UNFINISHED_ACTIONS) ?? PLAN_STEP);
   }
   if (step === "done" && facts.project) {
-    return doneStep(
-      facts.project.slug,
-      setup?.notOnPlan ?? [],
-      plannedOf({ facts, setup }),
-    );
+    return doneStep(facts.project.slug, setup, plannedOf({ facts, setup }));
   }
   return null;
 }
@@ -457,6 +483,20 @@ const FILL_ITEM: KeyValueListItem = {
     "The databases the project's modules need, the app's connection to them, and the variables AntelopeJS Cloud decides, generated secrets included.",
 };
 
+/** What the plan does with Production, as its row says. */
+function productionText({
+  project,
+  lacks,
+}: Pick<SetupFacts, "project" | "lacks">): string {
+  if (project?.isNew) return "Created with the project";
+  const isFilled =
+    lacks.kind === "read" &&
+    lacks.environments.some(
+      ({ name, lacks: found }) => name === PRODUCTION && found.length > 0,
+    );
+  return isFilled ? "Gets what it lacks" : "Kept as it is";
+}
+
 /** What applying the plan creates or links on AntelopeJS Cloud, in order. */
 export function planItems(state: SetupState): KeyValueListItem[] {
   const { facts, setup } = state;
@@ -478,7 +518,7 @@ export function planItems(state: SetupState): KeyValueListItem[] {
     {
       id: "production",
       label: "Production",
-      value: project.isNew ? "Created with the project" : "Kept as it is",
+      value: productionText(facts),
       detail: "Protected. Receives the versions you promote.",
     },
     ...(setup?.environments ?? []).map((stage) =>

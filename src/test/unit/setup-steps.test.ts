@@ -226,6 +226,32 @@ describe("first-run setup steps", () => {
     assert.equal(connect.summary, "Acme");
   });
 
+  it("says what the apply does for each kind of project", () => {
+    const applyOf = (facts: SetupFacts) => setupSteps(facts)[4].summary;
+    const existing = { ...NEW_PROJECT, isNew: false };
+
+    assert.deepEqual(
+      [
+        applyOf(READY),
+        applyOf({ ...READY, project: existing }),
+        applyOf({
+          ...READY,
+          project: existing,
+          connection: {
+            state: "connected",
+            managed: true,
+            projectId: APPLIED_TO,
+          },
+        }),
+      ],
+      [
+        "Creates the project, its environments and the repository link",
+        "Creates the environments you add and links the repository",
+        "Creates what the environments of the project lack",
+      ],
+    );
+  });
+
   it("says the project is ready only once the plan is applied", () => {
     const [, project, , , , done] = setupSteps(READY);
 

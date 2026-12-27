@@ -165,6 +165,16 @@ function unfinishedText(facts: SetupFacts): string {
     .join(" ");
 }
 
+/** What the first apply does, by the kind of project it puts online. */
+function applyText({ connection, project }: SetupFacts): string {
+  if (connection.state === "connected" && connection.managed) {
+    return "Creates what the environments of the project lack";
+  }
+  return project?.isNew === false
+    ? "Creates the environments you add and links the repository"
+    : "Creates the project, its environments and the repository link";
+}
+
 const STEPS = [
   {
     id: "connect",
@@ -207,7 +217,7 @@ const STEPS = [
       }
       return wasApplied(facts)
         ? `Applied: run it again to create what is missing. ${unfinishedText(facts)}`
-        : "Creates the project, its environments and the repository link";
+        : applyText(facts);
     },
   },
   {
