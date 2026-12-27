@@ -16,6 +16,7 @@ import {
   DEVICE_INTERVAL_S,
   type DeviceDecision,
   type HealthAnswer,
+  holdAnswers,
   type MockLatency,
   type MockProject,
   type MockRequest,
@@ -177,6 +178,12 @@ export interface MockCloud extends MockResources {
    */
   loseAnswers(count: number, when?: (request: string) => boolean): void;
   /**
+   * Holds back the answers to the Cloud API requests that `when` says yes
+   * to, given their `"METHOD /path"`, once it decided them, until the
+   * function it returns releases them all.
+   */
+  holdAnswers(when: (request: string) => boolean): () => void;
+  /**
    * Holds each project creation it receives, unacted on, until the function
    * it returns releases them all.
    */
@@ -265,6 +272,7 @@ function initialState(origin: string): MockState {
     variables: defaultVariables(),
     deployments: createDeploymentState(),
     lostAnswers: { count: 0, when: () => true },
+    heldAnswers: undefined,
     heldCreations: undefined,
     heldSlugs: [],
     keyedCreations: new Map(),
@@ -420,7 +428,11 @@ async function cloud(
       const inProgress = await holdCreation(state, routed);
       if (inProgress) return inProgress;
     }
-    return cloudReply(state, request.method ?? "GET", routed);
+    const reply = cloudReply(state, request.method ?? "GET", routed);
+    if (state.heldAnswers?.when(`${request.method} ${url.pathname}`)) {
+      await state.heldAnswers.released;
+    }
+    return reply;
   } catch {
     return BAD_REQUEST;
   }
@@ -436,6 +448,7 @@ function environmentMethods(
   | "failNextBuild"
   | "push"
   | "loseAnswers"
+  | "holdAnswers"
   | "holdProjectCreations"
   | "failRequests"
   | "environmentsOf"
@@ -465,6 +478,9 @@ function environmentMethods(
     },
     loseAnswers(count, when = () => true) {
       state.lostAnswers = { count, when };
+    },
+    holdAnswers(when) {
+      return holdAnswers(state, when);
     },
     holdProjectCreations() {
       return holdProjectCreations(state);

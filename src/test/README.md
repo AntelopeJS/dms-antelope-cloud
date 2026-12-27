@@ -104,6 +104,7 @@ The backend tests can hold answers back with `setLatency({ device, token })`. Th
 
 - `setNextDeviceInterval(seconds)` sets the polling interval of the next device code alone. The `signIn` helper uses it, so a test that only needs a signed-in workspace does not wait the 1 s of the other codes.
 - `setEnvironments`, `setEnvironmentAllowance`, `grantRepositories` and `failNextBuild` do what the control routes do.
+- `holdAnswers(when)` holds back the answers to the Cloud API requests that `when` accepts, given their `"METHOD /path"`, once the mock decided them. The function it returns releases them all.
 - `loseAnswers(count)` makes the next `count` Cloud API requests answer 502 once the mock acted on them.
 - `environmentsOf`, `linkedRepository` and `servicesOf` read what the mock holds. Each environment the mock holds at start builds `env/<name>` and answers on `https://<name>.acme-shop.example.test`.
 - The `variables` property holds the variables the mock holds, secret values included.
