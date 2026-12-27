@@ -13,6 +13,7 @@ import {
   controlSchemas,
   DEFAULT_HEALTH,
   DEFAULT_PROJECTS,
+  DEVICE_INTERVAL_S,
   type DeviceDecision,
   type HealthAnswer,
   type MockLatency,
@@ -143,6 +144,8 @@ export interface MockCloud extends MockResources {
   setLatency(latency: Partial<MockLatency>): void;
   /** Answers the next `times` token trades with a 429 `slow_down`. */
   slowDown(times: number): void;
+  /** Answers the next device code alone with a polling interval of `seconds`. */
+  setNextDeviceInterval(seconds: number): void;
   /** The deployments and logs it serves, and their controls. */
   readonly deployments: MockDeployments;
   /**
@@ -256,6 +259,7 @@ function initialState(origin: string): MockState {
     projects: cloudProjects(DEFAULT_PROJECTS),
     latency: NO_LATENCY,
     slowDowns: 0,
+    nextDeviceIntervalS: DEVICE_INTERVAL_S,
     resources: createResourcesState(),
     variables: defaultVariables(),
     deployments: createDeploymentState(),
@@ -583,6 +587,9 @@ export async function startMockCloud(
     },
     slowDown(times) {
       state.slowDowns = times;
+    },
+    setNextDeviceInterval(seconds) {
+      state.nextDeviceIntervalS = seconds;
     },
     ...resourceControls(state),
     deployments: deploymentControls(state),

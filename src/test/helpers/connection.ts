@@ -6,6 +6,8 @@ import type { PostBody } from "./api";
 import { postTo, readRoute, routePath } from "./pages";
 
 const POLL_MS = 100;
+const SIGN_IN_POLL_S = 0.01;
+const MS_PER_S = 1_000;
 const WAIT_MS = 8_000;
 const SLOW_TEST_MS = 10_000;
 
@@ -60,16 +62,17 @@ export function postRoute(
 
 /**
  * Reads `read` until `holds` accepts its value or the wait runs out, and
- * gives the last value read either way.
+ * gives the last value read either way. Reads again every `pollMs`.
  */
 export async function eventually<T>(
   read: () => Promise<T>,
   holds: (value: T) => boolean,
+  pollMs = POLL_MS,
 ): Promise<T> {
   const deadline = Date.now() + WAIT_MS;
   let value = await read();
   while (!holds(value) && Date.now() < deadline) {
-    await sleep(POLL_MS);
+    await sleep(pollMs);
     value = await read();
   }
   return value;
@@ -151,12 +154,21 @@ export function titleOf(banner: BannerAnswer): string | null {
   return banner?.title ?? null;
 }
 
-/** Starts a sign-in and approves it on the mock, then waits until the page reads it. */
+/**
+ * Starts a sign-in and approves it on the mock, then waits until the page
+ * reads it. Its device code asks for a poll every {@link SIGN_IN_POLL_S}, so
+ * a test that only needs a signed-in workspace does not wait a whole second.
+ */
 export async function signIn(mock: MockCloud): Promise<void> {
+  mock.setNextDeviceInterval(SIGN_IN_POLL_S);
   const connect = await postRoute("/connect");
   if (!connect.ok) throw new Error(`Connect answered ${connect.status}`);
   mock.decideDevice("approve");
-  const state = await eventually(readState, ({ connected }) => connected);
+  const state = await eventually(
+    readState,
+    ({ connected }) => connected,
+    SIGN_IN_POLL_S * MS_PER_S,
+  );
   if (!state.connected) throw new Error("The sign-in was not approved in time");
 }
 

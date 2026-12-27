@@ -123,6 +123,8 @@ export interface MockState {
   latency: MockLatency;
   /** How many of the next token trades answer `slow_down`. */
   slowDowns: number;
+  /** The polling interval the next device code answers, in seconds. */
+  nextDeviceIntervalS: number;
   resources: ResourcesState;
   variables: VariablesState;
   /** Every deployment of the environments, which decide what each serves and targets. */
@@ -251,7 +253,9 @@ export const DEFAULT_PROJECTS: MockProject[] = [
 ];
 
 const DEVICE_EXPIRES_IN_S = 900;
-const DEVICE_INTERVAL_S = 1;
+
+/** The polling interval a device code answers unless a test asks for another. */
+export const DEVICE_INTERVAL_S = 1;
 const BEARER = "Bearer ";
 
 const NOT_FOUND: Reply = { status: 404, body: { error: "not_found" } };
@@ -283,6 +287,8 @@ function deviceReply(state: MockState): Reply {
   const code = `mock-device-${randomUUID()}`;
   state.devices.set(code, { decision: "pending", redeemed: false });
   const verificationUri = `${state.origin}/cloud/device`;
+  const interval = state.nextDeviceIntervalS;
+  state.nextDeviceIntervalS = DEVICE_INTERVAL_S;
   return {
     status: 200,
     delayMs: state.latency.device,
@@ -292,7 +298,7 @@ function deviceReply(state: MockState): Reply {
       verification_uri: verificationUri,
       verification_uri_complete: `${verificationUri}?user_code=${MOCK_USER_CODE}`,
       expires_in: DEVICE_EXPIRES_IN_S,
-      interval: DEVICE_INTERVAL_S,
+      interval,
     },
   };
 }
