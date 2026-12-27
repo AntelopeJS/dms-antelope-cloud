@@ -28,7 +28,7 @@ export type OriginRef = { readonly ref: string; readonly reached: boolean };
 type PublishFailure = {
   readonly step: StepId;
   readonly message: string;
-  /** Each ref the push step sent; empty when the publish stopped before it. */
+  /** Each ref the push step sent; empty when the publish stopped before it, or when origin could not be read after it. */
   readonly origin: readonly OriginRef[];
 };
 

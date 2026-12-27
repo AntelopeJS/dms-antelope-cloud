@@ -17,9 +17,11 @@ export function scannedPaths(tracked: string[]): string[] {
 
 /**
  * The retired product name in any case, its two words split by any run of
- * spaces or a line break. `antelope-cloud`, the module id, does not match.
+ * spaces or a line break, with the comment or quote marker that starts the
+ * next line. `antelope-cloud`, the module id, does not match.
  */
-const RETIRED_NAME = /\bantelope\s+cloud\b/gi;
+const RETIRED_NAME =
+  /\bantelope(?:\s+|\s*\n[ \t]*(?:\*|\/\/+|>|#+)[ \t]*)cloud\b/gi;
 
 /** A place where a text names the product the old way. */
 export interface RetiredName {

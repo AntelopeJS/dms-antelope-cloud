@@ -200,23 +200,35 @@ const lastApply = new Map<string, Promise<unknown>>();
 function ignore(): void {}
 
 /**
- * Runs `apply` once every apply the tenant asked for before it has ended: two
- * runs that read an environment together would each create what it lacks and
- * generate their own secrets.
+ * Whose applies take their turn with the tenant's: its own, or, on a
+ * connection AntelopeJS Cloud manages, those of every tenant, since they all
+ * fill the one project it reaches.
+ */
+async function turnOf(tenantId: string): Promise<string> {
+  const connection = await readConnection(tenantId);
+  return connection && isManaged(connection)
+    ? `project ${connection.projectId}`
+    : `tenant ${tenantId}`;
+}
+
+/**
+ * Runs `apply` once every apply asked for before it in the same `turn` has
+ * ended: two runs that read an environment together would each create what it
+ * lacks and generate their own secrets.
  */
 async function inApplyTurn<T>(
-  tenantId: string,
+  turn: string,
   apply: () => Promise<T>,
 ): Promise<T> {
-  const before = lastApply.get(tenantId);
+  const before = lastApply.get(turn);
   if (before) logDecision("apply: another apply runs, this one waits for it");
-  const turn = (before ?? Promise.resolve()).then(apply);
-  const ended = turn.then(ignore, ignore);
-  lastApply.set(tenantId, ended);
+  const run = (before ?? Promise.resolve()).then(apply);
+  const ended = run.then(ignore, ignore);
+  lastApply.set(turn, ended);
   try {
-    return await turn;
+    return await run;
   } finally {
-    if (lastApply.get(tenantId) === ended) lastApply.delete(tenantId);
+    if (lastApply.get(turn) === ended) lastApply.delete(turn);
   }
 }
 
@@ -246,13 +258,19 @@ async function inApplyTurn<T>(
  * on.
  *
  * Applies of one tenant take their turn one after the other in the server: a
- * second click waits for the first, then finds what it created.
+ * second click waits for the first, then finds what it created. So do the
+ * applies of every tenant on the project of a managed connection.
+ *
+ * The tenant's open pages read the project again once the run ends, one that
+ * stopped midway included.
  *
  * @returns What each step did, in order.
  * @throws The refusal of the first step that failed: the run stops there.
  */
-export function applySetup(tenantId: string): Promise<ApplyItem[]> {
-  return inApplyTurn(tenantId, () => applyOnce(tenantId));
+export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
+  return inApplyTurn(await turnOf(tenantId), () =>
+    applyOnce(tenantId).finally(() => announceProject(tenantId)),
+  );
 }
 
 async function applyOnce(tenantId: string): Promise<ApplyItem[]> {
@@ -303,7 +321,6 @@ async function applyOnce(tenantId: string): Promise<ApplyItem[]> {
       code,
     })),
   );
-  await announceProject(tenantId);
   logDecision(
     `apply: ${rollout.items.length} steps, ${failuresOf(rollout.items).length} failed`,
   );

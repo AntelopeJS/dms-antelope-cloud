@@ -15,6 +15,7 @@ import type { RolloutItem } from "./items";
 import {
   blocking,
   type Expected,
+  MISSING_ENVIRONMENT,
   readEnvironmentLacks,
   readExpected,
 } from "./lacks";
@@ -142,7 +143,8 @@ function stagesOf({ items }: EnvironmentsApplied): string[] {
 /**
  * What each of `names` still lacks, that stops it, once the apply ran: an
  * environment AntelopeJS Cloud does not answer for is reported as not
- * confirmed, with what it answered, and never as lacking nothing.
+ * confirmed, with what it answered, and never as lacking nothing. One the
+ * project does not have lacks itself.
  */
 async function remainingOf(
   connection: ActiveConnection,
@@ -151,10 +153,13 @@ async function remainingOf(
   names: readonly string[],
 ): Promise<RolloutItem[]> {
   const items: RolloutItem[] = [];
-  for (const { id, name } of await listEnvironments(connection, projectId)) {
-    if (!names.includes(name)) continue;
-    const read = await callCloud(connection, (api) =>
-      readEnvironmentLacks(api, projectId, id, expected),
+  const listed = await listEnvironments(connection, projectId);
+  for (const name of names) {
+    const found = listed.find((environment) => environment.name === name);
+    const read = await callCloud(connection, async (api) =>
+      found
+        ? readEnvironmentLacks(api, projectId, found.id, expected)
+        : MISSING_ENVIRONMENT.lacks,
     );
     if (read.kind !== "ok") {
       const answer = answerOf(read);

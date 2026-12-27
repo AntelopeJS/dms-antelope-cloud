@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { dirname } from "node:path";
+import { chmod, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import {
   PUBLISH_REQUEST,
   publishAndWait,
@@ -28,6 +29,20 @@ async function repositoryState(path: string): Promise<string[]> {
     git(path, "status", "--porcelain"),
   ]);
 }
+
+/** Merges a branch that changed `a.txt` as the work branch did, which leaves the merge stopped on that file. */
+async function stopOnConflict(path: string): Promise<void> {
+  await writeFiles(path, { "a.txt": "a\n" });
+  await commitAll(path, "Start");
+  await git(path, "checkout", "--quiet", "-b", "side");
+  await writeFiles(path, { "a.txt": "side\n" });
+  await commitAll(path, "Side");
+  await git(path, "checkout", "--quiet", "develop");
+  await writeFiles(path, { "a.txt": "develop\n" });
+  await commitAll(path, "Develop");
+  await assert.rejects(git(path, "merge", "--quiet", "side"));
+}
+
 const TIMEOUT_MS = 20_000;
 
 describe("Unpublished changes", function () {
@@ -98,22 +113,10 @@ describe("Unpublished changes", function () {
   });
 
   it("reads the working copy of a merge that stopped on a conflict", async () => {
-    await writeFiles(repository.path, { "a.txt": "a\n" });
-    await commitAll(repository.path, "Start");
-    await git(repository.path, "checkout", "--quiet", "-b", "side");
-    await writeFiles(repository.path, { "a.txt": "side\n" });
-    await commitAll(repository.path, "Side");
-    await git(repository.path, "checkout", "--quiet", "develop");
-    await writeFiles(repository.path, { "a.txt": "develop\n" });
-    await commitAll(repository.path, "Develop");
-    const merge = await git(repository.path, "merge", "--quiet", "side").then(
-      () => "merged",
-      () => "stopped",
-    );
+    await stopOnConflict(repository.path);
 
     const summary = await readSummary();
 
-    assert.equal(merge, "stopped");
     assert.deepEqual(
       summary.files.map(({ kind, path }) => [kind, path]),
       [["added", "a.txt"]],
@@ -166,6 +169,67 @@ describe("Unpublished changes", function () {
     assert.deepEqual(summary.environments, [
       { name: "staging", branch: "env/staging", commit: first, version: null },
     ]);
+  });
+});
+
+describe("Unpublished changes staged by the user", function () {
+  this.timeout(TIMEOUT_MS);
+
+  it("lists what a publish commits of an ignored file: its removal from git, or its forced addition", async () => {
+    const repository = await newRepository();
+    await writeFiles(repository.path, {
+      ".gitignore": "*.env\n",
+      "old.env": "TOKEN=1\n",
+    });
+    await git(repository.path, "add", "--force", "old.env");
+    await publishAndWait();
+    await git(repository.path, "rm", "--quiet", "--cached", "old.env");
+    await writeFiles(repository.path, { "new.env": "TOKEN=2\n" });
+    await git(repository.path, "add", "--force", "new.env");
+
+    const { files, ready } = await readSummary();
+    const job = await publishAndWait();
+
+    assert.equal(ready, true);
+    assert.deepEqual(
+      files.map(({ kind, path }) => [kind, path]),
+      [
+        ["added", "new.env"],
+        ["deleted", "old.env"],
+      ],
+    );
+    assert.equal(job.steps[0]?.title, "Commit 2 files");
+    assert.equal(
+      await git(
+        repository.path,
+        "show",
+        "--format=",
+        "--name-status",
+        "--no-renames",
+        "HEAD",
+      ),
+      "A\tnew.env\nD\told.env",
+    );
+  });
+});
+
+describe("Publish of a stopped merge", function () {
+  this.timeout(TIMEOUT_MS);
+
+  it("is refused while a file is in conflict, writing nothing", async () => {
+    const { path } = await newRepository();
+    await stopOnConflict(path);
+    const before = await repositoryState(path);
+
+    const summary = await readSummary();
+    const answer = await requestPublish(PUBLISH_REQUEST);
+
+    assert.deepEqual(
+      [summary.ready, summary.refusal?.code, answer.status],
+      [false, "unresolved_conflicts", 409],
+    );
+    assert.equal(answer.refusal?.code, "unresolved_conflicts");
+    assert.deepEqual(await repositoryState(path), before);
   });
 });
 
@@ -278,5 +342,66 @@ describe("Publish refusals", function () {
 
     await expectRefused("nothing_to_publish");
     assert.deepEqual((await readSummary()).files, []);
+  });
+});
+
+describe("Publish refusals that repeat why git failed", function () {
+  this.timeout(TIMEOUT_MS);
+
+  let path: string;
+
+  beforeEach(async () => {
+    ({ path } = await newRepository());
+    await writeFiles(path, { "a.txt": "a\n" });
+  });
+
+  it("says that origin refused the ssh key, not git's closing advice or ssh's warning", async () => {
+    const ssh = join(path, ".git", "fake-ssh");
+    await writeFile(
+      ssh,
+      `#!/bin/sh
+echo "Warning: Permanently added 'git.example.test' to the list of known hosts." >&2
+echo "git@git.example.test: Permission denied (publickey)." >&2
+exit 255
+`,
+    );
+    await chmod(ssh, 0o755);
+    await git(path, "config", "core.sshCommand", ssh);
+    const url = "git@git.example.test:acme/shop.git";
+    await git(path, "remote", "set-url", "origin", url);
+
+    const { refusal } = await readSummary();
+
+    assert.equal(
+      refusal?.message,
+      `origin (${url}) did not answer: git@git.example.test: Permission denied (publickey).`,
+    );
+  });
+
+  it("names the folder git cannot add to a commit, and refuses to publish", async () => {
+    await writeFiles(path, { "nested/b.txt": "b\n" });
+    await git(join(path, "nested"), "init", "--quiet");
+
+    const { ready, refusal } = await readSummary();
+    const answer = await requestPublish(PUBLISH_REQUEST);
+
+    assert.equal(ready, false);
+    assert.equal(refusal?.code, "unreadable_working_copy");
+    assert.match(
+      refusal?.message ?? "",
+      /'nested\/' does not have a commit checked out/u,
+    );
+    assert.deepEqual([answer.status, answer.refusal], [409, refusal]);
+  });
+
+  it("says that another user owns the folder, not the command git suggests", async () => {
+    process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER = "1";
+    try {
+      const { refusal } = await readSummary();
+
+      assert.match(refusal?.message ?? "", /detected dubious ownership/u);
+    } finally {
+      delete process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER;
+    }
   });
 });

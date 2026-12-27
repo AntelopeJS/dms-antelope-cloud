@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { SubscribeMessage } from "@antelopejs/interface-dms/realtime";
 import { z } from "zod";
-import { signIn, withMockCloud } from "../helpers/connection";
+import { PROJECT_TOPICS } from "../../connection/announce";
+import { eventually, signIn, withMockCloud } from "../helpers/connection";
 import { englishText } from "../helpers/locale";
 import { postTo, readRoute } from "../helpers/pages";
 import {
@@ -212,5 +214,32 @@ describe("First-run setup gives the app of a new project its address", () => {
     assert.deepEqual(addressOutcomes(checklist), []);
     assert.deepEqual(serviceWrites(cloud()), []);
     assert.deepEqual(network(cloud(), LINKED), [["production", null, false]]);
+  });
+});
+
+describe("First-run setup apply that stops midway", () => {
+  const cloud = withMockCloud();
+
+  beforeEach(newGitHubRepository);
+  afterEach(removeProjectConfig);
+
+  it("has open pages read what it created before it stopped", async () => {
+    await writeProjectConfig({ ...PROJECT_MODULES, api: apiModule(API_PORT) });
+    await signIn(cloud());
+    await planNewProject(false);
+    cloud().refuseExposure("cloud.errors.settings.subdomain_taken");
+    let announcements = 0;
+    const unsubscribe = SubscribeMessage(PROJECT_TOPICS[1], () => {
+      announcements += 1;
+    });
+
+    const refused = await postTo("setup", "/apply");
+    await eventually(
+      () => Promise.resolve(announcements),
+      (count) => count > 0,
+    );
+    unsubscribe();
+
+    assert.deepEqual([refused.status, announcements], [409, 1]);
   });
 });

@@ -22,9 +22,8 @@ export interface CloudCallLog {
 const READING_POSTS = [/\/resource-plan$/u];
 
 /** The answers a sign-in poll gets while it waits, which are not refusals. */
-const EXPECTED_ANSWERS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
-  ["/api/cloud/cli/token", new Set(["authorization_pending", "slow_down"])],
-]);
+const SIGN_IN_POLL = /\/api\/cloud\/cli\/token$/u;
+const WAITING_CODES = new Set(["authorization_pending", "slow_down"]);
 
 function isRead({ method, path }: CloudCallLog): boolean {
   return (
@@ -34,7 +33,7 @@ function isRead({ method, path }: CloudCallLog): boolean {
 }
 
 function isExpected({ path, code }: CloudCallLog): boolean {
-  return code !== null && EXPECTED_ANSWERS.get(path)?.has(code) === true;
+  return code !== null && SIGN_IN_POLL.test(path) && WAITING_CODES.has(code);
 }
 
 /**

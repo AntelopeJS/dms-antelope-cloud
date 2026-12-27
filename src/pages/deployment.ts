@@ -285,6 +285,9 @@ export class DeploymentPage extends PageController("deployment", {
   ): Promise<BuildLogAnswer | HTTPResult> {
     const access = await projectAccess(this.tenantId);
     const detail = await sharedDetail(this.tenantId, id);
+    if (detail?.kind === "revoked" || detail?.kind === "forbidden") {
+      throw refuseRead(detail);
+    }
     if (!access || detail?.kind !== "ok") return { state: "unreachable" };
     if (!detail.value) return notFound();
     const buildId = detail.value.failure?.buildId ?? null;

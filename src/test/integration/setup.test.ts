@@ -253,7 +253,7 @@ describe("First-run setup on a plan, in dialogs and refusals", () => {
     );
     assert.match(
       done?.description ?? "",
-      /^Preview and Staging are not on your plan/,
+      /^Preview and Staging are not on your plan.* Production receives publishes directly\.$/,
     );
     assert.deepEqual(
       (await readSetupItems("/plan"))
@@ -346,6 +346,35 @@ describe("First-run setup on a plan, in dialogs and refusals", () => {
       assert.deepEqual([response.status, englishText(message)], [status, text]);
     });
   }
+});
+
+describe("First-run setup on a plan that has room for one stage of two", () => {
+  const cloud = withMockCloud();
+
+  withProjectModules(MODULES);
+  beforeEach(newGitHubRepository);
+
+  it("says Staging is left out, and not that Production receives the publishes Preview now does", async () => {
+    await signIn(cloud());
+    cloud().setEnvironmentAllowance(2);
+    await postTo("setup", "/plan/new-project", {
+      slug: "acme-blog",
+      region: "eu-central",
+    });
+    await postTo("setup", "/plan/stages", { preview: true, staging: true });
+
+    const applied = await apply();
+    const { warning } = checklistSchema.parse(await applied.json());
+    const done = await readRoute("setup", "/step", bannerSchema);
+
+    assert.deepEqual(
+      [warning, done?.description],
+      [
+        "Staging is not on your plan: it includes no more environments.",
+        "Staging is not on your plan: it includes no more environments.",
+      ],
+    );
+  });
 });
 
 describe("First-run setup Apply plan dialog", () => {

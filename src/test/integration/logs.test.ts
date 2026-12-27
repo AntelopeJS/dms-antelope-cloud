@@ -12,6 +12,8 @@ const STREAM = logsPath(
   `?environment=env-production&service=${WEB}`,
 );
 
+const PROJECT_READ = /^GET \/api\/cloud\/projects\/[^/]+$/;
+
 const lineSchema = z.object({ message: z.string(), level: z.string() });
 const statusSchema = z.object({
   status: z.string(),
@@ -239,5 +241,22 @@ describe("Logs page sources", () => {
         },
       ],
     });
+  });
+
+  it("refuses, in words, when AntelopeJS Cloud does not answer for the project, as the stream does", async () => {
+    await connectProject(cloud());
+    cloud().failRequests({
+      when: (request) => PROJECT_READ.test(request),
+      status: 503,
+      code: null,
+    });
+
+    const answer = await read(logsPath("/sources"));
+
+    assert.equal(answer.status, 502);
+    assert.equal(
+      englishText(z.object({ message: z.string() }).parse(answer.body).message),
+      "AntelopeJS Cloud did not answer. Try again in a moment.",
+    );
   });
 });

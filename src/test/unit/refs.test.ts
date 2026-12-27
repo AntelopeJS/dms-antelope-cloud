@@ -20,6 +20,7 @@ describe("push targets", () => {
       "push",
       "--atomic",
       "--porcelain",
+      "--no-follow-tags",
       `--force-with-lease=refs/heads/env/preview:${ORIGIN_SHA}`,
       "origin",
       "refs/heads/develop:refs/heads/develop",
@@ -31,7 +32,7 @@ describe("push targets", () => {
   it("leases an environment branch origin does not hold yet as one that must not exist", () => {
     const args = pushArguments([environmentTarget("preview", null)]);
 
-    assert.equal(args[3], "--force-with-lease=refs/heads/env/preview:");
+    assert.equal(args[4], "--force-with-lease=refs/heads/env/preview:");
   });
 
   it("pushes a commit to an environment branch under its lease, not the local branch of that name", () => {
@@ -41,7 +42,7 @@ describe("push targets", () => {
       environmentTarget("production", ORIGIN_SHA, commit),
     ]);
 
-    assert.deepEqual(args.slice(3), [
+    assert.deepEqual(args.slice(4), [
       `--force-with-lease=refs/heads/env/production:${ORIGIN_SHA}`,
       "origin",
       `${commit}:refs/heads/env/production`,

@@ -29,7 +29,12 @@ import { slugify } from "../slug";
 import { readProjectConfig } from "../variables/project-config";
 import { logPlan } from "../log";
 import { type EnvironmentDeploy, plannedDeploy } from "./deploy";
-import { blocking, readEnvironment, readExpected } from "./lacks";
+import {
+  blocking,
+  MISSING_ENVIRONMENT,
+  readEnvironment,
+  readExpected,
+} from "./lacks";
 import { servicesPlanOf } from "./rollout";
 import {
   type RepositoryLink,
@@ -207,20 +212,24 @@ export async function readSetup(
   };
 }
 
+/** The project the setup puts online, and whether AntelopeJS Cloud refused to say for a revoked credential. */
 async function resolveProject(
   stored: CurrentConnection | undefined,
   setup: StoredSetup | undefined,
-): Promise<SetupProject | null> {
+): Promise<Pick<SetupFacts, "project" | "revoked">> {
   const draft = setup?.project;
-  const planned = draft?.kind === "new" ? { ...draft, isNew: true } : null;
+  const project = draft?.kind === "new" ? { ...draft, isNew: true } : null;
+  const planned = { project, revoked: false };
   if (stored?.state !== "connected") return planned;
   const projectId =
     stored.projectId ?? (draft?.kind === "existing" ? draft.projectId : null);
   if (projectId === null) return planned;
-  const project = await readCloud(stored, (api) => api.readProject(projectId));
-  return project.kind === "ok"
-    ? { slug: project.value.slug, region: project.value.region, isNew: false }
-    : { slug: projectId, region: null, isNew: false };
+  const read = await readCloud(stored, (api) => api.readProject(projectId));
+  const known: SetupProject =
+    read.kind === "ok"
+      ? { slug: read.value.slug, region: read.value.region, isNew: false }
+      : { slug: projectId, region: null, isNew: false };
+  return { project: known, revoked: read.kind === "revoked" };
 }
 
 const UNCHECKED = { kind: "unchecked" } as const;
@@ -240,7 +249,11 @@ async function readRepositoryLink(
     : { kind: "differs", linked: linked.value };
 }
 
-/** What each environment the plan fills in the project `projectId` still lacks of what it puts there. */
+/**
+ * What each environment the plan fills in the project `projectId` still lacks
+ * of what it puts there. One the project does not have lacks itself, except a
+ * stage the workspace's plan refused.
+ */
 async function readLacks(
   stored: ActiveConnection,
   projectId: string,
@@ -249,16 +262,18 @@ async function readLacks(
 ): Promise<SetupLacks> {
   const expected = await readExpected(repository);
   const names = [PRODUCTION, ...(setup?.environments ?? [])];
+  const refused: readonly string[] = setup?.notOnPlan ?? [];
   const read = await readCloud(stored, async (api) => {
-    const environments = await api.environments.list(projectId);
-    return Promise.all(
-      environments
-        .filter(({ name }) => names.includes(name))
-        .map(async ({ id, name }) => ({
-          name,
-          reading: await readEnvironment(api, projectId, id, expected),
-        })),
-    );
+    const listed = await api.environments.list(projectId);
+    const readings = names.map(async (name) => {
+      const found = listed.find((environment) => environment.name === name);
+      if (!found && refused.includes(name)) return [];
+      const reading = found
+        ? await readEnvironment(api, projectId, found.id, expected)
+        : MISSING_ENVIRONMENT;
+      return [{ name, reading }];
+    });
+    return (await Promise.all(readings)).flat();
   });
   if (read.kind !== "ok") return { kind: "unread" };
   const deploys: EnvironmentDeploy[] = [];
@@ -330,7 +345,7 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
   ]);
   const facts: SetupFacts = {
     connection: toView(stored, new Date()),
-    project: await resolveProject(stored, setup),
+    ...(await resolveProject(stored, setup)),
     repository,
     appliedTo: setup?.applied?.projectId ?? null,
     address: appAddressOf(config),

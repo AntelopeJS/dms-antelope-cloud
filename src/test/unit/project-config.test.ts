@@ -104,6 +104,35 @@ describe("project config", () => {
     ]);
   });
 
+  it("suggests a name of its own for each secret, one the config does not use and a variable can carry", () => {
+    const config = parseProjectConfig({
+      modules: {
+        oauth: {
+          config: {
+            google: { clientSecret: "g" },
+            github: { clientSecret: "h" },
+          },
+        },
+        mail: { config: { password: "p" } },
+        "2fa": { config: { secret: "s" } },
+      },
+      envOverrides: { MAIL_PASSWORD: "modules.mail.config.fallback" },
+    });
+
+    assert.deepEqual(hardcodedSecrets(config), [
+      {
+        path: "modules.oauth.config.google.clientSecret",
+        variable: "OAUTH_CLIENT_SECRET",
+      },
+      {
+        path: "modules.oauth.config.github.clientSecret",
+        variable: "OAUTH_GITHUB_CLIENT_SECRET",
+      },
+      { path: "modules.mail.config.password", variable: "MAIL_PASSWORD_2" },
+      { path: "modules.2fa.config.secret", variable: "_2FA_SECRET" },
+    ]);
+  });
+
   it("maps each envOverrides key to the paths it feeds, one path or several", () => {
     const config = parseProjectConfig({
       modules: {},

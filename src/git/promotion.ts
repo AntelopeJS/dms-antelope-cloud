@@ -1,4 +1,5 @@
 import { runGit } from "./command";
+import { PUSH_TIMEOUT_MS } from "./publish-steps";
 import {
   branchRef,
   type CommitId,
@@ -71,6 +72,7 @@ export async function moveEnvironmentBranch(
   const push = await runGit(
     path,
     pushArguments([environmentTarget(environment, lease, local.stdout.trim())]),
+    { timeoutMs: PUSH_TIMEOUT_MS },
   );
   forgetOrigin(path);
   return push.exitCode === 0 ? PUSHED : refused("push_refused");

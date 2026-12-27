@@ -273,6 +273,35 @@ describe("First-run setup apply, while AntelopeJS Cloud is still creating the pr
   });
 });
 
+describe("First-run setup of an applied plan whose stage was deleted since", () => {
+  const cloud = withMockCloud();
+
+  beforeEach(newGitHubRepository);
+
+  it("is not ready until another apply creates the stage again", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    await postTo("setup", "/plan/stages", { preview: false, staging: true });
+    await postTo("setup", "/apply");
+    const staging = cloud()
+      .environmentsOf(PROJECT)
+      .find(({ name }) => name === "staging");
+    await postTo("environments", `/delete?environment=${staging?.id}`);
+
+    const deleted = await steps();
+    const applied = await postTo("setup", "/apply");
+
+    assert.equal(applied.status, 200, await described(applied));
+    assert.deepEqual(
+      [deleted.slice(3), (await steps()).slice(3)],
+      [
+        ["Now", "Waiting", "Waiting"],
+        ["Done", "Done", "Done"],
+      ],
+    );
+  });
+});
+
 describe("First-run setup apply, after the repository changed", () => {
   const cloud = withMockCloud();
 

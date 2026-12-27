@@ -352,6 +352,35 @@ describe('PublishRoute', () => {
 		).toEqual(['refs/heads/develop'])
 	})
 
+	it.each([
+		[
+			'The version reached origin',
+			[
+				{ ref: 'refs/heads/develop', reached: true },
+				{ ref: 'refs/tags/release/v16', reached: true },
+			],
+		],
+		['Could not confirm what reached origin', []],
+	])('titles a push that lost its connection "%s"', (title, origin) => {
+		installDms()
+		const wrapper = mount(PublishRoute, {
+			props: {
+				cloud: null,
+				job: job({
+					status: 'failed',
+					steps: [
+						step('commit', 'done'),
+						step('tag', 'done'),
+						step('move', 'done'),
+						step('push', 'failed'),
+					],
+					failure: { step: 'push', message: 'Connection reset', origin },
+				}),
+			},
+		})
+		expect(wrapper.find('[data-testid="route-failure"] b').text()).toBe(title)
+	})
+
 	it('does not claim the version is saved locally when neither commit nor tag is done', () => {
 		installDms()
 		const wrapper = mount(PublishRoute, {

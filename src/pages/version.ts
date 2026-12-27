@@ -102,8 +102,8 @@ function environmentItems({ summary }: VersionAt): KeyValueListItem[] {
 }
 
 /**
- * One published version: its tag, its release notes, the files and commits
- * since the published version before it, and the environments it is on. A
+ * One published version: its tag, its release notes, the files changed since
+ * the published version before it, and the environments it is on. A
  * version whose tag origin lacks answers 404, as one that does not exist.
  */
 @RegisterPage()

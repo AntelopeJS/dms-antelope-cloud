@@ -28,6 +28,12 @@ const UNREACHABLE: BuildLogNotice = {
 	description: 'The build log could not be read. Reload to try again.',
 }
 
+const REFUSED: Omit<BuildLogNotice, 'description'> = {
+	color: 'warning',
+	icon: 'i-ph-prohibit',
+	title: 'The build log could not be read',
+}
+
 const NOTICES: Readonly<
 	Record<Exclude<BuildLogAnswer['state'], 'lines'>, BuildLogNotice>
 > = {
@@ -82,12 +88,15 @@ export function isOpenedBy(
 /**
  * What the viewer says for an answer: nothing for a whole log, that older
  * lines exist, that no line is kept, or why there is no log to show. A read
- * that failed says the Cloud did not answer; one still running says nothing.
+ * that failed says the `refusal` the DMS answered, or without one that the
+ * Cloud did not answer; one still running says nothing.
  */
 export function noticeOf(
 	answer: BuildLogAnswer | null,
 	failed: boolean,
+	refusal: string | null,
 ): BuildLogNotice | null {
+	if (refusal !== null) return { ...REFUSED, description: refusal }
 	if (failed) return UNREACHABLE
 	if (answer === null) return null
 	if (answer.state !== 'lines') return NOTICES[answer.state]

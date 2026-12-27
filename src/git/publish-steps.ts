@@ -38,6 +38,7 @@ import type { VersionRef } from "./versions";
 export type LocalWrites =
   | {
       readonly kind: "commit";
+      /** How many files changed, 0 for a merge that keeps every file as HEAD has it. */
       readonly files: number;
       readonly message: string;
     }
@@ -77,8 +78,8 @@ export function tagAlreadyMade(tag: ReleaseTag): string {
 /** The detail of the push step: one tag and two branches. */
 export const PUSH_DETAIL = "tag + 2 branches";
 
-/** How long the push may run: a large first push over a slow link takes minutes. */
-const PUSH_TIMEOUT_MS = 15 * 60_000;
+/** How long a push may run: a large first push over a slow link takes minutes. */
+export const PUSH_TIMEOUT_MS = 15 * 60_000;
 
 const ATOMIC_FAILURE = "atomic push failed";
 const REFUSED_MARK = "!";
@@ -155,7 +156,7 @@ export class StepLog {
   }
 }
 
-/** A push origin refused, with what each pushed ref holds on origin afterwards. */
+/** A push that failed, with what each pushed ref holds on origin afterwards: empty when origin could not be read. */
 export class PushRefused extends Error {
   constructor(
     message: string,
@@ -282,6 +283,7 @@ async function originReached(
     readOrigin(plan.path, targets.map(targetRef)),
     git(plan.path, ["rev-parse", tagRef(plan.tag)]),
   ]);
+  if (origin.kind !== "reachable") return [];
   return targets.map((target) => {
     const ref = targetRef(target);
     const pushed = target.kind === "tag" ? tagObject.trim() : commit;

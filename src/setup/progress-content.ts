@@ -8,7 +8,11 @@ import type { AppAddress } from "../environments/address";
 import { answerText } from "../connection/cloud";
 import { environmentLabel } from "../environments/pipeline";
 import { shortSha } from "../git/refs";
-import { deployText, LINKED_SERVICES_NOT_DEPLOYED } from "./deploy";
+import {
+  deployText,
+  LINKED_SERVICES_NOT_DEPLOYED,
+  ORIGIN_UNREACHABLE,
+} from "./deploy";
 import { type EnvironmentLack, lacksText, sourceText } from "./lacks";
 import { type AppStorage, volumeRefusalText } from "./storage";
 import {
@@ -45,7 +49,7 @@ const STEP_ACTIONS: ReadonlyMap<string, string> = new Map([
  * A step AntelopeJS Cloud did not accept, with the status and the error code
  * it answered, and the ceiling of the workspace's plan it named for a volume.
  * A first build refused while the databases it links to are not delivered
- * yet says so, and when to apply again.
+ * yet says so, and when to apply again, as does one origin did not answer for.
  */
 export function failureText({
   step,
@@ -55,6 +59,9 @@ export function failureText({
 }: StoredFailure): string {
   if (code === LINKED_SERVICES_NOT_DEPLOYED) {
     return `${environmentLabel(name)}: AntelopeJS Cloud is still putting its databases in place, so its first build could not start. Apply the plan again in a minute or two.`;
+  }
+  if (code === ORIGIN_UNREACHABLE) {
+    return `${environmentLabel(name)}: origin did not answer, so its first build could not start. Apply the plan again once it answers.`;
   }
   const action = STEP_ACTIONS.get(step) ?? step;
   const ceiling = step === "storage" ? volumeRefusalText(code) : null;
@@ -161,6 +168,8 @@ function lackItem(
     detail,
   });
   switch (lack.kind) {
+    case "environment":
+      return row("environment", "Environment", "Missing");
     case "app":
       return row("app", "App", "To create", appDetail(address, storage));
     case "app_address":
