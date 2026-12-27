@@ -119,9 +119,9 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) for commit and 
 
 `.github/workflows/release.yml` publishes the package to npm as `@antelopejs/dms-antelope-cloud`, public and with provenance:
 
-- A run by hand from `main` publishes a stable version, exact or the automatic increment.
-- A push to `main` publishes a preview.
-- A pull request that carries the `preview` label publishes a `pr-<n>` preview on each push.
+- A run by hand from `main` publishes the stable version `release-version` names, from the commit whose full SHA `release-commit` gives. Without a version it publishes nothing.
+- A run by hand with `preview`, from `main` or a `work/*` branch, publishes a preview under the npm dist-tag `next`.
+- A pull request that carries the `preview` label publishes a preview to pkg.pr.new, not to npm, on each push.
 
 The workflow runs the organisation's public release workflow, which publishes through npm trusted publishing (OIDC), so the repository holds no npm token. `release-it` bumps the version, writes `CHANGELOG.md` from the commits since the last `v*` tag, tags the release and creates the GitHub release.
 
