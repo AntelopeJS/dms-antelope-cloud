@@ -190,7 +190,7 @@ onMounted(() => {
 onBeforeUnmount(() => stop?.())
 
 watch(
-	() => state.value.lines,
+	[follow, () => shown.value.lines],
 	async () => {
 		if (!follow.value) return
 		await nextTick()

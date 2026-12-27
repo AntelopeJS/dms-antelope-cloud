@@ -141,4 +141,22 @@ describe('AntelopeCloudLogViewer', () => {
 		expect(noMatch).toContain('No lines match "timeout" at Error.')
 		expect(lines(wrapper)).toHaveLength(2)
 	})
+
+	it('goes to the newest line when Follow is turned back on, before another line arrives', async () => {
+		const { wrapper, requests } = await mountViewer('env-production')
+		const list = wrapper.find('ol').element
+		Object.defineProperty(list, 'scrollHeight', { value: 500 })
+		const follow = wrapper
+			.findAll('button')
+			.find((button) => button.text() === 'Follow')
+
+		await follow?.trigger('click')
+		requests[0]?.onEvent('line', line('Listening on port 3000'), '1')
+		await flushPromises()
+		const whileOff = list.scrollTop
+		await follow?.trigger('click')
+		await flushPromises()
+
+		expect([whileOff, list.scrollTop]).toEqual([0, 500])
+	})
 })
