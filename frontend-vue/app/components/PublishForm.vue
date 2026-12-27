@@ -165,6 +165,7 @@ const isBusy = computed(() => isRunning.value || isFollowing.value)
 let pollTimer: ReturnType<typeof setTimeout> | undefined
 let isMounted = true
 let shownId: string | null = null
+let submittedId: string | null = null
 
 onBeforeUnmount(() => {
 	isMounted = false
@@ -312,7 +313,7 @@ function buildInput(name: string): PublishInput {
 }
 
 async function finish(): Promise<void> {
-	if (job.value?.status === 'succeeded') {
+	if (job.value?.status === 'succeeded' && job.value.id === submittedId) {
 		message.value = ''
 		versionName.value = ''
 		releaseNotes.value = ''
@@ -372,6 +373,8 @@ function adopt(latest: PublishJob | null | undefined): void {
 		return
 	}
 	showNew(latest)
+	refusalMessage.value = null
+	refusalFix.value = null
 	isInterrupted.value = false
 	isDialogOpen.value = true
 	schedulePoll(0)
@@ -393,6 +396,7 @@ async function submit(): Promise<void> {
 			method: 'POST',
 			body: buildInput(name),
 		})
+		submittedId = answer.job.id
 		showNew(answer.job)
 		isDialogOpen.value = true
 		if (answer.job.status === 'running') schedulePoll(0)

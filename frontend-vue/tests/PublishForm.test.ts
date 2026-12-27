@@ -349,6 +349,44 @@ describe('PublishForm', () => {
 		expect(dms.refreshPageBlocks).toHaveBeenCalledTimes(1)
 	})
 
+	it('keeps the draft and drops the refusal once the publish of someone else, which refused this one, succeeded', async () => {
+		const stub = installDms({ data: summary() })
+		const theirs = job({ id: 'job-theirs' })
+		stub.refresh.mockImplementation(async () => {
+			stub.data.value = summary({ job: theirs })
+		})
+		dms.authFetch.mockImplementation(
+			async (_url: string, options?: { method?: string }) => {
+				if (options?.method !== 'POST')
+					return { job: { ...theirs, status: 'succeeded', steps: DONE_STEPS } }
+				throw fetchError(409, {
+					refusal: {
+						code: 'publish_running',
+						message: 'A publish is running. Wait for it to finish.',
+					},
+				})
+			},
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await form(wrapper).message.setValue('My own draft')
+		await form(wrapper).versionName.setValue('Quotes')
+		await form(wrapper).notes.setValue('Long notes')
+		await wrapper.find('form').trigger('submit')
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(750)
+
+		expect(wrapper.find('[role="dialog"] h3').text()).toBe(
+			'v16 is published to Preview',
+		)
+		expect(wrapper.find('[data-testid="publish-refusal"]').exists()).toBe(false)
+		expect(form(wrapper).message.element).toHaveProperty(
+			'value',
+			'My own draft',
+		)
+		expect(form(wrapper).versionName.element).toHaveProperty('value', 'Quotes')
+		expect(form(wrapper).notes.element).toHaveProperty('value', 'Long notes')
+	})
+
 	it('says the publish was interrupted when the status route no longer knows it, and lets the owner publish again', async () => {
 		installDms({ data: summary() })
 		dms.authFetch
