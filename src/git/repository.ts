@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { realpath } from "node:fs/promises";
+import { access, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { git, lastLine, redactCredentials, runGit } from "./command";
 import { notARepository, type Refusal } from "./refusal";
@@ -46,6 +46,8 @@ export type WorkTree = {
   readonly index: string;
   /** The commit HEAD points to, `null` on a branch with no commit yet. */
   readonly head: string | null;
+  /** Whether a merge was started and its commit not made yet. */
+  readonly isMerging: boolean;
   /** The id of the empty tree in this repository's hash. */
   readonly emptyTree: string;
 };
@@ -89,7 +91,8 @@ const ORIGIN_REFS = ["refs/heads/*", "refs/tags/release/*"];
 const EMAIL_BRACKETS = /^<|>$/gu;
 const EMPTY_TREE_OBJECT = "tree 0\0";
 const SHA256 = "sha256";
-const WORK_TREE_OUTPUT = /^(.+?)\n(.+?)\n(.+?)\n(?:([\da-f]{40,64})\n)?$/su;
+const WORK_TREE_OUTPUT =
+  /^(.+?)\n(.+?)\n(.+?)\n(.+?)\n(?:([\da-f]{40,64})\n)?$/su;
 
 /**
  * Splits `for-each-ref` output written with fields joined and ended by NUL:
@@ -340,13 +343,16 @@ export async function readWorkTree(path: string): Promise<WorkTreeRead> {
     "--show-object-format",
     "--git-path",
     "index",
+    "--git-path",
+    "MERGE_HEAD",
     "--show-toplevel",
     "--quiet",
     "--verify",
     "HEAD^{commit}",
   ]);
-  const [, hash, index, top, head] = WORK_TREE_OUTPUT.exec(stdout) ?? [];
-  if (!index || !top) {
+  const [, hash, index, mergeHead, top, head] =
+    WORK_TREE_OUTPUT.exec(stdout) ?? [];
+  if (!index || !mergeHead || !top) {
     const reason = lastLine(stderr) || "git did not answer";
     return { kind: "refused", refusal: notARepository(path, reason) };
   }
@@ -361,6 +367,10 @@ export async function readWorkTree(path: string): Promise<WorkTreeRead> {
       path,
       index: resolve(path, index),
       head: head ?? null,
+      isMerging: await access(resolve(path, mergeHead)).then(
+        () => true,
+        () => false,
+      ),
       emptyTree: createHash(hash === SHA256 ? SHA256 : "sha1")
         .update(EMPTY_TREE_OBJECT)
         .digest("hex"),

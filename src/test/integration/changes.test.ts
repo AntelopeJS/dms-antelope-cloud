@@ -28,6 +28,20 @@ async function repositoryState(path: string): Promise<string[]> {
     git(path, "status", "--porcelain"),
   ]);
 }
+
+/** Merges a branch that changed `a.txt` as the work branch did, which leaves the merge stopped on that file. */
+async function stopOnConflict(path: string): Promise<void> {
+  await writeFiles(path, { "a.txt": "a\n" });
+  await commitAll(path, "Start");
+  await git(path, "checkout", "--quiet", "-b", "side");
+  await writeFiles(path, { "a.txt": "side\n" });
+  await commitAll(path, "Side");
+  await git(path, "checkout", "--quiet", "develop");
+  await writeFiles(path, { "a.txt": "develop\n" });
+  await commitAll(path, "Develop");
+  await assert.rejects(git(path, "merge", "--quiet", "side"));
+}
+
 const TIMEOUT_MS = 20_000;
 
 describe("Unpublished changes", function () {
@@ -98,22 +112,10 @@ describe("Unpublished changes", function () {
   });
 
   it("reads the working copy of a merge that stopped on a conflict", async () => {
-    await writeFiles(repository.path, { "a.txt": "a\n" });
-    await commitAll(repository.path, "Start");
-    await git(repository.path, "checkout", "--quiet", "-b", "side");
-    await writeFiles(repository.path, { "a.txt": "side\n" });
-    await commitAll(repository.path, "Side");
-    await git(repository.path, "checkout", "--quiet", "develop");
-    await writeFiles(repository.path, { "a.txt": "develop\n" });
-    await commitAll(repository.path, "Develop");
-    const merge = await git(repository.path, "merge", "--quiet", "side").then(
-      () => "merged",
-      () => "stopped",
-    );
+    await stopOnConflict(repository.path);
 
     const summary = await readSummary();
 
-    assert.equal(merge, "stopped");
     assert.deepEqual(
       summary.files.map(({ kind, path }) => [kind, path]),
       [["added", "a.txt"]],
@@ -207,6 +209,26 @@ describe("Unpublished changes staged by the user", function () {
       ),
       "A\tnew.env\nD\told.env",
     );
+  });
+});
+
+describe("Publish of a stopped merge", function () {
+  this.timeout(TIMEOUT_MS);
+
+  it("is refused while a file is in conflict, writing nothing", async () => {
+    const { path } = await newRepository();
+    await stopOnConflict(path);
+    const before = await repositoryState(path);
+
+    const summary = await readSummary();
+    const answer = await requestPublish(PUBLISH_REQUEST);
+
+    assert.deepEqual(
+      [summary.ready, summary.refusal?.code, answer.status],
+      [false, "unresolved_conflicts", 409],
+    );
+    assert.equal(answer.refusal?.code, "unresolved_conflicts");
+    assert.deepEqual(await repositoryState(path), before);
   });
 });
 

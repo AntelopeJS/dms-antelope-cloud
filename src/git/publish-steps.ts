@@ -38,6 +38,7 @@ import type { VersionRef } from "./versions";
 export type LocalWrites =
   | {
       readonly kind: "commit";
+      /** How many files changed, 0 for a merge that keeps every file as HEAD has it. */
       readonly files: number;
       readonly message: string;
     }

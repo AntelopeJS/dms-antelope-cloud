@@ -4,6 +4,7 @@ import {
   changeTotals,
   workingCopyFiles,
 } from "./changed-files";
+import { git } from "./command";
 import type { PublishJob } from "./publish-job";
 import {
   isEnvironmentBranch,
@@ -20,6 +21,7 @@ import {
   onEnvironmentBranch,
   publishRunning,
   type Refusal,
+  unresolvedConflicts,
 } from "./refusal";
 import {
   originObject,
@@ -72,6 +74,8 @@ export type Unpublished = {
   readonly pending: Release | null;
   /** The working copy's files that differ from `since`. */
   readonly files: readonly ChangedFile[];
+  /** Why the working copy cannot be committed as it is, `null` when it can. */
+  readonly refusal: Refusal | null;
 };
 
 /**
@@ -149,11 +153,12 @@ export async function readUnpublished(
   snapshot: RepositorySnapshot,
 ): Promise<Unpublished> {
   const { since, pending } = releaseStanding(snapshot);
-  const files = await workingCopyFiles(
-    snapshot,
-    since?.commit ?? snapshot.emptyTree,
-  );
-  return { since, pending, files };
+  const [files, unmerged] = await Promise.all([
+    workingCopyFiles(snapshot, since?.commit ?? snapshot.emptyTree),
+    git(snapshot.path, ["ls-files", "--unmerged"]),
+  ]);
+  const refusal = unmerged === "" ? null : unresolvedConflicts();
+  return { since, pending, files, refusal };
 }
 
 /** The working copy's files that differ from HEAD: what a publish commits. */
@@ -168,7 +173,8 @@ export async function readUncommitted(
 
 /**
  * The version the next publish pushes. A pending version goes again only
- * while HEAD is its commit and nothing is left to commit; once HEAD moved, a
+ * while HEAD is its commit and nothing is left to commit, not even a merge
+ * that keeps every file as HEAD has it; once HEAD moved, a
  * new version takes HEAD, and the pending tag stays as it is.
  */
 export async function readNextVersion(
@@ -178,6 +184,7 @@ export async function readNextVersion(
   const { pending } = unpublished;
   if (
     pending !== null &&
+    !snapshot.isMerging &&
     pending.commit === snapshot.head &&
     (await readUncommitted(snapshot, unpublished)).length === 0
   ) {
@@ -186,12 +193,13 @@ export async function readNextVersion(
   return { kind: "new", number: snapshot.highestReleaseNumber + 1 };
 }
 
-/** Whether the working copy is clean and HEAD is the latest published version's commit. */
+/** Whether the working copy is clean, no merge waits for its commit and HEAD is the latest published version's commit. */
 export function isPublished(
   snapshot: RepositorySnapshot,
   unpublished: Unpublished,
 ): boolean {
   return (
+    !snapshot.isMerging &&
     unpublished.files.length === 0 &&
     snapshot.head === (unpublished.since?.commit ?? null)
   );
@@ -210,6 +218,7 @@ function firstRefusal(
   const check = checkRepository(snapshot);
   if (check.kind === "refused") return check.refusal;
   if (job?.status === "running") return publishRunning();
+  if (unpublished.refusal !== null) return unpublished.refusal;
   if (isPublished(snapshot, unpublished)) return nothingToPublish();
   return null;
 }

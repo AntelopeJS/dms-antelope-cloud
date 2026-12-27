@@ -15,6 +15,7 @@ import {
   git,
   installHook,
   newRepository,
+  pushFromAnotherClone,
   refObject,
   tagRelease,
   type TestRepository,
@@ -269,6 +270,42 @@ describe("Publish against an origin that moved", function () {
       await refObject(repository.path, "refs/tags/release/v1"),
       null,
     );
+  });
+});
+
+describe("Publish after a pull that stopped on a conflict", function () {
+  this.timeout(TIMEOUT_MS);
+
+  beforeEach(newProject);
+
+  it("commits the merge the user resolved by keeping every file as it was, and pushes it as a new version", async () => {
+    await publishAndWait();
+    await pushFromAnotherClone(repository);
+    await writeFiles(repository.path, { "elsewhere.txt": "ours\n" });
+    const refused = await publishAndWait();
+    await assert.rejects(
+      git(repository.path, "pull", "--no-rebase", "origin", WORK_BRANCH),
+    );
+    await writeFiles(repository.path, { "elsewhere.txt": "ours\n" });
+    await git(repository.path, "add", "elsewhere.txt");
+
+    const summary = await readSummary();
+    const job = await publishAndWait();
+
+    assert.equal(refused.failure?.step, "push");
+    assert.equal(summary.nextVersion.tag, "release/v3");
+    assert.deepEqual(
+      [job.status, job.version.tag, job.steps[0]?.title],
+      ["succeeded", "release/v3", "Commit the merge"],
+    );
+    const parents = await git(
+      repository.origin,
+      "log",
+      "-1",
+      "--format=%P",
+      WORK_BRANCH,
+    );
+    assert.equal(parents.split(" ").length, 2);
   });
 });
 

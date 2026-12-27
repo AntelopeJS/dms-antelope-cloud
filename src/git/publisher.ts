@@ -125,7 +125,7 @@ async function planRelease(
     kind: "planned",
     plan: {
       writes:
-        uncommitted.length === 0 && head !== null
+        uncommitted.length === 0 && head !== null && !snapshot.isMerging
           ? { kind: "tag", commit: head }
           : { kind: "commit", files: uncommitted.length, message },
       version: { number, tag, name: input.versionName || `Version ${number}` },
@@ -145,6 +145,9 @@ async function preflight(
   const check = checkRepository(snapshot);
   if (check.kind === "refused") return check;
   const unpublished = await readUnpublished(snapshot);
+  if (unpublished.refusal !== null) {
+    return { kind: "refused", refusal: unpublished.refusal };
+  }
   if (isPublished(snapshot, unpublished)) {
     return { kind: "refused", refusal: nothingToPublish() };
   }
@@ -175,7 +178,7 @@ function stepLabels(plan: PublishPlan): StepLabels {
     commit:
       writes.kind === "commit"
         ? {
-            title: `Commit ${plural(writes.files, "file")}`,
+            title: `Commit ${writes.files === 0 ? "the merge" : plural(writes.files, "file")}`,
             detail: `on ${plan.branch}`,
           }
         : { title: "Commit", detail: NOTHING_TO_COMMIT },
