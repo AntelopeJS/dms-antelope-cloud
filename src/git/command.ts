@@ -148,13 +148,15 @@ function signalGit(child: ChildProcess, name: NodeJS.Signals): void {
 /**
  * Kills what is left of git's process group, such as a hook that ignored the
  * request to stop, even after git itself ended. Only a call that has not
- * closed is signalled: some member of the group still holds git's output
- * then, so the group's id still belongs to it.
+ * closed is signalled. Then lets go of git's output, which a process that left
+ * the group may still hold, so that the call ends.
  */
 function killGitGroup(child: ChildProcess): void {
   if (child.pid === undefined || !running.has(child)) return;
   if (OWN_PROCESS_GROUP) signal(-child.pid, "SIGKILL");
   else signalGit(child, "SIGKILL");
+  child.stdout?.destroy();
+  child.stderr?.destroy();
 }
 
 /**
