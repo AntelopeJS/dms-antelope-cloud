@@ -20,10 +20,16 @@ import { newGitHubRepository, writeFiles } from "../helpers/repository";
 const PUBLISHED =
   "This DMS already publishes a project: disconnect it on the Connection page first.";
 
+const LINKED = "prj-acme-shop";
+
 const itemsSchema = z.object({
   items: z.array(z.object({ label: z.string(), value: z.string() })),
 });
 const bannerSchema = z.object({ title: z.string() }).nullable();
+const dialogSchema = z.object({
+  title: z.string(),
+  blocked: z.boolean().optional(),
+});
 const refusalSchema = z.object({ message: z.string() });
 
 async function applyNewProject(): Promise<void> {
@@ -95,6 +101,36 @@ describe("First-run setup, once the plan is applied", () => {
       [409, PUBLISHED],
     ]);
     assert.equal(banner?.title, "acme-blog is ready on AntelopeJS Cloud");
+  });
+});
+
+describe("First-run setup of a project chosen on the Connection page", () => {
+  const cloud = withMockCloud();
+
+  beforeEach(newGitHubRepository);
+
+  it("lets the owner choose the stages, and adds them when the plan is applied", async () => {
+    await signIn(cloud());
+    cloud().setEnvironments(LINKED, [
+      { id: "env-production", name: "production", isProtected: true },
+    ]);
+    await postRoute("/project", { projectId: LINKED });
+
+    const dialog = await readRoute("setup", "/stages-dialog", dialogSchema);
+    const planned = await postTo("setup", "/plan/stages", {
+      preview: false,
+      staging: true,
+    });
+    const applied = await postTo("setup", "/apply");
+
+    assert.deepEqual(dialog, { title: "Environments" });
+    assert.deepEqual([planned.status, applied.status], [200, 200]);
+    assert.deepEqual(
+      cloud()
+        .environmentsOf(LINKED)
+        .map(({ name }) => name),
+      ["production", "staging"],
+    );
   });
 });
 
