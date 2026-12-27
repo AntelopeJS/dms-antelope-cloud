@@ -89,6 +89,16 @@ const CASES: [string, CloudCallLog, string][] = [
     "debug",
   ],
   [
+    "the poll of a sign-in nobody approved yet, below the path of apiUrl",
+    {
+      method: "POST",
+      path: "/cloud/api/cloud/cli/token",
+      status: 400,
+      code: "authorization_pending",
+    },
+    "debug",
+  ],
+  [
     "the poll of a sign-in AntelopeJS Cloud asks to slow down",
     {
       method: "POST",
