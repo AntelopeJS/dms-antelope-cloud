@@ -23,6 +23,12 @@ Unknown routes answer 404 with `{ "error": "not_found" }`. Every route below `/a
 | `GET /api/cloud/projects/{id}/environments` | Lists the project's environments. Each serves the last of its deployments that went live and targets its latest one. Its state is `sleep` while a service sleeps, `build` while its latest deployment rolls out, `waiting` before its first deployment, `live` while it serves one, and `failed` otherwise. `acme-shop` has `preview` and a protected `production` at start, each building `env/<name>` from `acme/acme-shop` |
 | `GET /api/cloud/projects/{id}/environments/{environmentId}` | Answers one environment as the list does, or 404 |
 | `GET /api/cloud/projects/{id}/environments/{environmentId}/health` | Answers each service's runtime as `running`, or `sleeping` after `setSleeping` |
+| `POST /api/cloud/projects/{id}/environments/{environmentId}/services` | Creates a service from an upload or a repository, with its port and its exposure, and answers `{ serviceId, name, appName }`. Answers 409 for a name the environment has or an app name any project has, 403 `cloud.errors.projects.repository_not_granted` for a repository the GitHub installation does not grant, and 400 for a port outside 1024 to 65535 or a public service with no port |
+| `GET /api/cloud/services/{id}/settings` | Answers what builds the service, its scaling, its volume and the volume sizes allowed |
+| `PUT /api/cloud/services/{id}/port` | Sets `{ port }`, or removes it with `null`. Answers 400 `cloud.errors.settings.invalid_port` outside 1024 to 65535, and 409 `cloud.errors.settings.public_needs_port` for removing the port of a public service |
+| `PUT /api/cloud/services/{id}/network` | Opens the service to the internet, or closes it: `{ isPublic }`. Answers 409 `cloud.errors.settings.public_needs_port` for a service with no port |
+| `POST /api/cloud/services/{id}/variables/references` | Makes the variable `key` follow what another service of the environment publishes: `{ key, serviceId, publishedKey }`. Answers 409 `cloud.errors.settings.duplicate_key` for a key the service holds, and 404 for a service or a key nothing publishes |
+| `POST /api/cloud/services/{id}/volumes` | Attaches a volume, `{ name, mountPath, sizeGb }`. Answers 409 `cloud.errors.settings.volume_already_attached` for a service that has one |
 | `GET /api/cloud/services/{id}/deployments` | Answers the service's active builds and revisions, each with its build's branch and commit |
 | `POST /api/cloud/services/{id}/deployments/{revisionId}/rollback` | Moves the service back to the revision. Once every service of the environment runs one earlier deployment's revisions, it records a `rollback` deployment that serves them. Answers 409 for a revision it cannot go back to |
 | `GET /api/cloud/services/{id}/logs` | Streams the service's lines as server-sent events from the line after `Last-Event-ID`, then each new one. Answers `not_deployed` for a service that runs no revision |
@@ -61,7 +67,7 @@ The e2e run drives the mock over HTTP with these routes:
 | Route | What it does |
 | --- | --- |
 | `GET /__mock/requests` | Answers `{ "requests": ["GET /api/cloud/health"] }`, the requests received so far |
-| `POST /__mock/health` | Sets the health answer to `{ "kind": "ok", "revision": "abc123" }` or to `{ "kind": "error", "status": 503 }` |
+| `POST /__mock/health` | Sets the health answer to `{ "kind": "ok", "revision": "abc123" }`, to `{ "kind": "error", "status": 503 }`, to `{ "kind": "body", "body": "…" }`, a 200 with that text, or to `{ "kind": "silent" }`, no answer at all |
 | `POST /__mock/device` | Decides the last device code: `{ "decision": "approve" }`, `"deny"` or `"expire"` |
 | `POST /__mock/projects` | Sets the workspace's projects, each as `GET /api/cloud/projects/{id}` answers it: `{ "projects": [...] }`. Their environments build `env/<name>`, `production` is protected, and their services build from `acme/acme-shop` |
 | `POST /__mock/slow-down` | Answers the next token trades with 429 `slow_down`: `{ "times": 1 }` for one |
@@ -70,6 +76,7 @@ The e2e run drives the mock over HTTP with these routes:
 | `POST /__mock/resources` | Sets the databases an environment runs: `{ "environmentId": "env-production", "resources": [...] }` |
 | `POST /__mock/tier` | Sets the tier of the workspace's plan, `"pro"` at start: `{ "tier": "free" }` makes a preview environment, a third service and a second database refuse as the Free plan does |
 | `POST /__mock/catalog` | Replaces the catalog of modules that need a database: `{ "entries": [...] }`. At start it holds `@antelopejs/mongodb`, `@antelopejs/redis` (from the Hobby tier), `@antelopejs/mysql` (from Pro) and `@antelopejs/postgres`, which it does not offer |
+| `GET /__mock/volumes` | Answers the volume each service mounts: `{ "volumes": [{ "serviceId": "…", "name": "…", "mountPath": "…", "sizeGb": 1 }] }` |
 | `POST /__mock/volumes/refuse` | Refuses every volume a service asks for with a 409 and this error code, as AntelopeJS Cloud does past a ceiling of the workspace's plan: `{ "code": "cloud.errors.limits.volumes_per_workspace" }`; `{ "code": null }` accepts them again |
 | `POST /__mock/apply-busy` | Makes the apply answer 503, as when another apply holds the lock: `{ "busy": true }` |
 | `GET /__mock/variables` | Answers `{ variables, published, revealSecrets, refusedKey }`, secret values included |
@@ -97,7 +104,7 @@ The backend tests can hold answers back with `setLatency({ device, token })`. Th
 
 - `setEnvironments`, `setEnvironmentAllowance`, `grantRepositories` and `failNextBuild` do what the control routes do.
 - `loseAnswers(count)` makes the next `count` Cloud API requests answer 502 once the mock acted on them.
-- `environmentsOf`, `linkedRepository` and `servicesOf` read what the mock holds. Each environment the mock lists builds `env/<name>` and answers on `https://<name>.acme-shop.example.test`.
+- `environmentsOf`, `linkedRepository` and `servicesOf` read what the mock holds. Each environment the mock holds at start builds `env/<name>` and answers on `https://<name>.acme-shop.example.test`.
 - The `variables` property holds the variables the mock holds, secret values included.
 - `deployments` holds the same controls as `/__mock/deployments/*` (`deployCommit` for `commit`). It adds `set(deployments)`, which replaces every deployment, and `setLaterPages(mode)`, which makes the project route refuse, repeat, empty or ignore the cursor of the pages after the first. It records `rollbacks`, `logReads` and the `openStreams`.
 
