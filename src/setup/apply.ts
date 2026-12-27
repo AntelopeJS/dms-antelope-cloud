@@ -312,6 +312,7 @@ async function applyOnce(tenantId: string): Promise<ApplyItem[]> {
   );
   await model.markApplied(
     tenantId,
+    stored?.environments ?? [],
     { at: new Date(), projectId },
     rollout.notOnPlan,
     failuresOf(rollout.items).map(({ step, name, status, code }) => ({
