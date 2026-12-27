@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import LogViewer from '../app/components/LogViewer.vue'
+import { LOG_TIME } from '../app/utils/log-line'
 import type { SseRequest } from '../app/utils/log-stream'
 
 const SOURCES = {
@@ -153,6 +154,28 @@ describe('AntelopeCloudLogViewer', () => {
 			'Reconnecting…Stream dropped at 10:15:30. Missed lines will be replayed.',
 		)
 		expect(lines(wrapper)).toHaveLength(1)
+	})
+
+	it('names the time it really tries again at while every stream is taken, however often and whatever wait is asked for', async () => {
+		vi.useFakeTimers()
+		vi.setSystemTime(new Date(2026, 10, 10, 10, 15, 30))
+		vi.spyOn(Math, 'random').mockReturnValue(0)
+		const { wrapper, requests } = await mountViewer('env-production')
+
+		const named: string[] = []
+		const opened: string[] = []
+		for (const retryMs of [1000, 1000, 1000, 60_000]) {
+			const request = requests.at(-1)
+			request?.onEvent('status', { status: 'busy', retryMs }, null)
+			request?.onClose?.('eof')
+			await flushPromises()
+			named.push(wrapper.find('[data-testid="log-notice"] p').text())
+			await vi.advanceTimersToNextTimerAsync()
+			opened.push(`Trying again at ${LOG_TIME.format(new Date())}.`)
+		}
+
+		expect(requests).toHaveLength(5)
+		expect(named).toEqual(opened)
 	})
 
 	it('says the environment is sleeping', async () => {

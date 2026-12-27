@@ -46,6 +46,7 @@ export interface LogActions {
 	readonly status: {
 		readonly status: RelayStatus
 		readonly now: Date
+		/** How long the viewer waits before it tries again after `busy`. */
 		readonly retryMs: number | null
 	}
 	readonly dropped: { readonly now: Date }
@@ -309,16 +310,14 @@ export function followLogs(options: FollowOptions): () => void {
 		void options.wait(ms).then(connect)
 	}
 
-	const afterBusy = (retryMs: number | null) => {
+	const busyWait = (retryMs: number | null): number => {
 		busyDelay =
 			busyDelay === null
 				? BUSY_DELAY_MS
 				: Math.min(busyDelay * 2, MAX_BUSY_DELAY_MS)
-		later(
-			Math.max(
-				Math.min(retryMs ?? 0, MAX_BUSY_DELAY_MS),
-				busyDelay / 2 + (random() * busyDelay) / 2,
-			),
+		return Math.max(
+			Math.min(retryMs ?? 0, MAX_BUSY_DELAY_MS),
+			busyDelay / 2 + (random() * busyDelay) / 2,
 		)
 	}
 
@@ -344,8 +343,11 @@ export function followLogs(options: FollowOptions): () => void {
 				}
 				const status = eventName === 'status' ? statusOf(data) : null
 				if (!status) return
-				last = status
-				options.dispatch({ type: 'status', now: new Date(), ...status })
+				last =
+					status.status === 'busy'
+						? { ...status, retryMs: busyWait(status.retryMs) }
+						: status
+				options.dispatch({ type: 'status', now: new Date(), ...last })
 			},
 			onError: (error) => {
 				if (!isRefusal(error)) return
@@ -360,7 +362,7 @@ export function followLogs(options: FollowOptions): () => void {
 			onClose: (reason) => {
 				if (stopped || reason === 'aborted') return
 				if (last && isClosedReason(last.status)) return
-				if (last?.status === 'busy') afterBusy(last.retryMs)
+				if (last?.status === 'busy') later(last.retryMs ?? 0)
 				else afterDrop()
 			},
 		})
