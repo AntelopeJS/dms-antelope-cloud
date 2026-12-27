@@ -169,6 +169,47 @@ describe("Unpublished changes", function () {
   });
 });
 
+describe("Unpublished changes staged by the user", function () {
+  this.timeout(TIMEOUT_MS);
+
+  it("lists what a publish commits of an ignored file: its removal from git, or its forced addition", async () => {
+    const repository = await newRepository();
+    await writeFiles(repository.path, {
+      ".gitignore": "*.env\n",
+      "old.env": "TOKEN=1\n",
+    });
+    await git(repository.path, "add", "--force", "old.env");
+    await publishAndWait();
+    await git(repository.path, "rm", "--quiet", "--cached", "old.env");
+    await writeFiles(repository.path, { "new.env": "TOKEN=2\n" });
+    await git(repository.path, "add", "--force", "new.env");
+
+    const { files, ready } = await readSummary();
+    const job = await publishAndWait();
+
+    assert.equal(ready, true);
+    assert.deepEqual(
+      files.map(({ kind, path }) => [kind, path]),
+      [
+        ["added", "new.env"],
+        ["deleted", "old.env"],
+      ],
+    );
+    assert.equal(job.steps[0]?.title, "Commit 2 files");
+    assert.equal(
+      await git(
+        repository.path,
+        "show",
+        "--format=",
+        "--name-status",
+        "--no-renames",
+        "HEAD",
+      ),
+      "A\tnew.env\nD\told.env",
+    );
+  });
+});
+
 describe("Publish refusals", function () {
   this.timeout(TIMEOUT_MS);
 

@@ -111,7 +111,7 @@ export function filesBetween(
  * stat data of the index entries, judges which ones are racily clean as it
  * would on the user's index, and hashes only the files that changed. Reads
  * the user's index and never writes it. Copies nothing when there is no index
- * to read, and git then hashes every file.
+ * to read, and git then starts from an empty one and hashes every file.
  */
 async function copyIndex(index: string, copy: string): Promise<void> {
   const stats = await stat(index).catch(() => null);
@@ -122,25 +122,20 @@ async function copyIndex(index: string, copy: string): Promise<void> {
 
 /**
  * The files of the working copy, tracked and untracked but not ignored, that
- * differ from `base`. Reads them through an index of its own: a copy of the
- * user's index reset to HEAD (an empty one for a branch with no commit), so
+ * differ from `base`, and the ignored ones the user staged: what a publish
+ * commits when `base` is HEAD. Stages them in a copy of the user's index, so
  * the user's index is never touched.
  */
 export async function workingCopyFiles(
   workTree: WorkTree,
   base: string,
 ): Promise<ChangedFile[]> {
-  const { path, head } = workTree;
+  const { path } = workTree;
   const folder = await mkdtemp(join(tmpdir(), "antelope-cloud-index-"));
   try {
     const index = join(folder, "index");
     const env = { GIT_INDEX_FILE: index };
-    if (head) {
-      await copyIndex(workTree.index, index);
-      await git(path, ["read-tree", "--reset", head], { env });
-    } else {
-      await git(path, ["read-tree", "--empty"], { env });
-    }
+    await copyIndex(workTree.index, index);
     await git(path, ["add", "--all"], { env });
     return await diffFiles(path, ["--cached", base], env);
   } finally {
