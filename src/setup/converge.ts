@@ -20,7 +20,11 @@ import {
 } from "../environments/roles";
 import { connectEnvironment } from "../resources/apply";
 import { writeDecided } from "../variables/decide";
-import { type Deployment, deployEnvironment } from "./deploy";
+import {
+  type Deployment,
+  deployEnvironment,
+  ORIGIN_UNREACHABLE,
+} from "./deploy";
 import { type Expected, decidedValuesOf, readEnvironmentState } from "./lacks";
 import { type RolloutItem, type StepName, storageItemOf } from "./items";
 import { giveAppVolume, VOLUME_REFUSALS } from "./volume";
@@ -41,6 +45,10 @@ const FILLING_STEPS: readonly StepName[] = [
 ];
 
 function deployItemOf(name: string, deployment: Deployment): RolloutItem {
+  if (deployment.kind === ORIGIN_UNREACHABLE) {
+    const code = ORIGIN_UNREACHABLE;
+    return { step: "deploy", name, outcome: "failed", status: null, code };
+  }
   return deployment.kind === "started"
     ? {
         step: "deploy",

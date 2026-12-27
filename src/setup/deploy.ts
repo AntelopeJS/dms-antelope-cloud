@@ -21,6 +21,9 @@ import {
 export const LINKED_SERVICES_NOT_DEPLOYED =
   "cloud.errors.deploy.linked_services_not_deployed";
 
+/** The code a first build is recorded as failed with when origin does not answer. */
+export const ORIGIN_UNREACHABLE = "origin_unreachable";
+
 /**
  * What the apply asks AntelopeJS Cloud to build for an environment whose
  * services it never deployed: the commit that `branch` holds on origin, and
@@ -39,16 +42,17 @@ export interface EnvironmentDeploy extends PlannedDeploy {
 
 /**
  * What `branch` holds on the origin of the repository this DMS publishes:
- * `null` when origin does not answer or holds no such branch, as before a
- * first publish, which then deploys it.
+ * `null` when origin holds no such branch, as before a first publish, which
+ * then deploys it, and `unreachable` when origin does not answer.
  */
 async function readBranchTip(
   branch: string,
   origin: OriginRead,
-): Promise<PlannedDeploy | null> {
+): Promise<PlannedDeploy | "unreachable" | null> {
   const read = await readRepository(cloudSettings().repositoryPath, origin);
   if (read.kind !== "read") return null;
   const { origin: state, releases } = read.snapshot;
+  if (state.kind === "unreachable") return "unreachable";
   const commit = originObject(state, branchRef(branch));
   if (commit === undefined) return null;
   const release = releases.find((one) => one.commit === commit);
@@ -72,17 +76,21 @@ export async function plannedDeploy(
     ({ kind }) => kind === "app" || kind === "dashboard",
   );
   if (reading.branch === null || !(reading.undeployed || creates)) return null;
-  return readBranchTip(reading.branch, origin);
+  const tip = await readBranchTip(reading.branch, origin);
+  return tip === "unreachable" ? null : tip;
 }
 
 /**
  * What asking AntelopeJS Cloud to build an environment came to: it was asked
- * for `commit` (`started`), had been built already (`existing`), or still
- * lacks what it needs to start (`not_ready`).
+ * for `commit` (`started`), had been built already (`existing`), still lacks
+ * what it needs to start (`not_ready`), or was not asked because origin does
+ * not say what its branch holds (`origin_unreachable`).
  */
 export type Deployment =
   | ({ readonly kind: "started" } & PlannedDeploy)
-  | { readonly kind: "existing" | "not_ready" };
+  | {
+      readonly kind: "existing" | "not_ready" | typeof ORIGIN_UNREACHABLE;
+    };
 
 /**
  * Has AntelopeJS Cloud build the commit the environment's branch holds on
@@ -111,6 +119,7 @@ export async function deployEnvironment(
   if (reading.branch === null) return null;
   const target = await readBranchTip(reading.branch, "fresh");
   if (target === null) return null;
+  if (target === "unreachable") return { kind: ORIGIN_UNREACHABLE };
   if (blocking(reading.lacks).length > 0) return { kind: "not_ready" };
   await api.environments.promote(projectId, environmentId, {
     commit: target.commit,
