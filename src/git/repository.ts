@@ -243,7 +243,8 @@ type OriginEntry = {
  * What origin listed for each repository, kept for `maxAgeMs` so that pages
  * read every few seconds do not ask origin over the network each time. An
  * entry answers for the origin URL it was listed from only, and reads that
- * come while a listing runs share it.
+ * come while a listing runs share it. A listing origin did not answer is
+ * dropped once it ends.
  */
 export class OriginCache {
   private readonly entries = new Map<string, OriginEntry>();
@@ -266,14 +267,21 @@ export class OriginCache {
     return this.refresh(path, url, list);
   }
 
-  /** What `list` answers now, kept as the repository's latest listing. */
+  /** What `list` answers now, kept as the repository's latest listing when origin answers. */
   refresh(
     path: string,
     url: string,
     list: () => Promise<OriginState>,
   ): Promise<OriginState> {
     const state = list();
-    this.entries.set(path, { url, listedAt: this.now(), state });
+    const entry = { url, listedAt: this.now(), state };
+    this.entries.set(path, entry);
+    const drop = (): void => {
+      if (this.entries.get(path) === entry) this.forget(path);
+    };
+    void state.then(({ kind }) => {
+      if (kind === "unreachable") drop();
+    }, drop);
     return state;
   }
 
