@@ -28,11 +28,38 @@ await test("the old product name fails in any case and across a line break", () 
   );
 });
 
+await test("the old product name fails when a comment or a quote wraps it", () => {
+  assert.deepEqual(
+    found(
+      [
+        "/**",
+        " * Refused once Antelope",
+        " * Cloud answers.",
+        " */",
+        "  // signs in to Antelope",
+        "  // Cloud again",
+        "> through Antelope",
+        "> Cloud.",
+        "# set by Antelope",
+        "# Cloud",
+      ].join("\n"),
+    ),
+    [
+      [2, "Antelope\n * Cloud"],
+      [5, "Antelope\n  // Cloud"],
+      [7, "Antelope\n> Cloud"],
+      [9, "Antelope\n# Cloud"],
+    ],
+  );
+});
+
 await test("the new product name and the technical identifiers pass", () => {
   assert.deepEqual(
     found(
       [
         "Connect to AntelopeJS Cloud.",
+        " * refused once AntelopeJS",
+        " * Cloud answers",
         "@antelopejs/dms-antelope-cloud registers the module antelope-cloud",
         "<AntelopeCloudPublishRoute />",
         "/modules/antelope-cloud/connection",
