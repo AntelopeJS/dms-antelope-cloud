@@ -59,6 +59,7 @@ export function serviceAppName(
 }
 
 const HTTP_UNAUTHORIZED = 401;
+const HTTP_SERVER_ERROR = 500;
 
 /** A service of an environment, as AntelopeJS Cloud lists it. */
 export interface ListedService {
@@ -102,7 +103,9 @@ async function dockerfileOf(
     return source?.dockerfilePath;
   } catch (error) {
     const isUnreadable =
-      error instanceof CloudApiError && error.status !== HTTP_UNAUTHORIZED;
+      error instanceof CloudApiError &&
+      error.status !== HTTP_UNAUTHORIZED &&
+      error.status < HTTP_SERVER_ERROR;
     if (!isUnreadable) throw error;
     return undefined;
   }
