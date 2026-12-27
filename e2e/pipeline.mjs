@@ -53,7 +53,7 @@ export function preview(commit) {
  * Preview, Staging and Production serving the commits of a pipeline.
  *
  * @param {PipelineCommits} commits What each stage serves
- * @returns {Record<string, unknown>} The order of `POST /__mock/environments`
+ * @returns {{ projectId: string, environments: Record<string, unknown>[] }} The order of `POST /__mock/environments`
  */
 export function pipeline(commits) {
   return {

@@ -97,7 +97,7 @@ To try the managed connection, also set `ANTELOPE_CLOUD_TOKEN=mock-managed-token
 
 Before the first `pnpm e2e`, install Chromium with `pnpm exec playwright install chromium`. The run takes free ports of its own, so it runs beside `pnpm dev` and `pnpm frontend:dev`. Only its mock cloud API listens on the fixed port 4010, so stop a mock you started there. The first run builds the dashboard, which takes a few minutes. A later run reuses that build from `~/.cache/dms-e2e/frontend` while its inputs are unchanged. Each journey records its checks and a screenshot of each step under `evidence/<feature>/<journey>/` of the run's folder, along with the run's logs. The run's folder is in `DMS_E2E_RUNS`, the system temp folder's `dms-e2e/` by default.
 
-CI picks the journeys by event. A pull request runs the `@smoke` journeys, or all of them once it carries the `ci:full` label. The merge queue, a manual dispatch and a push to `main` run all of them. Every run splits its journeys across two jobs with Playwright's `--shard`, and the nightly run merges the shards' reports.
+CI picks the journeys by event. A pull request runs the `@smoke` journeys, or all of them once it carries the `ci:full` label. The merge queue and a manual dispatch run all of them, and a push to `main` runs none. Every run splits its journeys across two jobs with Playwright's `--shard`, and the nightly run merges the shards' reports.
 
 No test calls a real AntelopeJS Cloud. Point the module at the mock in `src/test/mock-cloud.ts`, and give the mock a route when a page needs a new cloud endpoint.
 
@@ -107,7 +107,7 @@ No test calls a real AntelopeJS Cloud. Point the module at the mock in `src/test
 
 1. Remove the `stub` field of its entry in `src/pages/navigation.ts`.
 2. Add `src/pages/<id>.ts`, with a page class that extends `PageController("<id>", navigationEntry("<id>"))`.
-3. Import the new file in `construct()` in `src/index.ts`.
+3. Import the new file in `registerPages()` in `src/lifecycle.ts`.
 
 `navigationEntry` accepts only the ids of entries without a `stub`, so the compiler rejects a page file for an entry that is still a stub. The entry keeps the page's label, icon, group and position.
 
@@ -119,9 +119,9 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) for commit and 
 
 `.github/workflows/release.yml` publishes the package to npm as `@antelopejs/dms-antelope-cloud`, public and with provenance:
 
-- A run by hand from `main` publishes a stable version, exact or the automatic increment.
-- A push to `main` publishes a preview.
-- A pull request that carries the `preview` label publishes a `pr-<n>` preview on each push.
+- A run by hand from `main` publishes the stable version `release-version` names, from the commit whose full SHA `release-commit` gives. Without a version it publishes nothing.
+- A run by hand with `preview`, from `main` or a `work/*` branch, publishes a preview under the npm dist-tag `next`.
+- A pull request that carries the `preview` label publishes a preview to pkg.pr.new, not to npm, on each push.
 
 The workflow runs the organisation's public release workflow, which publishes through npm trusted publishing (OIDC), so the repository holds no npm token. `release-it` bumps the version, writes `CHANGELOG.md` from the commits since the last `v*` tag, tags the release and creates the GitHub release.
 

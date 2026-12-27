@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { type CloudApi, CloudApiError } from "@antelopejs/cloud-sdk";
 import { DASHBOARD_DOCKERFILE } from "../dashboard/dockerfile";
 
@@ -12,9 +13,25 @@ const PRODUCTION = "production";
 const MAX_APP_NAME_LENGTH = 40;
 /** How much of an environment's name an application name keeps. */
 const MAX_ENVIRONMENT_PART = 14;
+/** How much of its digest ends an environment's name that was cut. */
+const DIGEST_LENGTH = 4;
 
 function clipped(slug: string, length: number): string {
   return slug.slice(0, length).replace(/-+$/, "");
+}
+
+/**
+ * An environment's name as an application name keeps it. One that is cut ends
+ * with a digest of the whole, so two that start alike stay apart.
+ */
+function environmentPart(name: string): string {
+  if (name.length <= MAX_ENVIRONMENT_PART) return name;
+  const digest = createHash("sha256")
+    .update(name)
+    .digest("hex")
+    .slice(0, DIGEST_LENGTH);
+  const kept = clipped(name, MAX_ENVIRONMENT_PART - DIGEST_LENGTH - 1);
+  return `${kept}-${digest}`;
 }
 
 /**
@@ -36,7 +53,7 @@ export function serviceAppName(
   if (environmentName === PRODUCTION) {
     return `${clipped(projectSlug, room)}${suffix}`;
   }
-  const environment = clipped(environmentName, MAX_ENVIRONMENT_PART);
+  const environment = environmentPart(environmentName);
   const project = clipped(projectSlug, room - environment.length - 1);
   return `${project}-${environment}${suffix}`;
 }

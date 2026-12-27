@@ -118,6 +118,18 @@ describe("Deployment page, the log of a failed build", () => {
     assert.deepEqual(await buildLog(FAILED), { state: "unreachable" });
   });
 
+  it("asks to sign in again once the sign-in is revoked, instead of blaming the Cloud", async () => {
+    await connectProject(cloud());
+    cloud().revokeTokens();
+
+    const { status, body } = await read(deploymentPath(FAILED, "/build-log"));
+
+    assert.deepEqual(
+      [status, englishText(messageSchema.parse(body).message)],
+      [409, "AntelopeJS Cloud refused the stored sign-in. Sign in again."],
+    );
+  });
+
   it("answers 404 for a deployment the project never ran, without a Cloud log read", async () => {
     await connectProject(cloud());
 

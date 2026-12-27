@@ -27,6 +27,7 @@ export interface GitOutput {
   /** The exit code; `-1` when git could not start, timed out or printed too much. */
   readonly exitCode: number;
   readonly stdout: string;
+  /** What git printed on standard error, after the reason when `exitCode` is `-1`. */
   readonly stderr: string;
 }
 
@@ -46,7 +47,7 @@ export class GitError extends Error {
   ) {
     super(
       redactCredentials(
-        `git ${args[0] ?? ""} failed: ${lastLine(output.stderr) || `exit code ${output.exitCode}`}`,
+        `git ${args[0] ?? ""} failed: ${firstErrorLine(output.stderr) || `exit code ${output.exitCode}`}`,
       ),
     );
     this.name = "GitError";
@@ -66,27 +67,18 @@ export function commandLine(args: readonly string[]): string {
   return redactCredentials(["git", ...words].join(" "));
 }
 
-/** The last non-empty line of a text, trimmed. */
-export function lastLine(text: string): string {
-  const lines = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  return lines.pop() ?? "";
-}
-
 const ERROR_PREFIX = /^(?:error|fatal):\s*/u;
-const HINT_PREFIX = "hint:";
+const NOTE_PREFIX = /^(?:hint|warning):/iu;
 
 /**
- * The first line git printed that is not a hint, without its `error:` or
+ * The first line git printed that is no hint or warning, without its `error:` or
  * `fatal:` prefix: `tag 'release/v1' already exists`. Empty when there is none.
  */
 export function firstErrorLine(text: string): string {
   const line = text
     .split("\n")
     .map((entry) => entry.trim())
-    .find((entry) => entry !== "" && !entry.startsWith(HINT_PREFIX));
+    .find((entry) => entry !== "" && !NOTE_PREFIX.test(entry));
   return line?.replace(ERROR_PREFIX, "") ?? "";
 }
 
@@ -156,13 +148,15 @@ function signalGit(child: ChildProcess, name: NodeJS.Signals): void {
 /**
  * Kills what is left of git's process group, such as a hook that ignored the
  * request to stop, even after git itself ended. Only a call that has not
- * closed is signalled: some member of the group still holds git's output
- * then, so the group's id still belongs to it.
+ * closed is signalled. Then lets go of git's output, which a process that left
+ * the group may still hold, so that the call ends.
  */
 function killGitGroup(child: ChildProcess): void {
   if (child.pid === undefined || !running.has(child)) return;
   if (OWN_PROCESS_GROUP) signal(-child.pid, "SIGKILL");
   else signalGit(child, "SIGKILL");
+  child.stdout?.destroy();
+  child.stderr?.destroy();
 }
 
 /**
@@ -226,7 +220,7 @@ export function runGit(
           : {
               exitCode: -1,
               stdout: stdout(),
-              stderr: `${stderr()}${failure ?? "git ended without an exit code"}`,
+              stderr: `${failure ?? "git ended without an exit code"}\n${stderr()}`,
             },
       );
     };

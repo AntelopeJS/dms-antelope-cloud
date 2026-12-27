@@ -95,13 +95,22 @@ describe("The dashboard's Dockerfile", () => {
       dashboardAppName(long, "staging"),
       "a-project-whose-name-i-staging-dashboard",
     );
-    assert.equal(
+    assert.match(
       dashboardAppName(long, "an-environment-with-a-long-name"),
-      "a-project-whose-an-environment-dashboard",
+      /^a-project-whose-an-enviro-[0-9a-f]{4}-dashboard$/,
     );
     for (const environment of ["production", "staging", "preview", "qa"]) {
       assert.equal(dashboardAppName(long, environment).length <= 40, true);
       assert.doesNotMatch(dashboardAppName(long, environment), /--/);
     }
+  });
+
+  it("gives two environments whose long names start alike different names", () => {
+    const names = ["customer-acme-one", "customer-acme-two"].map((name) =>
+      dashboardAppName("shop", name),
+    );
+
+    assert.notEqual(names[0], names[1]);
+    for (const name of names) assert.match(name, /^shop-customer-[^-]/);
   });
 });

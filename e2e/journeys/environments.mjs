@@ -44,17 +44,20 @@ export const journeys = [
       await connectThroughApi(ctx, PROJECT);
       await newGitHubRepository(E2E_PROJECT);
       const commits = await pushPipeline(E2E_PROJECT);
-      await mock("environments", pipeline(commits));
+      const { projectId, environments } = pipeline(commits);
+      await mock("environments", {
+        projectId,
+        environments: environments.toReversed(),
+      });
 
       await step(ctx, "Environments lists the pipeline in order", async () => {
         await signIn(tab);
         await openPage(page, "Environments");
-        await expect(environmentRow(page, "env/staging")).toContainText(
+        await expect(environmentRow(page, "env/")).toContainText([
+          `#6 · ${short(commits.preview)}`,
           `#5 · ${short(commits.staging)}`,
-        );
-        await expect(environmentRow(page, "env/production")).toContainText(
           `#2 · ${short(commits.production)}`,
-        );
+        ]);
       });
 
       await step(

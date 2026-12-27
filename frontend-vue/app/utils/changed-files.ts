@@ -62,6 +62,25 @@ export function readFilesField(answer: unknown, field: string): ChangedFile[] {
 	)
 }
 
+/** The code of the refusal a changes summary carries, `null` for none. */
+function refusalCode(answer: unknown): unknown {
+	if (typeof answer !== 'object' || answer === null) return null
+	const refusal: unknown = 'refusal' in answer ? answer.refusal : null
+	return typeof refusal === 'object' && refusal !== null && 'code' in refusal
+		? refusal.code
+		: null
+}
+
+/** Whether a changes summary says that nothing is left to publish. */
+export function isAllPublished(answer: unknown): boolean {
+	return refusalCode(answer) === 'nothing_to_publish'
+}
+
+/** Whether a route's answer says that git could not read the files, which its empty list alone does not. */
+export function areFilesUnread(answer: unknown): boolean {
+	return refusalCode(answer) === 'unreadable_working_copy'
+}
+
 /** `+N` and `−M` sums of a list; a binary file counts for neither. */
 export function sumLines(files: readonly ChangedFile[]): {
 	additions: number

@@ -20,7 +20,11 @@ import {
 } from "../environments/roles";
 import { connectEnvironment } from "../resources/apply";
 import { writeDecided } from "../variables/decide";
-import { type Deployment, deployEnvironment } from "./deploy";
+import {
+  type Deployment,
+  deployEnvironment,
+  ORIGIN_UNREACHABLE,
+} from "./deploy";
 import { type Expected, decidedValuesOf, readEnvironmentState } from "./lacks";
 import { type RolloutItem, type StepName, storageItemOf } from "./items";
 import { giveAppVolume, VOLUME_REFUSALS } from "./volume";
@@ -41,6 +45,10 @@ const FILLING_STEPS: readonly StepName[] = [
 ];
 
 function deployItemOf(name: string, deployment: Deployment): RolloutItem {
+  if (deployment.kind === ORIGIN_UNREACHABLE) {
+    const code = ORIGIN_UNREACHABLE;
+    return { step: "deploy", name, outcome: "failed", status: null, code };
+  }
   return deployment.kind === "started"
     ? {
         step: "deploy",
@@ -209,13 +217,15 @@ async function ensureVariables(
  * Cloud decides, which need the addresses and the databases. Every step reads
  * the environment first, so a run on a half applied one creates only what is
  * missing. A step AntelopeJS Cloud refuses is recorded with its status and
- * error code and the steps that do not need it still run. The last step has
+ * error code and the steps that do not need it still run, unless the page
+ * gives words to the refusal, which stops the run. The last step has
  * AntelopeJS Cloud build the environment when it never built its services,
  * and the others filled it all.
  *
  * @param environmentId The environment's id
  * @param name The environment's name
- * @throws The refusal of a token AntelopeJS Cloud refuses, or of no answer
+ * @throws The refusal of a token AntelopeJS Cloud refuses, of no answer, or
+ * of a step whose refusal the page gives words to
  */
 export async function convergeEnvironment(
   connection: ActiveConnection,

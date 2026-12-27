@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { realpath } from "node:fs/promises";
+import { access, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
-import { git, lastLine, redactCredentials, runGit } from "./command";
+import { firstErrorLine, git, redactCredentials, runGit } from "./command";
 import { notARepository, type Refusal } from "./refusal";
 import { branchOfRef, environmentOfBranch, releaseNumber } from "./refs";
 
@@ -46,6 +46,8 @@ export type WorkTree = {
   readonly index: string;
   /** The commit HEAD points to, `null` on a branch with no commit yet. */
   readonly head: string | null;
+  /** Whether a merge was started and its commit not made yet. */
+  readonly isMerging: boolean;
   /** The id of the empty tree in this repository's hash. */
   readonly emptyTree: string;
 };
@@ -89,7 +91,8 @@ const ORIGIN_REFS = ["refs/heads/*", "refs/tags/release/*"];
 const EMAIL_BRACKETS = /^<|>$/gu;
 const EMPTY_TREE_OBJECT = "tree 0\0";
 const SHA256 = "sha256";
-const WORK_TREE_OUTPUT = /^(.+?)\n(.+?)\n(.+?)\n(?:([\da-f]{40,64})\n)?$/su;
+const WORK_TREE_OUTPUT =
+  /^(.+?)\n(.+?)\n(.+?)\n(.+?)\n(?:([\da-f]{40,64})\n)?$/su;
 
 /**
  * Splits `for-each-ref` output written with fields joined and ended by NUL:
@@ -207,7 +210,7 @@ async function listOrigin(
     return {
       kind: "unreachable",
       url: redactCredentials(url),
-      reason: redactCredentials(lastLine(listing.stderr)),
+      reason: redactCredentials(firstErrorLine(listing.stderr)),
     };
   }
   return {
@@ -240,7 +243,8 @@ type OriginEntry = {
  * What origin listed for each repository, kept for `maxAgeMs` so that pages
  * read every few seconds do not ask origin over the network each time. An
  * entry answers for the origin URL it was listed from only, and reads that
- * come while a listing runs share it.
+ * come while a listing runs share it. A listing origin did not answer is
+ * dropped once it ends.
  */
 export class OriginCache {
   private readonly entries = new Map<string, OriginEntry>();
@@ -263,14 +267,21 @@ export class OriginCache {
     return this.refresh(path, url, list);
   }
 
-  /** What `list` answers now, kept as the repository's latest listing. */
+  /** What `list` answers now, kept as the repository's latest listing when origin answers. */
   refresh(
     path: string,
     url: string,
     list: () => Promise<OriginState>,
   ): Promise<OriginState> {
     const state = list();
-    this.entries.set(path, { url, listedAt: this.now(), state });
+    const entry = { url, listedAt: this.now(), state };
+    this.entries.set(path, entry);
+    const drop = (): void => {
+      if (this.entries.get(path) === entry) this.forget(path);
+    };
+    void state.then(({ kind }) => {
+      if (kind === "unreachable") drop();
+    }, drop);
     return state;
   }
 
@@ -340,14 +351,17 @@ export async function readWorkTree(path: string): Promise<WorkTreeRead> {
     "--show-object-format",
     "--git-path",
     "index",
+    "--git-path",
+    "MERGE_HEAD",
     "--show-toplevel",
     "--quiet",
     "--verify",
     "HEAD^{commit}",
   ]);
-  const [, hash, index, top, head] = WORK_TREE_OUTPUT.exec(stdout) ?? [];
-  if (!index || !top) {
-    const reason = lastLine(stderr) || "git did not answer";
+  const [, hash, index, mergeHead, top, head] =
+    WORK_TREE_OUTPUT.exec(stdout) ?? [];
+  if (!index || !mergeHead || !top) {
+    const reason = firstErrorLine(stderr) || "git did not answer";
     return { kind: "refused", refusal: notARepository(path, reason) };
   }
   const [root, folder] = await Promise.all([realpath(top), realpath(path)]);
@@ -361,6 +375,10 @@ export async function readWorkTree(path: string): Promise<WorkTreeRead> {
       path,
       index: resolve(path, index),
       head: head ?? null,
+      isMerging: await access(resolve(path, mergeHead)).then(
+        () => true,
+        () => false,
+      ),
       emptyTree: createHash(hash === SHA256 ? SHA256 : "sha1")
         .update(EMPTY_TREE_OBJECT)
         .digest("hex"),

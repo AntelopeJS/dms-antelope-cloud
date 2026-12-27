@@ -6,7 +6,9 @@ const execFileAsync = promisify(execFile);
 
 const GIT_TIMEOUT_MS = 5_000;
 const GITHUB_HOST = "github.com";
-const GIT_SUFFIX = /\.git$/;
+/** The hosts GitHub serves git on: `ssh.github.com` takes SSH on port 443. */
+const GITHUB_GIT_HOSTS = new Set([GITHUB_HOST, `ssh.${GITHUB_HOST}`]);
+const GIT_SUFFIX = /\.git\/?$/;
 const SCP_LIKE_REMOTE = /^(?:[^@/]+@)?([^:/]+):(.+)$/;
 
 /** The origin remote of a repository, as the Connection page shows it. */
@@ -27,7 +29,7 @@ export interface Repository {
 
 function remoteOn(host: string, path: string, label: string): GitRemote {
   const segments = path.replace(GIT_SUFFIX, "").split("/").filter(Boolean);
-  if (host.toLowerCase() !== GITHUB_HOST || segments.length !== 2) {
+  if (!GITHUB_GIT_HOSTS.has(host.toLowerCase()) || segments.length !== 2) {
     return { label, webUrl: null };
   }
   const slug = segments.join("/");

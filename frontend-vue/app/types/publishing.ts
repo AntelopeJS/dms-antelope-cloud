@@ -49,6 +49,7 @@ interface OriginRef {
 interface PublishFailure {
 	step: StepId
 	message: string
+	/** Each ref the push sent; empty when it sent none, or when origin could not be read after it. */
 	origin: OriginRef[]
 }
 

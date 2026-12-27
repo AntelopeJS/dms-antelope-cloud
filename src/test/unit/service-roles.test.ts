@@ -168,4 +168,14 @@ describe("Where the rows of the Environments page say an environment answers", (
     assert.deepEqual(shown(both), [LISTED, dashboard, false]);
     assert.deepEqual(shown(dashboardOnly), [null, dashboard, false]);
   });
+
+  it("shows no app address for an environment whose one open service is its dashboard, with no app or several closed ones", () => {
+    const dashboardAlone = dashboards({
+      dashboard: LISTED,
+      hasDashboard: true,
+      hasOneApp: false,
+    });
+
+    assert.deepEqual(shown(dashboardAlone), [null, LISTED, false]);
+  });
 });

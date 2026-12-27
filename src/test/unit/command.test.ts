@@ -16,6 +16,7 @@ import {
   redactCredentials,
   runGit,
 } from "../../git/command";
+import { stepFailure } from "../../git/publish-steps";
 
 const SLEEP_ALIAS = ["-c", "alias.wait=!sleep 1", "wait"];
 
@@ -170,6 +171,29 @@ describe("a git call past its time limit", () => {
     assert.equal(output.exitCode, -1);
     await assert.rejects(access(join(folder, ".git", "index.lock")));
   });
+
+  it("reports the time limit, not what a hook printed before it", async () => {
+    await writeFile(
+      join(folder, ".git", "hooks", "pre-commit"),
+      "#!/bin/sh\necho 'Running checks'\nsleep 5\n",
+    );
+
+    const output = await runGit(folder, ["commit", "-m", "Slow hook"], {
+      env: {
+        GIT_AUTHOR_NAME: "Test",
+        GIT_AUTHOR_EMAIL: "test@example.test",
+        GIT_COMMITTER_NAME: "Test",
+        GIT_COMMITTER_EMAIL: "test@example.test",
+      },
+      timeoutMs: 500,
+    });
+
+    assert.match(output.stderr, /Running checks/u);
+    assert.equal(
+      stepFailure("commit", output),
+      "The commit failed: git did not finish within 0.5 s",
+    );
+  });
 });
 
 describe("a hook that ignores the request to stop", function () {
@@ -212,5 +236,34 @@ describe("a hook that ignores the request to stop", function () {
     assert.ok(Date.now() - started < 10_000);
     const hookPid = Number(await readFile(join(folder, "hook.pid"), "utf8"));
     assert.throws(() => process.kill(hookPid, 0));
+  });
+});
+
+describe("a git call that leaves a process running in a session of its own", function () {
+  this.timeout(20_000);
+  let folder: string;
+
+  beforeEach(async () => {
+    folder = await mkdtemp(join(tmpdir(), "antelope-cloud-detached-"));
+    execFileSync("git", ["init", "--quiet", folder]);
+  });
+
+  afterEach(async () => {
+    process.kill(Number(await readFile(join(folder, "left.pid"), "utf8")));
+    await rm(folder, { recursive: true, force: true });
+  });
+
+  it("does not keep the call past its time limit", async () => {
+    const left = `echo $$ > "${join(folder, "left.pid")}"; exec sleep 15`;
+    const started = Date.now();
+
+    const output = await runGit(
+      folder,
+      ["-c", `alias.leave=!setsid sh -c '${left}' &`, "leave"],
+      { timeoutMs: 500 },
+    );
+
+    assert.equal(output.exitCode, -1);
+    assert.ok(Date.now() - started < 10_000);
   });
 });

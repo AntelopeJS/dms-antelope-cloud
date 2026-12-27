@@ -5,6 +5,7 @@ import {
   publishAndWait,
   readSummary,
   requestPublish,
+  waitForJob,
 } from "../helpers/publishing";
 import {
   git,
@@ -155,6 +156,34 @@ describe("Publish targets of the project a DMS publishes", function () {
     cloud().loseAnswers(1);
 
     assert.deepEqual(await offered(), ["preview"]);
+  });
+});
+
+describe("Publish to an environment whose name is as long as AntelopeJS Cloud allows", function () {
+  this.timeout(TIMEOUT_MS);
+
+  const cloud = withMockCloud();
+
+  it("offers it and moves its branch", async () => {
+    const name = "customer-acceptance-".padEnd(63, "x");
+    const { path } = await newRepository();
+    await writeFiles(path, { "pages/orders.ts": "orders\n" });
+    await connectProject(cloud());
+    cloud().setEnvironments(PROJECT, [stage(name), stage("production")]);
+
+    const names = await offered();
+    const answer = await requestPublish({
+      ...PUBLISH_REQUEST,
+      environment: name,
+    });
+
+    assert.deepEqual(names, ["production", name]);
+    assert.equal(answer.status, 202, answer.refusal?.message);
+    assert.equal((await waitForJob()).status, "succeeded");
+    assert.equal(
+      await originBranch(path, `env/${name}`),
+      await git(path, "rev-parse", "HEAD"),
+    );
   });
 });
 

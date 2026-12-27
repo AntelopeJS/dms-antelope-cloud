@@ -31,6 +31,9 @@ const PRODUCTION_REF = "refs/heads/env/production";
 /** Three clicks this far apart outlast the 5 s follower limit the harness sets, while two do not. */
 const CLICK_GAP_MS = 3_000;
 
+const ALREADY_SERVING_TEXT =
+  "409 The next environment already serves this version, so there is nothing to promote.";
+
 const refusalSchema = z.object({ message: z.string() });
 
 function stagingThenProduction(
@@ -134,10 +137,7 @@ describe("Environments page promotion of a commit origin's branch holds already"
 
     assert.deepEqual(
       [refused, cloud().requests.includes(PROMOTION_REQUEST)],
-      [
-        "409 The next environment already serves this version, so there is nothing to promote.",
-        false,
-      ],
+      [ALREADY_SERVING_TEXT, false],
     );
   });
 
@@ -159,6 +159,65 @@ describe("Environments page promotion of a commit origin's branch holds already"
         await refObject(repository.origin, PRODUCTION_REF),
       ],
       ["202", false, commits.staging],
+    );
+  });
+});
+
+describe("Environments page promotion of a commit to a stage that tracks no branch", () => {
+  const cloud = withMockCloud();
+  let commits: PipelineCommits;
+
+  async function promoteStaging(): Promise<string> {
+    return described(
+      await postTo("environments", "/promote?environment=env-staging"),
+    );
+  }
+
+  function promotionRequests(): number {
+    return cloud().requests.filter((request) => request === PROMOTION_REQUEST)
+      .length;
+  }
+
+  function production(state: Partial<MockEnvironmentInput>): void {
+    cloud().setEnvironments(
+      PROJECT,
+      stagingThenProduction(commits, { branch: null, ...state }),
+    );
+  }
+
+  beforeEach(async () => {
+    const repository = await newRepository();
+    commits = await pushPipeline(repository.path);
+    await signIn(cloud());
+    await postRoute("/project", { projectId: PROJECT });
+  });
+
+  it("refuses the version the stage serves already, and asks AntelopeJS Cloud for no build", async () => {
+    production({ serving: { number: 11, commit: commits.staging } });
+
+    const refused = await promoteStaging();
+
+    assert.deepEqual([refused, promotionRequests()], [ALREADY_SERVING_TEXT, 0]);
+  });
+
+  it("asks AntelopeJS Cloud for no second build while the deployment of that commit is under way", async () => {
+    production({
+      target: { number: 11, commit: commits.staging, status: "building" },
+    });
+
+    const promoted = await promoteStaging();
+
+    assert.deepEqual([promoted, promotionRequests()], ["202", 0]);
+  });
+
+  it("asks AntelopeJS Cloud for one build when the promotion is double-clicked", async () => {
+    production({});
+
+    const answers = await Promise.all([promoteStaging(), promoteStaging()]);
+
+    assert.deepEqual(
+      [answers.sort(), promotionRequests()],
+      [["202", ALREADY_SERVING_TEXT], 1],
     );
   });
 });

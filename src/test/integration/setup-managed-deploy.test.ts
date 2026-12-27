@@ -14,6 +14,7 @@ import {
 } from "../helpers/managed-production";
 import { readRoute } from "../helpers/pages";
 import {
+  beforeOriginAnswers,
   commitAll,
   git,
   tagRelease,
@@ -288,6 +289,30 @@ describe("First-run setup of a managed project whose first build is refused or n
       ],
     );
     assert.deepEqual(promotionsOf(cloud()), []);
+  });
+});
+
+describe("First-run setup of a managed project whose origin does not answer", () => {
+  const cloud = withEmptyProduction();
+
+  it("says origin did not answer instead of leaving the build out, and asks for it on the next apply", async () => {
+    await publishedFirstVersion(true);
+    const refuse = (script: string) =>
+      beforeOriginAnswers(productionRepository(), "upload-pack", script);
+    await refuse("exit 1");
+
+    const { warning } = await apply();
+    const unanswered = await steps();
+    await refuse("true");
+    await apply();
+
+    assert.equal(
+      warning,
+      "Production: origin did not answer, so its first build could not start. Apply the plan again once it answers.",
+    );
+    assert.deepEqual(unanswered.slice(3), ["Now", "Waiting", "Waiting"]);
+    assert.equal(promotionsOf(cloud()).length, 1);
+    assert.deepEqual((await steps()).slice(3), ["Done", "Done", "Done"]);
   });
 });
 

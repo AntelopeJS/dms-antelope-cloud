@@ -1,4 +1,5 @@
 import type { Repository } from "../connection/repository";
+import { revokedSummary } from "../connection/revoked";
 import type { ConnectionView } from "../connection/view";
 import type { DashboardBuild } from "../dashboard/dockerfile";
 import type { AppAddress } from "../environments/address";
@@ -45,6 +46,8 @@ export type SetupLacks =
 /** What the first-run setup's steps are derived from. */
 export interface SetupFacts {
   readonly connection: ConnectionView;
+  /** Whether AntelopeJS Cloud refused the credential of the connection. */
+  readonly revoked: boolean;
   /** `null` until the owner chooses one, here or on the Connection page. */
   readonly project: SetupProject | null;
   /** The repository the module publishes. */
@@ -86,8 +89,9 @@ interface StepDefinition {
   summary(facts: SetupFacts): string;
 }
 
-function connectSummary({ connection }: SetupFacts): string {
+function connectSummary({ connection, revoked }: SetupFacts): string {
   if (connection.state === "connected") {
+    if (revoked) return revokedSummary(connection);
     if (connection.managed) return "Managed by AntelopeJS Cloud";
     const { id, name } = connection.workspace;
     const workspace = name ?? id;
@@ -161,11 +165,22 @@ function unfinishedText(facts: SetupFacts): string {
     .join(" ");
 }
 
+/** What the first apply does, by the kind of project it puts online. */
+function applyText({ connection, project }: SetupFacts): string {
+  if (connection.state === "connected" && connection.managed) {
+    return "Creates what the environments of the project lack";
+  }
+  return project?.isNew === false
+    ? "Creates the environments you add and links the repository"
+    : "Creates the project, its environments and the repository link";
+}
+
 const STEPS = [
   {
     id: "connect",
     label: "Connect",
-    isDone: ({ connection }) => connection.state === "connected",
+    isDone: ({ connection, revoked }) =>
+      connection.state === "connected" && !revoked,
     summary: connectSummary,
   },
   {
@@ -202,7 +217,7 @@ const STEPS = [
       }
       return wasApplied(facts)
         ? `Applied: run it again to create what is missing. ${unfinishedText(facts)}`
-        : "Creates the project, its environments and the repository link";
+        : applyText(facts);
     },
   },
   {

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { chmod, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { callApi, memberToken } from "../helpers/api";
 import {
   PUBLISH_PATH,
@@ -15,6 +17,7 @@ import {
   git,
   installHook,
   newRepository,
+  pushFromAnotherClone,
   refObject,
   tagRelease,
   type TestRepository,
@@ -272,6 +275,72 @@ describe("Publish against an origin that moved", function () {
   });
 });
 
+describe("Publish after a pull that stopped on a conflict", function () {
+  this.timeout(TIMEOUT_MS);
+
+  beforeEach(newProject);
+
+  it("commits the merge the user resolved by keeping every file as it was, and pushes it as a new version", async () => {
+    await publishAndWait();
+    await pushFromAnotherClone(repository);
+    await writeFiles(repository.path, { "elsewhere.txt": "ours\n" });
+    const refused = await publishAndWait();
+    await assert.rejects(
+      git(repository.path, "pull", "--no-rebase", "origin", WORK_BRANCH),
+    );
+    await writeFiles(repository.path, { "elsewhere.txt": "ours\n" });
+    await git(repository.path, "add", "elsewhere.txt");
+
+    const summary = await readSummary();
+    const job = await publishAndWait();
+
+    assert.equal(refused.failure?.step, "push");
+    assert.equal(summary.nextVersion.tag, "release/v3");
+    assert.deepEqual(
+      [job.status, job.version.tag, job.steps[0]?.title],
+      ["succeeded", "release/v3", "Commit the merge"],
+    );
+    const parents = await git(
+      repository.origin,
+      "log",
+      "-1",
+      "--format=%P",
+      WORK_BRANCH,
+    );
+    assert.equal(parents.split(" ").length, 2);
+  });
+});
+
+describe("Publish whose push lands while origin goes away", function () {
+  this.timeout(TIMEOUT_MS);
+
+  beforeEach(newProject);
+
+  it("does not claim that no ref reached origin", async () => {
+    const { origin } = repository;
+    const hook = join(origin, "hooks", "reference-transaction");
+    await writeFile(
+      hook,
+      `#!/bin/sh
+[ "$1" = committed ] || exit 0
+cat >/dev/null
+git show-ref --verify --quiet refs/heads/env/preview || exit 0
+mv "${origin}" "${origin}.away"
+kill -9 $PPID
+`,
+    );
+    await chmod(hook, 0o755);
+
+    const job = await publishAndWait();
+
+    assert.deepEqual([job.failure?.step, job.failure?.origin], ["push", []]);
+    assert.equal(
+      await refObject(`${origin}.away`, "refs/heads/env/preview"),
+      await git(repository.path, "rev-parse", "HEAD"),
+    );
+  });
+});
+
 describe("Publish of an environment branch that origin moved", function () {
   this.timeout(TIMEOUT_MS);
 
@@ -356,6 +425,9 @@ describe("Publish requests", function () {
     ["environment", { ...PUBLISH_REQUEST, environment: "production" }],
     ["environment", { ...PUBLISH_REQUEST, environment: "Pre view" }],
     ["versionName", { ...PUBLISH_REQUEST, versionName: "two\nlines" }],
+    ["message", { ...PUBLISH_REQUEST, message: "a\0b" }],
+    ["versionName", { ...PUBLISH_REQUEST, versionName: "a\0b" }],
+    ["releaseNotes", { ...PUBLISH_REQUEST, releaseNotes: "a\0b" }],
   ] as const) {
     it(`refuses a request whose ${field} is ${JSON.stringify(body[field])}, writing nothing`, async () => {
       const answer = await requestPublish(body);

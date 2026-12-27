@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
+import { SubscribeMessage } from "@antelopejs/interface-dms/realtime";
 import { z } from "zod";
+import { CONNECTION_TOPIC } from "../../connection/announce";
 import { callApi, memberToken } from "../helpers/api";
-import { postRoute, signIn, withMockCloud } from "../helpers/connection";
+import {
+  eventually,
+  postRoute,
+  signIn,
+  withMockCloud,
+} from "../helpers/connection";
 import { englishText } from "../helpers/locale";
 import {
   moduleDocuments,
@@ -417,12 +424,18 @@ describe("Variables page sets a decided value once", () => {
     );
   });
 
-  it("takes the shared secret back from the app when AntelopeJS Cloud refuses it on the dashboard, and generates no setup token", async () => {
+  it("takes the shared secret back from the app when AntelopeJS Cloud refuses it on the dashboard, generates no setup token, and has open pages read what it did set", async () => {
     await online(cloud());
     const dashboard = await dashboardId();
     await patchVariables(cloud(), { refusedKey: "DMS_BOOTSTRAP_SECRET" });
+    let announcements = 0;
+    const unsubscribe = SubscribeMessage(CONNECTION_TOPIC, () => {
+      announcements += 1;
+    });
 
     const refused = await postVariables(ACTION);
+    await eventually(async () => announcements, Boolean);
+    unsubscribe();
     const text = await refused.clone().text();
     const app = held(cloud(), APP);
     await patchVariables(cloud(), { refusedKey: null });
@@ -438,6 +451,7 @@ describe("Variables page sets a decided value once", () => {
       [false, false],
     );
     assert.equal(app.get("PUBLIC_BASE_URL"), APP_ADDRESS);
+    assert.equal(announcements, 1);
     assert.equal(retried.status, 200);
     assert.equal(
       held(cloud(), APP).get("BOOTSTRAP_SECRET"),

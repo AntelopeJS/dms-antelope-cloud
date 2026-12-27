@@ -31,7 +31,7 @@ const followers = new Map<string, Follower>();
 /**
  * Whether a follower reads the environment again after `read`, at `now`. It
  * stops once the environment serves the promoted commit, once a deployment of
- * that commit failed or was cancelled, past its deadline, and once Antelope
+ * that commit failed or was cancelled, past its deadline, and once AntelopeJS
  * Cloud refuses the token or no longer knows the environment.
  */
 export function followNext(

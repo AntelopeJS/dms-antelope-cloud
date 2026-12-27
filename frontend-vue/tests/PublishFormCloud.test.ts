@@ -266,6 +266,29 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		expect(heading(wrapper)).toBe('Publishing')
 	})
 
+	it('keeps following the deployment when the next publish is refused', async () => {
+		installDms({ data: summary() })
+		let posts = 0
+		dms.authFetch.mockImplementation(
+			async (_url: string, options?: { method?: string }) => {
+				if (options?.method !== 'POST')
+					return following(cloudReads() < 3 ? 'running' : 'live')
+				posts += 1
+				if (posts === 1) return { job: PUSHED }
+				throw new Error('409')
+			},
+		)
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await publish(wrapper)
+
+		await publish(wrapper)
+		expect(wrapper.find('[data-testid="publish-refusal"]').exists()).toBe(true)
+		expect(heading(wrapper)).toBe('Publishing')
+
+		await vi.advanceTimersByTimeAsync(2 * 2000)
+		expect(heading(wrapper)).toBe('v16 is live on Preview')
+	})
+
 	it('reads the steps of a replaced publish no more once the next publish starts', async () => {
 		installDms({ data: summary() })
 		const posted = [PUSHED, NEXT_RUNNING]

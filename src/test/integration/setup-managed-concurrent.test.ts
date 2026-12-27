@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { postTo } from "../helpers/pages";
+import { callApi, ownerTokenFor } from "../helpers/api";
+import { postTo, routePath } from "../helpers/pages";
 import {
   APP,
   apply,
@@ -34,6 +35,23 @@ describe("First-run setup applied twice at once on a managed project whose Produ
       assert.equal(secretOf(cloud(), DASHBOARD, key), value, key);
     }
     assert.deepEqual(await lacksOnThePlan(), []);
+  });
+
+  it("makes the apply of another workspace of the DMS wait too, since both fill the one project", async () => {
+    const other = await ownerTokenFor("another-workspace");
+
+    const [first, second] = await Promise.all([
+      postTo("setup", "/apply"),
+      callApi(routePath("setup", "/apply"), other, {}),
+    ]);
+    const answers = await Promise.all([first.json(), second.json()]);
+
+    assert.deepEqual([first.status, second.status], [200, 200]);
+    assert.doesNotMatch(JSON.stringify(answers), /"failed"/);
+    assert.deepEqual(
+      productionServices(cloud()).map(([, service]) => service),
+      ["app", "dashboard", "mongodb"],
+    );
   });
 
   it("writes each service, volume, database and variable once, the second apply finding all of it", async () => {

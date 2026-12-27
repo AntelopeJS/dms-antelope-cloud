@@ -34,7 +34,7 @@ describe('ChangedFiles', () => {
 		const row = wrapper.find('li')
 		expect(row.find('span[title="Modified"]').text()).toBe('M')
 		expect(row.find('.text-dimmed').text()).toBe('pages/orders/')
-		expect(row.text()).toContain('list.ts')
+		expect(row.find('.text-highlighted').text()).toBe('pages/orders/list.ts')
 		expect(row.text()).toContain('+24')
 		expect(row.text()).toContain('−6')
 	})
@@ -79,6 +79,46 @@ describe('ChangedFiles', () => {
 		)
 		expect(wrapper.find('[data-testid="changed-files-header"]').exists()).toBe(
 			false,
+		)
+	})
+
+	it.each([
+		[
+			'the summary says nothing is left to publish',
+			{ files: [], refusal: { code: 'nothing_to_publish', message: 'x' } },
+			'Everything is published',
+		],
+		[
+			'the folder is not a repository',
+			{ files: [], refusal: { code: 'not_a_repository', message: 'x' } },
+			'No changed files to show',
+		],
+		[
+			'a version changed no file',
+			{ number: 16, files: [] },
+			'No changed files to show',
+		],
+	])('says of an empty list, when %s, only what is known', (_, data, text) => {
+		installDms({ data })
+		const wrapper = mount(ChangedFiles, { props: { fetchUrl: '/api/files' } })
+		expect(wrapper.find('[data-testid="changed-files-empty"]').text()).toBe(
+			text,
+		)
+	})
+
+	it('does not say everything is published when git could not read the working copy', () => {
+		installDms({
+			data: {
+				files: [],
+				refusal: { code: 'unreadable_working_copy', message: 'Unreadable.' },
+			},
+		})
+		const wrapper = mount(ChangedFiles, { props: { fetchUrl: '/api/files' } })
+		expect(wrapper.find('[data-testid="changed-files-empty"]').exists()).toBe(
+			false,
+		)
+		expect(wrapper.find('[role="alert"]').text()).toBe(
+			'Could not load the changed files.',
 		)
 	})
 
@@ -163,7 +203,7 @@ describe('ChangedFiles', () => {
 
 	it('shows nothing until the first answer arrives', () => {
 		const stub = installDms()
-		stub.data.value = undefined
+		stub.data.value = null
 		const wrapper = mount(ChangedFiles, { props: { fetchUrl: '/api/files' } })
 		expect(wrapper.find('[data-testid="changed-files-empty"]').exists()).toBe(
 			false,

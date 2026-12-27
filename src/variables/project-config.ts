@@ -53,7 +53,10 @@ export type ProjectConfig = z.infer<typeof projectConfigSchema>;
 export interface HardcodedSecret {
   /** Its config path, such as `modules.dms.config.auth.jwtSecret`. */
   readonly path: string;
-  /** The `envOverrides` name suggested for it, such as `DMS_JWT_SECRET`. */
+  /**
+   * The `envOverrides` name suggested for it, such as `DMS_JWT_SECRET`: one
+   * the config does not use yet, and no other finding suggests.
+   */
   readonly variable: string;
 }
 
@@ -164,7 +167,20 @@ function upperSnake(name: string): string {
     .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
     .replace(/[^A-Za-z0-9]+/g, "_")
     .replace(/^_|_$/g, "")
+    .replace(/^(?=\d)/, "_")
     .toUpperCase();
+}
+
+/** The first of `names` that is not taken, or the last one numbered from 2. */
+function freeName(
+  names: readonly [string, string],
+  taken: ReadonlySet<string>,
+): string {
+  const free = names.find((name) => !taken.has(name));
+  if (free !== undefined) return free;
+  let number = 2;
+  while (taken.has(`${names[1]}_${number}`)) number += 1;
+  return `${names[1]}_${number}`;
 }
 
 interface TextLeaf {
@@ -197,8 +213,10 @@ export function hardcodedSecrets(config: ProjectConfig): HardcodedSecret[] {
       .filter(([name]) => variableKeySchema.safeParse(name).success)
       .flatMap(([, paths]) => paths),
   );
-  return Object.entries(config.modules).flatMap(([name, module]) =>
-    textLeaves(module.config, `modules.${name}.config`, "config")
+  const taken = new Set(Object.keys(config.envOverrides));
+  return Object.entries(config.modules).flatMap(([name, module]) => {
+    const root = `modules.${name}.config`;
+    return textLeaves(module.config, root, "config")
       .filter(
         ({ path, key, text }) =>
           text !== "" &&
@@ -206,11 +224,18 @@ export function hardcodedSecrets(config: ProjectConfig): HardcodedSecret[] {
           SECRET_NAMES.some((pattern) => pattern.test(key)) &&
           !overridden.has(path),
       )
-      .map(({ path, key }) => ({
-        path,
-        variable: upperSnake(`${name}_${key}`),
-      })),
-  );
+      .map(({ path, key }) => {
+        const variable = freeName(
+          [
+            upperSnake(`${name}_${key}`),
+            upperSnake(`${name}${path.slice(root.length)}`),
+          ],
+          taken,
+        );
+        taken.add(variable);
+        return { path, variable };
+      });
+  });
 }
 
 const READ_TIMEOUT_MS = 15_000;

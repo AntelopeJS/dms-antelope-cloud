@@ -60,6 +60,21 @@ describe("First-run setup, once the plan is applied", () => {
     assert.equal(banner?.title, "Review the plan, then apply it");
   });
 
+  it("asks to sign in again once AntelopeJS Cloud revoked the sign-in, instead of applying again", async () => {
+    await signIn(cloud());
+    await applyNewProject();
+    cloud().revokeTokens();
+
+    const steps = (await readRoute("setup", "/steps", itemsSchema)).items;
+    const banner = await readRoute("setup", "/step", bannerSchema);
+
+    assert.deepEqual(
+      steps.map(({ value }) => value),
+      ["Now", "Waiting", "Waiting", "Waiting", "Waiting", "Waiting"],
+    );
+    assert.equal(banner?.title, "Your AntelopeJS Cloud sign-in was revoked");
+  });
+
   it("refuses to plan another project while the DMS publishes one, and keeps the applied plan", async () => {
     await signIn(cloud());
     await applyNewProject();

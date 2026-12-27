@@ -46,6 +46,9 @@ function installRead(answer: BuildLogAnswer | null = null): Read {
 		options.push(given)
 		return read
 	})
+	vi.stubGlobal('useApiErrorPresenter', () => ({
+		resolveError: (failure: Error) => ({ message: failure.message }),
+	}))
 	return read
 }
 
@@ -171,6 +174,20 @@ describe('AntelopeCloudBuildLog', () => {
 		await wrapper.find('[data-testid="build-log-reload"]').trigger('click')
 
 		expect(read.refresh).toHaveBeenCalledOnce()
+	})
+
+	it('says why the DMS refused the read, not that the Cloud did not answer', () => {
+		setRouteQuery({ log: 'build' })
+		const read = installRead()
+		read.error.value = Object.assign(
+			new Error('AntelopeJS Cloud refused the stored sign-in. Sign in again.'),
+			{ statusCode: 409 },
+		)
+		const wrapper = mount(BuildLog, { props: PROPS })
+
+		expect(wrapper.find('[data-testid="build-log-notice"]').text()).toBe(
+			'The build log could not be readAntelopeJS Cloud refused the stored sign-in. Sign in again.',
+		)
 	})
 
 	it('says it is reading while the first answer is on its way, then shows the lines', async () => {

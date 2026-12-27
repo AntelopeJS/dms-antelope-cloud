@@ -95,6 +95,21 @@ describe("Origin cache", () => {
     assert.equal(calls(), 2);
   });
 
+  it("lists origin again at once after a listing it did not answer", async () => {
+    const { cache, list } = setup();
+    const unreachable = (): Promise<OriginState> =>
+      Promise.resolve({
+        kind: "unreachable",
+        url: URL_A,
+        reason: "Connection refused",
+      });
+
+    const down = await develop(cache.read(PATH, URL_A, unreachable));
+    const back = await develop(cache.read(PATH, URL_A, list));
+
+    assert.deepEqual([down, back], ["unreachable", "listing 1"]);
+  });
+
   it("shares one listing between reads that come while it runs", async () => {
     const { cache, list, calls } = setup();
 

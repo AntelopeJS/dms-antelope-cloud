@@ -75,8 +75,8 @@ export const ADDRESS_REFUSALS: CloudRefusals = {
 /**
  * Whether the address an environment answers on is its app's. With no
  * dashboard it is: only an app service is open to the internet. With one, the
- * address may be the dashboard's alone, so the app's own is read; when the
- * app cannot be told, the environment is left as it is.
+ * address may be the dashboard's alone, so the app's own is read, or, when the
+ * app cannot be told, whether the address is another than the dashboard's.
  */
 async function isAppOpen(
   api: CloudApi,
@@ -85,17 +85,22 @@ async function isAppOpen(
   roles: ServiceRoles,
 ): Promise<boolean> {
   if (environment.url === null) return false;
+  const { dashboard } = roles;
+  if (dashboard === null) return true;
   const app = appOf(roles);
-  if (roles.dashboard === null || app === null) return true;
   const project = await api.readProject(projectId);
-  return serviceAddress(project, environment.id, app) !== null;
+  const addressOf = (serviceId: string) =>
+    serviceAddress(project, environment.id, serviceId);
+  return app === null
+    ? addressOf(dashboard) !== environment.url
+    : addressOf(app) !== null;
 }
 
 /**
  * Gives an environment without an address one: sets the port its one app
  * service listens on, then opens that service to the internet. Both writes
  * can be sent again, so a run after a lost answer finishes the opening. An
- * environment that has an address is left as it is, whatever its port.
+ * environment whose app has an address is left as it is, whatever its port.
  *
  * @param environment The environment as AntelopeJS Cloud lists it now
  * @param port The port the app answers on
@@ -107,8 +112,6 @@ export async function openEnvironment(
   environment: EnvironmentDetail,
   port: number,
 ): Promise<OpenOutcome> {
-  const hasOneService = environment.services.length < 2;
-  if (environment.url !== null && hasOneService) return "existing";
   const roles = await serviceRolesOf(api, projectId, environment);
   if (await isAppOpen(api, projectId, environment, roles)) return "existing";
   const serviceId = appOf(roles);

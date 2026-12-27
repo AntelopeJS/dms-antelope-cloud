@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { z } from "zod";
 import { callApi, ownerToken, readJson } from "../helpers/api";
@@ -9,6 +11,7 @@ import {
   git,
   newRepository,
   pushFromAnotherClone,
+  refObject,
   REPOSITORY_AUTHOR,
   type TestRepository,
   writeFiles,
@@ -254,6 +257,37 @@ describe("Version details", function () {
   });
 });
 
+describe("Version details of a signed commit", function () {
+  this.timeout(TIMEOUT_MS);
+
+  it("names the commit by its id alone when git is set to show signatures", async () => {
+    repository = await newRepository();
+    const key = join(repository.path, ".git", "signing-key");
+    execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", key]);
+    for (const [name, value] of [
+      ["gpg.format", "ssh"],
+      ["user.signingKey", key],
+      ["commit.gpgSign", "true"],
+      ["log.showSignature", "true"],
+    ] as const) {
+      await git(repository.path, "config", name, value);
+    }
+    await writeFiles(repository.path, { "pages/orders.ts": "orders\n" });
+    await publishAndWait();
+
+    const { commits } = await readJson(
+      versionRoute(1, "/details"),
+      detailSchema,
+      await ownerToken(),
+    );
+
+    assert.deepEqual(
+      commits.map(({ sha }) => sha),
+      [await git(repository.path, "rev-parse", "HEAD")],
+    );
+  });
+});
+
 /**
  * Publishes v1, has the push of v2 refused because origin moved, then pulls
  * origin's commit and publishes v3. Origin holds v1 and v3; v2 stays local.
@@ -337,6 +371,22 @@ describe("Versions after a refused push", function () {
     );
 
     assert.deepEqual(statuses, [404, 404, 404, 404]);
+  });
+
+  it("keeps the refused version's tag off origin when git is set to push tags along", async () => {
+    await git(repository.path, "config", "push.followTags", "true");
+    await writeFiles(repository.path, { "pages/orders.ts": "orders v4\n" });
+
+    const job = await publishAndWait();
+
+    assert.deepEqual(
+      [job.status, job.version.tag],
+      ["succeeded", "release/v4"],
+    );
+    assert.equal(
+      await refObject(repository.origin, "refs/tags/release/v2"),
+      null,
+    );
   });
 
   it("lists every version of the repository while origin does not answer", async () => {

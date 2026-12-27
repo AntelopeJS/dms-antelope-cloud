@@ -22,6 +22,8 @@ const ROUTE_LIST = [
   "production #2 Superseded",
 ];
 
+const PROJECT_ROUTE = "GET /api/cloud/projects/prj-acme-shop/deployments";
+
 const publishStepsSchema = z.object({
   state: z.string(),
   deploymentId: z.string().optional(),
@@ -90,11 +92,7 @@ describe("Deployments list", () => {
       [served?.trigger, served?.durationSeconds, served?.source],
       ["Promotion", 210, "env/production @ 3333333"],
     );
-    assert.ok(
-      cloud().requests.includes(
-        "GET /api/cloud/projects/prj-acme-shop/deployments",
-      ),
-    );
+    assert.ok(cloud().requests.includes(PROJECT_ROUTE));
   });
 
   it("composes the list from the environments and their histories while the project route answers 404, a history-only deployment included", async () => {
@@ -176,6 +174,34 @@ describe("Deployments list", () => {
       "production #4 Failed",
       "preview #4 Superseded",
     ]);
+  });
+});
+
+describe("Deployments list read while a deployment goes live", () => {
+  const cloud = withMockCloud();
+
+  it("keeps the deployment under way until the environment reads as serving it, never Superseded", async () => {
+    await connectProject(cloud());
+    cloud().deployments.advance("dep-preview-5", "switching");
+    cloud().failRequests({
+      when: (request) => {
+        if (request === PROJECT_ROUTE) {
+          cloud().deployments.advance("dep-preview-5", "succeeded");
+        }
+        return false;
+      },
+      status: 503,
+      code: null,
+    });
+
+    const during = summaries(await readRows())[0];
+    cloud().failRequests(null);
+    const after = summaries(await readRows())[0];
+
+    assert.deepEqual(
+      [during, after],
+      ["preview #5 Switching traffic", "preview #5 Live"],
+    );
   });
 });
 

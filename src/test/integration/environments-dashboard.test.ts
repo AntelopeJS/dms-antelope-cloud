@@ -159,6 +159,26 @@ describe("Environments page gives an environment its dashboard", () => {
     assert.notEqual(address, dashboard);
   });
 
+  it("refuses to open an environment that runs the dashboard alone, instead of taking the dashboard's address for the app's", async () => {
+    await writeFiles(repository.path, { [DOCKERFILE]: STARTER });
+    await linked(cloud(), []);
+    await addDashboard();
+
+    const [address, dashboard] = await row();
+    const refused = await refusalOf(
+      await postTo("environments", `/address?environment=${ENVIRONMENT}`),
+    );
+
+    assert.deepEqual(
+      [address, dashboard],
+      [null, "https://acme-shop-preview.example.test"],
+    );
+    assert.deepEqual(refused, [
+      409,
+      "This environment runs no app service, or several, so this DMS cannot tell which one the internet should reach. Open the right one in AntelopeJS Cloud.",
+    ]);
+  });
+
   it("creates no second dashboard when asked again, and leaves the one that answers as it is", async () => {
     await writeFiles(repository.path, { [DOCKERFILE]: STARTER });
     await linked(cloud(), ["app"]);

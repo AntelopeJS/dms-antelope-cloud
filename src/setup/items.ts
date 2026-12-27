@@ -119,7 +119,8 @@ type DeployItem =
 
 /**
  * A step AntelopeJS Cloud did not accept: the HTTP status and the error code
- * it answered, `null` where it sent none.
+ * it answered, `null` where it sent none. A first build that was not asked
+ * because origin did not answer has no status and a code of its own.
  */
 export type FailedItem = {
   step: StepName;

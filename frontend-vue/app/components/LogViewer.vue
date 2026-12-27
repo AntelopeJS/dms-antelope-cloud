@@ -25,8 +25,8 @@ import LogLine from './LogLine.vue'
  * environment runs more than one, a search, a level filter and Follow, which
  * keeps the newest line in view. `?environment=` and `?service=` pick the
  * source on arrival. Above the lines it says when the environment sleeps,
- * when the stream dropped and is resuming, and why it closed; below them,
- * that nothing matches the filters.
+ * when the stream dropped and is resuming, why it closed, and why there is no
+ * service to stream; below them, that nothing matches the filters.
  */
 const props = defineProps<{
 	/** Answers the environments and services the viewer may stream. */
@@ -60,7 +60,8 @@ const LEVELS: readonly { readonly id: LevelFilter; readonly label: string }[] =
 		{ id: 'error', label: 'Error' },
 	]
 
-const { data: sources } = useApiData<LogSources>(() => props.sourcesUrl)
+const { data: sources, error } = useApiData<LogSources>(() => props.sourcesUrl)
+const { resolveError } = useApiErrorPresenter()
 const route = useDmsRoute()
 const baseUrl = useDmsRuntimeConfig().public.dms.baseURL
 
@@ -94,7 +95,37 @@ const search = computed({
 	set: (value: string) => dispatch({ type: 'filter', search: value }),
 })
 
+const noSourceNotice = computed<Notice | null>(() => {
+	if (service.value) return null
+	if (error.value) {
+		return {
+			color: 'error',
+			icon: 'i-ph-plugs',
+			title: 'The environments could not be read',
+			description:
+				resolveError(error.value, {
+					fallbackKey: 'dms_antelope_cloud.errors.cloud_unreachable',
+				})?.message ?? '',
+		}
+	}
+	if (!sources.value) return null
+	return environment.value
+		? {
+				color: 'neutral',
+				icon: 'i-ph-cloud-slash',
+				title: `${environment.value.name} runs no service yet`,
+				description: 'Logs show here once it runs one.',
+			}
+		: {
+				color: 'neutral',
+				icon: 'i-ph-cloud-slash',
+				title: 'This project has no environment yet',
+				description: 'Logs show here once one runs a service.',
+			}
+})
+
 const notice = computed<Notice | null>(() => {
+	if (noSourceNotice.value) return noSourceNotice.value
 	const connection = state.value.connection
 	const environmentName = environment.value?.name ?? 'This environment'
 	if (connection.kind === 'sleeping') {
@@ -189,14 +220,11 @@ onMounted(() => {
 
 onBeforeUnmount(() => stop?.())
 
-watch(
-	() => state.value.lines,
-	async () => {
-		if (!follow.value) return
-		await nextTick()
-		if (list.value) list.value.scrollTop = list.value.scrollHeight
-	},
-)
+watch([follow, () => shown.value.lines], async () => {
+	if (!follow.value) return
+	await nextTick()
+	if (list.value) list.value.scrollTop = list.value.scrollHeight
+})
 </script>
 
 <template>
@@ -276,7 +304,7 @@ watch(
 		>
 			<LogLine v-for="line in shown.lines" :key="line.cursor" :line="line" />
 			<li
-				v-if="shown.empty === 'no-lines'"
+				v-if="shown.empty === 'no-lines' && !noSourceNotice"
 				class="text-muted p-4 text-center font-sans"
 				data-testid="log-waiting"
 			>

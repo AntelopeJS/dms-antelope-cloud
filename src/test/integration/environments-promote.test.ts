@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { mock } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import {
@@ -8,6 +10,8 @@ import {
 } from "@antelopejs/interface-dms/realtime";
 import { z } from "zod";
 import { PROJECT_TOPICS } from "../../connection/announce";
+import { moveEnvironmentBranch } from "../../git/promotion";
+import { commitId, environmentName } from "../../git/refs";
 import {
   eventually,
   postRoute,
@@ -16,6 +20,7 @@ import {
 } from "../helpers/connection";
 import { postTo, readRoute } from "../helpers/pages";
 import {
+  beforeOriginAnswers,
   git,
   newRepository,
   originBranch,
@@ -179,7 +184,7 @@ describe("Environments page promotion, followed until it serves or fails", () =>
     assert.deepEqual([announcements.length, later], [1, settled]);
   });
 
-  it("follows a Production that tracks no branch too, and stops at the first read that finds it serving the commit", async () => {
+  it("follows a Production that tracks no branch too, and stops at the first read after the promotion that finds it serving the commit", async () => {
     cloud().setEnvironments(PROJECT, pipeline(commits, null));
     await promoteStaging();
     listenToProjectPages();
@@ -187,7 +192,7 @@ describe("Environments page promotion, followed until it serves or fails", () =>
     await announcedOnce();
     const [settled, later] = await readsAfterSettling();
 
-    assert.deepEqual([announcements.length, settled, later], [1, 1, 1]);
+    assert.deepEqual([announcements.length, settled, later], [1, 2, 2]);
   });
 
   it("follows Production once when Staging is promoted twice", async () => {
@@ -357,6 +362,31 @@ describe("Environments page creation and deletion", () => {
     );
   });
 
+  it("has open pages read the list again after a copy AntelopeJS Cloud did not confirm, which may be in it", async () => {
+    const announced: RealtimeMessage[] = [];
+    const unsubscribe = SubscribeMessage(PROJECT_TOPICS[1], (message) =>
+      announced.push(message),
+    );
+    cloud().failRequests({
+      when: (request) =>
+        request === `POST /api/cloud/projects/${PROJECT}/environments`,
+      status: 504,
+      code: null,
+    });
+
+    const refused = await postTo("environments", "/create", {
+      name: "QA",
+      cloneFrom: "env-production",
+    });
+    await eventually(
+      () => Promise.resolve(announced.length),
+      (count) => count > 0,
+    );
+    unsubscribe();
+
+    assert.deepEqual([refused.status, announced.length], [409, 1]);
+  });
+
   it("deletes an environment that is not protected", async () => {
     const remove = await postTo(
       "environments",
@@ -368,5 +398,38 @@ describe("Environments page creation and deletion", () => {
       (await readRows()).map(({ label }) => label),
       ["Staging", "Production"],
     );
+  });
+});
+
+/** How much faster the time limits of the promotion under test run out: a minute in 2 s. */
+const SPEED = 30;
+
+describe("Push of a promotion that takes more than a minute", function () {
+  this.timeout(20_000);
+
+  const accelerated = new AsyncLocalStorage<boolean>();
+
+  beforeEach(() => {
+    const { setTimeout: wait } = globalThis;
+    mock.method(globalThis, "setTimeout", (run: () => void, ms?: number) =>
+      wait(run, accelerated.getStore() ? (ms ?? 0) / SPEED : ms),
+    );
+  });
+
+  afterEach(() => mock.restoreAll());
+
+  it("moves the next stage's branch on origin", async () => {
+    const repository = await newRepository();
+    const { path } = repository;
+    const commit = commitId((await pushPipeline(path)).staging);
+    assert.ok(commit);
+    await beforeOriginAnswers(repository, "receive-pack", "sleep 3");
+
+    const move = await accelerated.run(true, () =>
+      moveEnvironmentBranch(path, environmentName("production"), commit),
+    );
+
+    assert.deepEqual(move, { kind: "pushed" });
+    assert.equal(await originBranch(path, PRODUCTION_BRANCH), commit);
   });
 });

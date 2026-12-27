@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { connectProject, withMockCloud } from "../helpers/connection";
+import { SubscribeMessage } from "@antelopejs/interface-dms/realtime";
+import { RESOURCES_TOPIC } from "../../resources/routes";
+import {
+  connectProject,
+  eventually,
+  withMockCloud,
+} from "../helpers/connection";
 import {
   localModule,
   packageModule,
@@ -101,6 +107,31 @@ describe("Resources page connects the app to its databases", () => {
     assert.equal(applied.status, 200);
     assert.deepEqual(references(cloud()), []);
     assert.deepEqual(followed(cloud(), "MONGODB_URL"), held);
+  });
+
+  it("has open pages list the database it created when AntelopeJS Cloud then fails to connect it", async () => {
+    await writeProjectConfig(MODULES, {
+      MONGODB_URL: "modules.mongodb.config.url",
+    });
+    await connectProject(cloud());
+    cloud().failRequests({
+      when: (request) => request.endsWith("/variables/references"),
+      status: 503,
+      code: null,
+    });
+    let announcements = 0;
+    const unsubscribe = SubscribeMessage(RESOURCES_TOPIC, () => {
+      announcements += 1;
+    });
+
+    const refused = await postResourcesRoute("/apply", "preview");
+    await eventually(
+      () => Promise.resolve(announcements),
+      (count) => count > 0,
+    );
+    unsubscribe();
+
+    assert.deepEqual([refused.status, announcements], [502, 1]);
   });
 
   it("names the envOverrides line to add when nothing feeds the module's address, and adds no variable", async () => {

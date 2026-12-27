@@ -7,8 +7,14 @@ const MAX_VERSION_NAME = 120;
 const MAX_RELEASE_NOTES = 5_000;
 const SINGLE_LINE = /^[^\r\n]*$/u;
 const IDENTITY_UNSAFE = /[<>\n\r]/gu;
+const NULL_CHARACTER = "\0";
 const WHOLE_BODY = "body";
 const MESSAGE_FIELD = "message";
+
+/** Whether git can be given a text as an argument, which ends at a null character. */
+function isArgument(text: string): boolean {
+  return !text.includes(NULL_CHARACTER);
+}
 
 /**
  * The body of a publish request. The commit message may be left out or empty
@@ -24,6 +30,7 @@ export const publishInputSchema = z.object(
         MAX_MESSAGE,
         `Keep the commit message under ${MAX_MESSAGE} characters.`,
       )
+      .refine(isArgument, "Remove the null character from the commit message.")
       .optional(),
     versionName: z
       .string()
@@ -33,6 +40,7 @@ export const publishInputSchema = z.object(
         `Keep the version name under ${MAX_VERSION_NAME} characters.`,
       )
       .regex(SINGLE_LINE, "Write the version name on one line.")
+      .refine(isArgument, "Remove the null character from the version name.")
       .optional(),
     releaseNotes: z
       .string()
@@ -41,6 +49,7 @@ export const publishInputSchema = z.object(
         MAX_RELEASE_NOTES,
         `Keep the release notes under ${MAX_RELEASE_NOTES} characters.`,
       )
+      .refine(isArgument, "Remove the null character from the release notes.")
       .optional(),
     environment: z
       .string({ required_error: "Choose an environment." })

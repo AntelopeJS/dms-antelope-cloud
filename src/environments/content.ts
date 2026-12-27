@@ -20,6 +20,7 @@ import { modulePageSlug } from "../pages/slugs";
 import {
   environmentLabel,
   failedTarget,
+  isOutdated,
   pipelineOf,
   promotionTarget,
   shortCommit,
@@ -155,6 +156,8 @@ export interface EnvironmentRow {
   canAddDashboard: boolean;
   /** The deployment it serves, as "#12 · 3f9c2e1"; `null` before the first one. */
   serving: string | null;
+  /** The commit it serves, which a promotion of the row names; `null` for none. */
+  servedCommit: string | null;
   servingSince: ComposedText | null;
   state: string;
   stateTone: Tone;
@@ -231,9 +234,10 @@ function rowAddresses(
       canAddDashboard: false,
     };
   }
+  const address =
+    known.hasDashboard && known.hasOneApp ? known.app : environment.url;
   return {
-    address:
-      known.hasDashboard && known.hasOneApp ? known.app : environment.url,
+    address: address === known.dashboard ? null : address,
     dashboard: known.dashboard,
     canAddDashboard: hasDockerfile && !known.hasDashboard,
   };
@@ -255,6 +259,7 @@ function row(
     branch: branch ?? "No branch",
     ...rowAddresses(environment, dashboards),
     serving: serving ? deploymentName(serving) : null,
+    servedCommit: serving?.commit ?? null,
     servingSince: serving ? deployedSince(serving) : null,
     state: state.label,
     stateTone: state.tone,
@@ -308,6 +313,7 @@ function unavailableDialog(
 function promotionDialog(
   environments: readonly EnvironmentDetail[],
   environmentId: string,
+  shownCommit: string | undefined,
 ): ConfirmDialogSerialized {
   const from = environments.find(({ id }) => id === environmentId);
   if (!from) {
@@ -327,6 +333,14 @@ function promotionDialog(
     });
   }
   const toLabel = environmentLabel(to.name);
+  if (isOutdated(from, shownCommit)) {
+    return serializeConfirmDialog({
+      title: `${fromLabel} serves another version now`,
+      description:
+        "It changed since this list was read. Check the version it serves, then promote it.",
+      blocked: true,
+    });
+  }
   if (!from.serving?.commit) {
     return serializeConfirmDialog({
       title: "Nothing to promote",
@@ -343,13 +357,19 @@ function promotionDialog(
   });
 }
 
-/** The dialog the Promote button of an environment opens. */
+/**
+ * The dialog the Promote button of an environment opens.
+ *
+ * @param shownCommit The commit the environment's row shows it serving, empty
+ * for none
+ */
 export function promoteDialog(
   environments: EnvironmentsRead,
   environmentId: string,
+  shownCommit?: string,
 ): ConfirmDialogSerialized {
   if (environments?.kind !== "ok") return unavailableDialog(environments);
-  return promotionDialog(environments.value, environmentId);
+  return promotionDialog(environments.value, environmentId, shownCommit);
 }
 
 /** The dialog the New environment button opens: its name, branch and services. */
