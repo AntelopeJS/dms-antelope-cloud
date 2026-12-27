@@ -248,8 +248,13 @@ export function pendingNotice(summary: ChangesSummary): PendingNotice | null {
 
 /** The alert title of a failed publish. */
 export function failureTitle(job: PublishJob): string {
-	return reachedRefs(job).length === 0
-		? 'Nothing reached origin'
+	const sent = job.failure?.origin ?? []
+	if (job.failure?.step === 'push' && sent.length === 0)
+		return 'Could not confirm what reached origin'
+	const reached = reachedRefs(job).length
+	if (reached === 0) return 'Nothing reached origin'
+	return reached === sent.length
+		? 'The version reached origin'
 		: 'Part of the version reached origin'
 }
 
