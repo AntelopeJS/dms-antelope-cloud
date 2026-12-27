@@ -106,6 +106,22 @@ describe('ChangedFiles', () => {
 		)
 	})
 
+	it('does not say everything is published when git could not read the working copy', () => {
+		installDms({
+			data: {
+				files: [],
+				refusal: { code: 'unreadable_working_copy', message: 'Unreadable.' },
+			},
+		})
+		const wrapper = mount(ChangedFiles, { props: { fetchUrl: '/api/files' } })
+		expect(wrapper.find('[data-testid="changed-files-empty"]').exists()).toBe(
+			false,
+		)
+		expect(wrapper.find('[role="alert"]').text()).toBe(
+			'Could not load the changed files.',
+		)
+	})
+
 	it('shows only `limit` files and links the rest to the review page', () => {
 		installDms()
 		const wrapper = mount(ChangedFiles, {

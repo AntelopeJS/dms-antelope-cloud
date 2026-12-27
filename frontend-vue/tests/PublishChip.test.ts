@@ -127,6 +127,18 @@ describe('the publish chip registration', () => {
 		expect(action.isVisible()).toBe(false)
 	})
 
+	it('hides the chip when git could not read the working copy, rather than say it is published', () => {
+		installDms({
+			data: summary({
+				ready: false,
+				files: [],
+				refusal: { code: 'unreadable_working_copy', message: 'Unreadable.' },
+			}),
+		})
+		publishChip()
+		expect(dms.registerHeaderAction.mock.calls[0]?.[0].isVisible()).toBe(false)
+	})
+
 	it('keeps the chip when the only refusal is that nothing is left to publish', () => {
 		installDms({
 			data: summary({

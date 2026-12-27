@@ -161,6 +161,7 @@ const UNUSABLE_REPOSITORY_CODES: ReadonlySet<string> = new Set([
 	'no_origin',
 	'detached_head',
 	'on_environment_branch',
+	'unreadable_working_copy',
 ])
 
 /** Answers that mean the signed-in user may not see Publishing. */

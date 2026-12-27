@@ -9,6 +9,7 @@ export type Refusal =
       readonly branch: string;
     }
   | { readonly code: "unresolved_conflicts"; readonly message: string }
+  | { readonly code: "unreadable_working_copy"; readonly message: string }
   | { readonly code: "nothing_to_publish"; readonly message: string }
   | { readonly code: "publish_running"; readonly message: string }
   | { readonly code: "promotion_running"; readonly message: string }
@@ -82,6 +83,14 @@ export function unresolvedConflicts(): Refusal {
     code: "unresolved_conflicts",
     message:
       "Some files are in conflict. Resolve them and run git add on them, then publish.",
+  };
+}
+
+/** Git cannot add the working copy's files to a commit, for the reason it gave. */
+export function unreadableWorkingCopy(reason: string): Refusal {
+  return {
+    code: "unreadable_working_copy",
+    message: `Git cannot read the working copy: ${reason}`,
   };
 }
 

@@ -4,7 +4,7 @@ import {
   changeTotals,
   workingCopyFiles,
 } from "./changed-files";
-import { git } from "./command";
+import { firstErrorLine, git, GitError } from "./command";
 import type { PublishJob } from "./publish-job";
 import {
   isEnvironmentBranch,
@@ -21,6 +21,7 @@ import {
   onEnvironmentBranch,
   publishRunning,
   type Refusal,
+  unreadableWorkingCopy,
   unresolvedConflicts,
 } from "./refusal";
 import {
@@ -50,7 +51,7 @@ export type ChangesSummary = {
   readonly since: VersionRef | null;
   /** The latest version made here after `since` whose tag origin does not hold, as after a refused push. */
   readonly pending: VersionRef | null;
-  /** The working copy's files that differ from `since`, or from the empty tree before the first version. */
+  /** The working copy's files that differ from `since`, or from the empty tree before the first version; none when git cannot read them. */
   readonly files: readonly ChangedFile[];
   readonly totals: ChangeTotals;
   /** The version the next publish pushes: `pending` again, or a new one. */
@@ -72,7 +73,7 @@ export type Unpublished = {
   readonly since: Release | null;
   /** The latest version after `since` whose tag origin does not hold. */
   readonly pending: Release | null;
-  /** The working copy's files that differ from `since`. */
+  /** The working copy's files that differ from `since`; none when git cannot read them. */
   readonly files: readonly ChangedFile[];
   /** Why the working copy cannot be committed as it is, `null` when it can. */
   readonly refusal: Refusal | null;
@@ -153,12 +154,19 @@ export async function readUnpublished(
   snapshot: RepositorySnapshot,
 ): Promise<Unpublished> {
   const { since, pending } = releaseStanding(snapshot);
-  const [files, unmerged] = await Promise.all([
-    workingCopyFiles(snapshot, since?.commit ?? snapshot.emptyTree),
-    git(snapshot.path, ["ls-files", "--unmerged"]),
-  ]);
-  const refusal = unmerged === "" ? null : unresolvedConflicts();
-  return { since, pending, files, refusal };
+  try {
+    const [files, unmerged] = await Promise.all([
+      workingCopyFiles(snapshot, since?.commit ?? snapshot.emptyTree),
+      git(snapshot.path, ["ls-files", "--unmerged"]),
+    ]);
+    const refusal = unmerged === "" ? null : unresolvedConflicts();
+    return { since, pending, files, refusal };
+  } catch (error) {
+    if (!(error instanceof GitError)) throw error;
+    const reason = firstErrorLine(error.output.stderr);
+    const refusal = unreadableWorkingCopy(reason);
+    return { since, pending, files: [], refusal };
+  }
 }
 
 /** The working copy's files that differ from HEAD: what a publish commits. */
@@ -184,6 +192,7 @@ export async function readNextVersion(
   const { pending } = unpublished;
   if (
     pending !== null &&
+    unpublished.refusal === null &&
     !snapshot.isMerging &&
     pending.commit === snapshot.head &&
     (await readUncommitted(snapshot, unpublished)).length === 0

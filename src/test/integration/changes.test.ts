@@ -378,6 +378,22 @@ exit 255
     );
   });
 
+  it("names the folder git cannot add to a commit, and refuses to publish", async () => {
+    await writeFiles(path, { "nested/b.txt": "b\n" });
+    await git(join(path, "nested"), "init", "--quiet");
+
+    const { ready, refusal } = await readSummary();
+    const answer = await requestPublish(PUBLISH_REQUEST);
+
+    assert.equal(ready, false);
+    assert.equal(refusal?.code, "unreadable_working_copy");
+    assert.match(
+      refusal?.message ?? "",
+      /'nested\/' does not have a commit checked out/u,
+    );
+    assert.deepEqual([answer.status, answer.refusal], [409, refusal]);
+  });
+
   it("says that another user owns the folder, not the command git suggests", async () => {
     process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER = "1";
     try {

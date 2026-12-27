@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useDmsRoute } from '#dms/frontend-module'
 import type { ChangedFile } from '../types/publishing'
 import {
+	areFilesUnread,
 	groupChangedFiles,
 	fillPageParams,
 	isAllPublished,
@@ -56,6 +57,9 @@ const { data, error } = useApiData<unknown>(() => url.value, {
 	lazy: true,
 })
 
+const isUnread = computed(
+	() => !props.files && (Boolean(error.value) || areFilesUnread(data.value)),
+)
 const allFiles = computed<ChangedFile[]>(
 	() => props.files ?? readFilesField(data.value, props.field),
 )
@@ -80,7 +84,7 @@ const fileCountLabel = computed(
 
 <template>
 	<div class="flex min-w-0 flex-col gap-3 text-sm">
-		<p v-if="error && !props.files" class="text-error" role="alert">
+		<p v-if="isUnread" class="text-error" role="alert">
 			Could not load the changed files.
 		</p>
 		<div
