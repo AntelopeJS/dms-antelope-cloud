@@ -272,6 +272,24 @@ function dateOf(at: string | null): Date | null {
   return at === null ? null : new Date(at);
 }
 
+/**
+ * Where a deployment stands among the environments read before its `status`.
+ * One that went live between the two reads keeps the running status its
+ * environment gave, so it is followed and read again: {@link phaseOf} alone
+ * would call it superseded, since the environment does not serve it yet.
+ */
+function phaseIn(
+  { serving, target }: EnvironmentDetail,
+  id: string,
+  status: CloudStatus | "unknown",
+): Phase {
+  if (status === "succeeded" && target?.id === id) {
+    const before = parseStatus(target.status);
+    if (!isTerminal(before)) return before;
+  }
+  return phaseOf(status, serving?.id === id);
+}
+
 function toDeployment(
   record: DeploymentRecord,
   environment: EnvironmentDetail,
@@ -280,7 +298,7 @@ function toDeployment(
   return {
     id: record.id,
     environment: { id: environment.id, name: environment.name },
-    phase: phaseOf(status, environment.serving?.id === record.id),
+    phase: phaseIn(environment, record.id, status),
     number: record.number,
     commit: record.commit,
     branch: record.branch,
