@@ -135,6 +135,13 @@ async function sendCreation(
   return answer;
 }
 
+/**
+ * Creates the plan's new project.
+ *
+ * @returns The project's id
+ * @throws The refusal of the creation, or `plan_changed` once the owner chose
+ * another project or disconnected, even while AntelopeJS Cloud created it
+ */
 async function createProject(
   connection: ActiveConnection,
   draft: NewProjectDraft,
@@ -150,8 +157,12 @@ async function createProject(
     branch: defaultBranch(PRODUCTION),
   };
   const created = await sendCreation(connection, body, idempotencyKey);
-  if (created.kind === "ok") return created.value.projectId;
-  throw await refusalOf(tenantId, created, PROJECT_CREATION_REFUSALS);
+  if (created.kind !== "ok") {
+    throw await refusalOf(tenantId, created, PROJECT_CREATION_REFUSALS);
+  }
+  const planned = await setups().read(tenantId);
+  if (planned?.creationKey !== idempotencyKey) throw refuse(PLAN_CHANGED);
+  return created.value.projectId;
 }
 
 async function applyProject(

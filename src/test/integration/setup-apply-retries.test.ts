@@ -244,6 +244,40 @@ describe("First-run setup apply, while AntelopeJS Cloud is still creating the pr
     );
   });
 
+  for (const [what, route, body, shown] of [
+    [
+      "the project the owner chose",
+      "/project",
+      { projectId: DEFAULT_PROJECTS[0].id },
+      DEFAULT_PROJECTS[0].slug,
+    ],
+    ["no project once the owner disconnected", "/disconnect", {}, "Not chosen"],
+  ] as const) {
+    it(`keeps ${what} while AntelopeJS Cloud was creating the planned one`, async () => {
+      await signIn(cloud());
+      await planNewProject();
+      const release = cloud().holdProjectCreations();
+      const apply = postTo("setup", "/apply");
+      await eventually(
+        async () => cloud().requests.includes(CREATION),
+        Boolean,
+      );
+
+      const changed = await postRoute(route, body);
+      release();
+      const applied = await described(await apply);
+
+      assert.deepEqual(
+        [changed.status, applied, (await readItems("/workspace"))[1].value],
+        [
+          200,
+          "409 The plan changed while it was applied. Apply it again.",
+          shown,
+        ],
+      );
+    });
+  }
+
   it("says AntelopeJS Cloud is still creating the project when a creation another run started outlasts the apply's wait", async () => {
     await signIn(cloud());
     await planNewProject();
