@@ -168,27 +168,36 @@ export async function planStages(
 ): Promise<void> {
   if (!ticked) throw refuse(INVALID_STAGES);
   const stages = EXTRA_STAGES.filter((stage) => ticked[stage] === true);
-  await keepManagedProject(tenantId);
+  await keepConnectedProject(tenantId);
   if (!(await setups().chooseEnvironments(tenantId, stages))) {
     throw refuse(PROJECT_REQUIRED);
   }
   await announceProject(tenantId);
 }
 
-/**
- * Stores the plan of a connection AntelopeJS Cloud manages when it has none:
- * to publish the one project the connection reaches, which no one chooses.
- */
-async function keepManagedProject(tenantId: string): Promise<void> {
-  const stored = await readConnection(tenantId);
-  if (!stored || !isManaged(stored) || (await setups().read(tenantId))) return;
-  await setups().chooseProject(tenantId, existingDraft(stored.projectId));
+/** The project a stored connection publishes, `null` for none. */
+function connectedProject(
+  stored: CurrentConnection | undefined,
+): string | null {
+  return stored?.state === "connected" ? stored.projectId : null;
 }
 
 /**
- * The tenant's stored setup. A connection AntelopeJS Cloud manages always
- * plans the project it reaches, whatever was stored, and has the setup of a
- * tenant that chose nothing yet.
+ * Stores the plan of a tenant that has none and publishes a project already:
+ * to publish that project, which the Connection page chose or the connection
+ * AntelopeJS Cloud manages reaches.
+ */
+async function keepConnectedProject(tenantId: string): Promise<void> {
+  const projectId = connectedProject(await readConnection(tenantId));
+  if (projectId === null || (await setups().read(tenantId))) return;
+  await setups().chooseProject(tenantId, existingDraft(projectId));
+}
+
+/**
+ * The tenant's stored setup. A tenant that stored none and publishes a
+ * project, chosen on the Connection page, plans that project and nothing
+ * else. A connection AntelopeJS Cloud manages always plans the project it
+ * reaches, whatever was stored.
  */
 export async function readSetup(
   tenantId: string,
@@ -198,7 +207,9 @@ export async function readSetup(
     setups().read(tenantId),
     connection ?? readConnection(tenantId),
   ]);
-  if (!current || !isManaged(current)) return stored;
+  const projectId = connectedProject(current);
+  if (!current || projectId === null) return stored;
+  if (stored && !isManaged(current)) return stored;
   return {
     environments: [],
     applied: null,
@@ -208,7 +219,7 @@ export async function readSetup(
     failures: [],
     ...stored,
     _id: tenantId,
-    project: existingDraft(current.projectId),
+    project: existingDraft(projectId),
   };
 }
 

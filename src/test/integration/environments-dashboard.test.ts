@@ -214,6 +214,41 @@ describe("Environments page gives an environment its dashboard", () => {
   }
 });
 
+describe("Environments page while AntelopeJS Cloud does not say what builds a service", () => {
+  const cloud = withMockCloud();
+
+  beforeEach(async () => {
+    const repository = await newGitHubRepository();
+    await writeFiles(repository.path, { [DOCKERFILE]: STARTER });
+    await writeProjectConfig({ ...PROJECT_MODULES, api: apiModule(API_PORT) });
+  });
+  afterEach(removeProjectConfig);
+
+  it("creates no second dashboard beside one of another name", async () => {
+    await signIn(cloud());
+    cloud().setEnvironments(PROJECT, [
+      {
+        id: ENVIRONMENT,
+        name: "preview",
+        services: ["app", { name: "ui", dockerfilePath: DOCKERFILE }],
+      },
+    ]);
+    await postRoute("/project", { projectId: PROJECT });
+    cloud().failRequests({
+      when: (request) => request.endsWith("/settings"),
+      status: 503,
+      code: null,
+    });
+
+    const refused = await addDashboard();
+
+    assert.deepEqual(
+      [refused.status, services(cloud()).map(([service]) => service)],
+      [502, ["app", "ui"]],
+    );
+  });
+});
+
 describe("Environments page refuses a dashboard it cannot create", () => {
   const cloud = withMockCloud();
   let repository: TestRepository;

@@ -222,6 +222,8 @@ export interface FollowOptions {
 	/** The cursor to resume from, read at each attempt and sent as `after`. */
 	readonly cursor: () => string | null
 	readonly wait: (ms: number) => Promise<void>
+	/** Renews the DMS session after a 401; answers whether the stream may open again. */
+	readonly renewSession: () => Promise<boolean>
 	readonly random?: () => number
 }
 
@@ -230,6 +232,7 @@ const MAX_DROP_DELAY_MS = 5000
 const BUSY_DELAY_MS = 1000
 const MAX_BUSY_DELAY_MS = 30_000
 const HTTP_CLIENT_ERROR = 400
+const HTTP_UNAUTHORIZED = 401
 const HTTP_TOO_MANY_REQUESTS = 429
 const HTTP_SERVER_ERROR = 500
 
@@ -283,6 +286,10 @@ function withCursor(url: string, cursor: string | null): string {
 	return `${url}${separator}after=${encodeURIComponent(cursor)}`
 }
 
+function isSessionOver(error: unknown): boolean {
+	return isRecord(error) && error.status === HTTP_UNAUTHORIZED
+}
+
 function isRefusal(error: unknown): boolean {
 	if (!isRecord(error) || typeof error.status !== 'number') return false
 	return (
@@ -297,7 +304,8 @@ function isRefusal(error: unknown): boolean {
  * `after`, so the relay replays what was missed. After a drop it
  * waits 250 ms, doubling to 5 s; after `busy` it waits the relay's
  * `retryMs` at least, and a jittered 1 s to 30 s backoff, the CLI's policy.
- * A closing status or an HTTP refusal ends it for good. Returns `stop`.
+ * After a 401, which is the DMS's own, it goes on once `renewSession` did. A
+ * closing status or another HTTP refusal ends it for good. Returns `stop`.
  */
 export function followLogs(options: FollowOptions): () => void {
 	const random = options.random ?? Math.random
@@ -327,8 +335,13 @@ export function followLogs(options: FollowOptions): () => void {
 		dropDelay = Math.min(dropDelay * 2, MAX_DROP_DELAY_MS)
 	}
 
+	const afterSessionOver = async () => {
+		if ((await options.renewSession()) && !stopped) afterDrop()
+	}
+
 	function connect(): void {
 		if (stopped) return
+		let sessionOver = false
 		let last: { status: RelayStatus; retryMs: number | null } | null = null
 		handle = options.open({
 			url: withCursor(options.url, options.cursor()),
@@ -350,7 +363,8 @@ export function followLogs(options: FollowOptions): () => void {
 				options.dispatch({ type: 'status', now: new Date(), ...last })
 			},
 			onError: (error) => {
-				if (!isRefusal(error)) return
+				sessionOver = isSessionOver(error)
+				if (sessionOver || !isRefusal(error)) return
 				last = { status: 'refused', retryMs: null }
 				options.dispatch({
 					type: 'status',
@@ -362,7 +376,8 @@ export function followLogs(options: FollowOptions): () => void {
 			onClose: (reason) => {
 				if (stopped || reason === 'aborted') return
 				if (last && isClosedReason(last.status)) return
-				if (last?.status === 'busy') later(last.retryMs ?? 0)
+				if (sessionOver) void afterSessionOver()
+				else if (last?.status === 'busy') later(last.retryMs ?? 0)
 				else afterDrop()
 			},
 		})

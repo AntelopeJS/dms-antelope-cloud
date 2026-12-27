@@ -10,12 +10,14 @@ import {
   send,
   write,
 } from "./actions";
+import { inTurn } from "../turns";
 import { type DecidedPlan, type PlannedValue, secretGroupOf } from "./decided";
 import type { ProjectConfig } from "./project-config";
 import { readVariables, type VariablesRead } from "./read";
 
 const MESSAGE_KEY_PREFIX = "$dms_antelope_cloud.errors.";
 const SECRET_BYTES = 32;
+const HTTP_SERVER_ERROR = 500;
 
 const NOT_CONNECTED: Refusal = { status: 409, error: "not_connected" };
 const NO_PROJECT: Refusal = { status: 400, error: "project_required" };
@@ -144,7 +146,8 @@ export interface DecidedWrites {
 /**
  * Writes the values of a plan on an environment, one after the other. When
  * one is refused, the members of its shared secret already written are taken
- * back, and the writes stop there.
+ * back, and the writes stop there. One that got no usable answer may have
+ * been written, so it is taken back too.
  *
  * @param sendOne How a write is sent: {@link send} turns a refusal into the
  * outcome, a sender that does not catch lets the `CloudApiError` through
@@ -168,7 +171,10 @@ export async function writeDecided(
         });
       });
     } catch (error) {
-      await takeBack(api, at, written, sent);
+      const isRefused =
+        error instanceof CloudApiError && error.status < HTTP_SERVER_ERROR;
+      const landed = isRefused ? written : [...written, sent];
+      await takeBack(api, at, landed, sent);
       throw error;
     }
     if (outcome !== "written") {
@@ -209,6 +215,19 @@ export async function renewSecrets(
 }
 
 /**
+ * Runs `run`, which reads what a project's environments lack and then writes
+ * it, once every such run on the project has ended: two that read together
+ * would each generate their own secrets, and the later write would replace
+ * the value the earlier run gave out.
+ */
+export function inVariablesTurn<T>(
+  projectId: string | null,
+  run: () => Promise<T>,
+): Promise<T> {
+  return inTurn(`variables ${projectId}`, run);
+}
+
+/**
  * Sets the values AntelopeJS Cloud can decide on an environment of the
  * project the tenant publishes: the addresses of its app and its dashboard,
  * the header AntelopeJS Cloud's gateway sets, and the secrets the project
@@ -224,6 +243,15 @@ export async function renewSecrets(
  * AntelopeJS Cloud refuses
  */
 export async function setDecided(
+  tenantId: string,
+  environment: string,
+): Promise<DecidedAnswer> {
+  const stored = await readConnection(tenantId);
+  const projectId = stored?.state === "connected" ? stored.projectId : null;
+  return inVariablesTurn(projectId, () => setMissing(tenantId, environment));
+}
+
+async function setMissing(
   tenantId: string,
   environment: string,
 ): Promise<DecidedAnswer> {

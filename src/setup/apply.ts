@@ -26,6 +26,7 @@ import {
 import { readPublishedRepository } from "../connection/repository";
 import { connections } from "../connection/store";
 import { logDecision } from "../log";
+import { inTurn, isTurnTaken } from "../turns";
 import { defaultBranch } from "../environments/pipeline";
 import { failuresOf } from "./items";
 import {
@@ -135,6 +136,13 @@ async function sendCreation(
   return answer;
 }
 
+/**
+ * Creates the plan's new project.
+ *
+ * @returns The project's id
+ * @throws The refusal of the creation, or `plan_changed` once the owner chose
+ * another project or disconnected, even while AntelopeJS Cloud created it
+ */
 async function createProject(
   connection: ActiveConnection,
   draft: NewProjectDraft,
@@ -150,8 +158,12 @@ async function createProject(
     branch: defaultBranch(PRODUCTION),
   };
   const created = await sendCreation(connection, body, idempotencyKey);
-  if (created.kind === "ok") return created.value.projectId;
-  throw await refusalOf(tenantId, created, PROJECT_CREATION_REFUSALS);
+  if (created.kind !== "ok") {
+    throw await refusalOf(tenantId, created, PROJECT_CREATION_REFUSALS);
+  }
+  const planned = await setups().read(tenantId);
+  if (planned?.creationKey !== idempotencyKey) throw refuse(PLAN_CHANGED);
+  return created.value.projectId;
 }
 
 async function applyProject(
@@ -195,10 +207,6 @@ async function applyRepository(
   return { step: "repository", repository, outcome: "linked" };
 }
 
-const lastApply = new Map<string, Promise<unknown>>();
-
-function ignore(): void {}
-
 /**
  * Whose applies take their turn with the tenant's: its own, or, on a
  * connection AntelopeJS Cloud manages, those of every tenant, since they all
@@ -209,27 +217,6 @@ async function turnOf(tenantId: string): Promise<string> {
   return connection && isManaged(connection)
     ? `project ${connection.projectId}`
     : `tenant ${tenantId}`;
-}
-
-/**
- * Runs `apply` once every apply asked for before it in the same `turn` has
- * ended: two runs that read an environment together would each create what it
- * lacks and generate their own secrets.
- */
-async function inApplyTurn<T>(
-  turn: string,
-  apply: () => Promise<T>,
-): Promise<T> {
-  const before = lastApply.get(turn);
-  if (before) logDecision("apply: another apply runs, this one waits for it");
-  const run = (before ?? Promise.resolve()).then(apply);
-  const ended = run.then(ignore, ignore);
-  lastApply.set(turn, ended);
-  try {
-    return await run;
-  } finally {
-    if (lastApply.get(turn) === ended) lastApply.delete(turn);
-  }
 }
 
 /**
@@ -259,7 +246,8 @@ async function inApplyTurn<T>(
  *
  * Applies of one tenant take their turn one after the other in the server: a
  * second click waits for the first, then finds what it created. So do the
- * applies of every tenant on the project of a managed connection.
+ * applies of every tenant on the project of a managed connection. Two runs
+ * that read an environment together would each create what it lacks.
  *
  * The tenant's open pages read the project again once the run ends, one that
  * stopped midway included.
@@ -268,7 +256,11 @@ async function inApplyTurn<T>(
  * @throws The refusal of the first step that failed: the run stops there.
  */
 export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
-  return inApplyTurn(await turnOf(tenantId), () =>
+  const turn = await turnOf(tenantId);
+  if (isTurnTaken(turn)) {
+    logDecision("apply: another apply runs, this one waits for it");
+  }
+  return inTurn(turn, () =>
     applyOnce(tenantId).finally(() => announceProject(tenantId)),
   );
 }
@@ -312,6 +304,7 @@ async function applyOnce(tenantId: string): Promise<ApplyItem[]> {
   );
   await model.markApplied(
     tenantId,
+    stored?.environments ?? [],
     { at: new Date(), projectId },
     rollout.notOnPlan,
     failuresOf(rollout.items).map(({ step, name, status, code }) => ({

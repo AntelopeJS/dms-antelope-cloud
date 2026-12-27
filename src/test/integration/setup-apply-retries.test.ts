@@ -8,8 +8,8 @@ import {
   withMockCloud,
 } from "../helpers/connection";
 import { englishText } from "../helpers/locale";
-import { steps } from "../helpers/managed-production";
-import { postTo } from "../helpers/pages";
+import { bannerSchema, steps } from "../helpers/managed-production";
+import { postTo, readRoute } from "../helpers/pages";
 import {
   GITHUB_REPOSITORY,
   git,
@@ -244,6 +244,40 @@ describe("First-run setup apply, while AntelopeJS Cloud is still creating the pr
     );
   });
 
+  for (const [what, route, body, shown] of [
+    [
+      "the project the owner chose",
+      "/project",
+      { projectId: DEFAULT_PROJECTS[0].id },
+      DEFAULT_PROJECTS[0].slug,
+    ],
+    ["no project once the owner disconnected", "/disconnect", {}, "Not chosen"],
+  ] as const) {
+    it(`keeps ${what} while AntelopeJS Cloud was creating the planned one`, async () => {
+      await signIn(cloud());
+      await planNewProject();
+      const release = cloud().holdProjectCreations();
+      const apply = postTo("setup", "/apply");
+      await eventually(
+        async () => cloud().requests.includes(CREATION),
+        Boolean,
+      );
+
+      const changed = await postRoute(route, body);
+      release();
+      const applied = await described(await apply);
+
+      assert.deepEqual(
+        [changed.status, applied, (await readItems("/workspace"))[1].value],
+        [
+          200,
+          "409 The plan changed while it was applied. Apply it again.",
+          shown,
+        ],
+      );
+    });
+  }
+
   it("says AntelopeJS Cloud is still creating the project when a creation another run started outlasts the apply's wait", async () => {
     await signIn(cloud());
     await planNewProject();
@@ -299,6 +333,41 @@ describe("First-run setup of an applied plan whose stage was deleted since", () 
         ["Done", "Done", "Done"],
       ],
     );
+  });
+});
+
+describe("First-run setup of a stage planned while the plan is applied", () => {
+  const cloud = withMockCloud();
+
+  beforeEach(newGitHubRepository);
+
+  it("reads as not applied until another apply creates the stage", async () => {
+    await signIn(cloud());
+    await planNewProject();
+    const release = cloud().holdProjectCreations();
+    const running = postTo("setup", "/apply");
+    await eventually(
+      async () => cloud().requests.filter((key) => key === CREATION).length,
+      (count) => count === 1,
+    );
+    await postTo("setup", "/plan/stages", { preview: false, staging: true });
+    release();
+
+    const first = await described(await running);
+    const banner = await readRoute("setup", "/step", bannerSchema);
+    await postTo("setup", "/apply");
+
+    assert.deepEqual(
+      [first.slice(0, 3), banner?.title],
+      ["200", "Review the plan, then apply it"],
+    );
+    assert.deepEqual(
+      cloud()
+        .environmentsOf(PROJECT)
+        .map(({ name }) => name),
+      ["production", "staging"],
+    );
+    assert.deepEqual((await steps()).slice(3), ["Done", "Done", "Done"]);
   });
 });
 

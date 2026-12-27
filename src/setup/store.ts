@@ -221,14 +221,18 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
 
   /**
    * Records the plan as applied, to which project, the stages it refused and
-   * the steps AntelopeJS Cloud did not accept.
+   * the steps AntelopeJS Cloud did not accept. A plan whose stages are no
+   * longer `environments`, those the apply read, stays not applied.
    */
   async markApplied(
     tenantId: string,
+    environments: readonly ExtraStage[],
     applied: Applied,
     notOnPlan: readonly ExtraStage[],
     failures: readonly StoredFailure[],
   ): Promise<void> {
+    const planned = (await this.read(tenantId))?.environments ?? [];
+    if (planned.join() !== environments.join()) return;
     await this.table
       .get(tenantId)
       .update({
