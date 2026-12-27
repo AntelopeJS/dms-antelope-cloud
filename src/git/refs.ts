@@ -201,7 +201,8 @@ export function targetRef(target: PushTarget): string {
 }
 
 /**
- * The arguments of one atomic push of the targets to origin. No refspec
+ * The arguments of one atomic push of the targets to origin, and of no other
+ * tag, whatever `push.followTags` says. No refspec
  * carries `+`: an environment branch moves past a non-fast-forward through
  * its `--force-with-lease`, which git honours only without `+`.
  */
@@ -219,5 +220,13 @@ export function pushArguments(targets: readonly PushTarget[]): string[] {
         : ref;
     return `${source}:${ref}`;
   });
-  return ["push", "--atomic", "--porcelain", ...leases, "origin", ...refspecs];
+  return [
+    "push",
+    "--atomic",
+    "--porcelain",
+    "--no-follow-tags",
+    ...leases,
+    "origin",
+    ...refspecs,
+  ];
 }

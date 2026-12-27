@@ -9,6 +9,7 @@ import {
   git,
   newRepository,
   pushFromAnotherClone,
+  refObject,
   REPOSITORY_AUTHOR,
   type TestRepository,
   writeFiles,
@@ -337,6 +338,22 @@ describe("Versions after a refused push", function () {
     );
 
     assert.deepEqual(statuses, [404, 404, 404, 404]);
+  });
+
+  it("keeps the refused version's tag off origin when git is set to push tags along", async () => {
+    await git(repository.path, "config", "push.followTags", "true");
+    await writeFiles(repository.path, { "pages/orders.ts": "orders v4\n" });
+
+    const job = await publishAndWait();
+
+    assert.deepEqual(
+      [job.status, job.version.tag],
+      ["succeeded", "release/v4"],
+    );
+    assert.equal(
+      await refObject(repository.origin, "refs/tags/release/v2"),
+      null,
+    );
   });
 
   it("lists every version of the repository while origin does not answer", async () => {
