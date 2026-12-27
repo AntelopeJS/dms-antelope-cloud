@@ -82,6 +82,30 @@ describe('ChangedFiles', () => {
 		)
 	})
 
+	it.each([
+		[
+			'the summary says nothing is left to publish',
+			{ files: [], refusal: { code: 'nothing_to_publish', message: 'x' } },
+			'Everything is published',
+		],
+		[
+			'the folder is not a repository',
+			{ files: [], refusal: { code: 'not_a_repository', message: 'x' } },
+			'No changed files to show',
+		],
+		[
+			'a version changed no file',
+			{ number: 16, files: [] },
+			'No changed files to show',
+		],
+	])('says of an empty list, when %s, only what is known', (_, data, text) => {
+		installDms({ data })
+		const wrapper = mount(ChangedFiles, { props: { fetchUrl: '/api/files' } })
+		expect(wrapper.find('[data-testid="changed-files-empty"]').text()).toBe(
+			text,
+		)
+	})
+
 	it('shows only `limit` files and links the rest to the review page', () => {
 		installDms()
 		const wrapper = mount(ChangedFiles, {

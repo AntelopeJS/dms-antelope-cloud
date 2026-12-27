@@ -5,6 +5,7 @@ import type { ChangedFile } from '../types/publishing'
 import {
 	groupChangedFiles,
 	fillPageParams,
+	isAllPublished,
 	matchRouteParams,
 	KIND_PRESENTATION,
 	readFilesField,
@@ -15,7 +16,9 @@ import {
 /**
  * The files of the working copy that the last published version does not have,
  * grouped as Added, Modified and Deleted. It reads `fetchUrl` and takes the
- * array at `field`, or shows the `files` it is given without any request.
+ * array at `field`, or shows the `files` it is given without any request. An
+ * empty list reads as everything published only when the answer says so, or
+ * when the list was given.
  * `{{params.X}}` tokens of `fetchUrl` take the parameters of the page path,
  * matched against `routePattern`, the page's own slug pattern. The path is
  * read rather than `route.params`, which another caller of `useDmsRoute`
@@ -66,6 +69,9 @@ const lines = computed(() => sumLines(allFiles.value))
 const isLoaded = computed(
 	() => props.files !== undefined || data.value !== null,
 )
+const isPublished = computed(
+	() => props.files !== undefined || isAllPublished(data.value),
+)
 const fileCountLabel = computed(
 	() =>
 		`${allFiles.value.length} ${allFiles.value.length === 1 ? 'file' : 'files'}`,
@@ -83,10 +89,15 @@ const fileCountLabel = computed(
 			data-testid="changed-files-empty"
 		>
 			<UIcon
+				v-if="isPublished"
 				name="i-ph-check-circle-light"
 				class="text-success size-4 shrink-0"
 			/>
-			<span>Everything is published</span>
+			<span>
+				{{
+					isPublished ? 'Everything is published' : 'No changed files to show'
+				}}
+			</span>
 		</div>
 		<template v-else-if="isLoaded">
 			<div class="flex items-center gap-2" data-testid="changed-files-header">

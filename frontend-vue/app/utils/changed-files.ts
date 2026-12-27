@@ -62,6 +62,19 @@ export function readFilesField(answer: unknown, field: string): ChangedFile[] {
 	)
 }
 
+/** Whether a changes summary says that nothing is left to publish. */
+export function isAllPublished(answer: unknown): boolean {
+	if (typeof answer !== 'object' || answer === null) return false
+	if (!('refusal' in answer)) return false
+	const { refusal } = answer
+	return (
+		typeof refusal === 'object' &&
+		refusal !== null &&
+		'code' in refusal &&
+		refusal.code === 'nothing_to_publish'
+	)
+}
+
 /** `+N` and `−M` sums of a list; a binary file counts for neither. */
 export function sumLines(files: readonly ChangedFile[]): {
 	additions: number
