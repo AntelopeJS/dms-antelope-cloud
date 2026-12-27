@@ -64,7 +64,7 @@ const hiddenCount = computed(() =>
 )
 const lines = computed(() => sumLines(allFiles.value))
 const isLoaded = computed(
-	() => props.files !== undefined || data.value !== undefined,
+	() => props.files !== undefined || data.value !== null,
 )
 const fileCountLabel = computed(
 	() =>
