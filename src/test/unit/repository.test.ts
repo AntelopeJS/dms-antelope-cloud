@@ -27,6 +27,8 @@ describe("origin remote", () => {
     "https://github.com/acme/acme-shop",
     "git@github.com:acme/acme-shop.git",
     "ssh://git@github.com/acme/acme-shop.git",
+    "ssh://git@ssh.github.com:443/acme/acme-shop.git",
+    "https://github.com/acme/acme-shop.git/",
   ]) {
     it(`reads ${remote} as the GitHub repository acme/acme-shop`, () => {
       assert.deepEqual(parseRemote(remote), ACME_SHOP);
