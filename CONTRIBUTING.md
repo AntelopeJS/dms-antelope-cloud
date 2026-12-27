@@ -107,7 +107,7 @@ No test calls a real AntelopeJS Cloud. Point the module at the mock in `src/test
 
 1. Remove the `stub` field of its entry in `src/pages/navigation.ts`.
 2. Add `src/pages/<id>.ts`, with a page class that extends `PageController("<id>", navigationEntry("<id>"))`.
-3. Import the new file in `construct()` in `src/index.ts`.
+3. Import the new file in `registerPages()` in `src/lifecycle.ts`.
 
 `navigationEntry` accepts only the ids of entries without a `stub`, so the compiler rejects a page file for an entry that is still a stub. The entry keeps the page's label, icon, group and position.
 
