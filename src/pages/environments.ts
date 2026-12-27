@@ -21,7 +21,7 @@ import {
 } from "@antelopejs/interface-dms/base/table-view";
 import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
-import { PROJECT_TOPICS } from "../connection/announce";
+import { announceProject, PROJECT_TOPICS } from "../connection/announce";
 import { readConnection, type CurrentConnection } from "../connection/current";
 import { toView } from "../connection/view";
 import {
@@ -56,6 +56,11 @@ const ROW_ID = "{{row._id}}";
 
 function rowRoute(route: EnvironmentsRoute): string {
   return `${environmentsRoute(route)}?environment=${ROW_ID}`;
+}
+
+/** The promotion of the version a row shows, so that no other one is promoted. */
+function promotionRoute(route: EnvironmentsRoute): string {
+  return `${rowRoute(route)}&commit={{row.servedCommit}}`;
 }
 
 const text = new DefaultDataTypes.StringType();
@@ -114,11 +119,11 @@ const ENVIRONMENTS_TABLE = tableViewFromSource({
         rule: { field: "promotesTo", notEquals: null },
         target: {
           type: "api",
-          url: rowRoute(ENVIRONMENTS_ROUTES.promote),
+          url: promotionRoute(ENVIRONMENTS_ROUTES.promote),
           method: "POST",
           successMessage: "Promotion started",
         },
-        confirm: { from: rowRoute(ENVIRONMENTS_ROUTES.promoteDialog) },
+        confirm: { from: promotionRoute(ENVIRONMENTS_ROUTES.promoteDialog) },
       },
       {
         id: "address",
@@ -258,11 +263,15 @@ export class EnvironmentsPage extends PageController(
   @Get(ENVIRONMENTS_ROUTES.promoteDialog)
   async readPromoteDialog(
     @Parameter("environment", "query") environmentId: unknown,
+    @Parameter("commit", "query") commit: unknown,
   ): Promise<ConfirmDialogSerialized> {
-    return promoteDialog(
+    const dialog = promoteDialog(
       await actions.readEnvironments(await this.stored()),
       actions.parseEnvironmentId(environmentId),
+      actions.parseShownCommit(commit),
     );
+    if (dialog.blocked) await announceProject(this.tenantId);
+    return dialog;
   }
 
   @Get(ENVIRONMENTS_ROUTES.newDialog)
@@ -324,10 +333,12 @@ export class EnvironmentsPage extends PageController(
   @Post(ENVIRONMENTS_ROUTES.promote)
   async promote(
     @Parameter("environment", "query") environmentId: unknown,
+    @Parameter("commit", "query") commit: unknown,
   ): Promise<HTTPResult> {
     const started = await actions.promote(
       this.tenantId,
       actions.parseEnvironmentId(environmentId),
+      actions.parseShownCommit(commit),
     );
     return new HTTPResult(202, started);
   }

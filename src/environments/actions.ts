@@ -34,7 +34,12 @@ import {
   createEnvironment as createCloudEnvironment,
 } from "./copy";
 import { followPromotion, isFollowing } from "./follower";
-import { defaultBranch, promotionRoute, promotionTarget } from "./pipeline";
+import {
+  defaultBranch,
+  isOutdated,
+  promotionRoute,
+  promotionTarget,
+} from "./pipeline";
 
 interface LinkedProject {
   readonly connection: ActiveConnection;
@@ -46,6 +51,7 @@ const ENVIRONMENT_REQUIRED = badRequest("environment_required");
 const UNKNOWN_ENVIRONMENT = unprocessable("unknown_environment");
 const NO_NEXT_STAGE = conflict("no_next_stage");
 const NOTHING_TO_PROMOTE = conflict("nothing_to_promote");
+const PROMOTION_OUTDATED = conflict("promotion_outdated");
 const ENVIRONMENT_NAME_REQUIRED = badRequest("environment_name_required");
 const ALREADY_SERVING = conflict("already_serving");
 const UNDER_WAY = new Set<EnvironmentDeployment["status"]>([
@@ -147,6 +153,13 @@ export function parseEnvironmentId(
   return parsed.data;
 }
 
+/** Reads the commit a row showed, `undefined` for a request that names none. */
+export function parseShownCommit(
+  raw: Parameters<z.ZodString["safeParse"]>[0],
+): string | undefined {
+  return z.string().safeParse(raw).data;
+}
+
 /**
  * What a promotion started: the push of the branch the next stage tracks,
  * which AntelopeJS Cloud deploys, the deployment AntelopeJS Cloud started for
@@ -240,8 +253,11 @@ async function reachNextStage(
  * its health check. Promotions run one after the other, and none pushes while
  * a publish runs.
  *
+ * @param shownCommit The commit the owner was shown and confirmed, empty for
+ * none; left out, whatever the environment serves now is promoted
  * @throws The refusal of an environment that is the last stage, outside the
- * pipeline, or that serves no version a full commit id names; of a next stage
+ * pipeline, that serves another commit than `shownCommit` now, or that serves
+ * no version a full commit id names; of a next stage
  * that tracks a branch other than its own `env/<name>`, or one another
  * environment tracks too, or that serves the commit already; of a next stage
  * of a project AntelopeJS Cloud manages that lacks a service, a database or a
@@ -251,6 +267,7 @@ async function reachNextStage(
 export async function promote(
   tenantId: string,
   fromEnvironmentId: string,
+  shownCommit?: string,
 ): Promise<PromotionAnswer> {
   const project = await linkedProject(tenantId);
   const environments = await callProject(
@@ -262,6 +279,10 @@ export async function promote(
   if (!from) throw refuse(UNKNOWN_ENVIRONMENT);
   const to = promotionTarget(environments, from.id);
   if (!to) throw refuse(NO_NEXT_STAGE);
+  if (isOutdated(from, shownCommit)) {
+    await announceProject(tenantId);
+    throw refuse(PROMOTION_OUTDATED);
+  }
   const commit = commitId(from.serving?.commit);
   if (!commit) throw refuse(NOTHING_TO_PROMOTE);
   const incomplete = await incompleteRefusal(tenantId, to.name);

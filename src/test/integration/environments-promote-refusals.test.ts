@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { postRoute, signIn, withMockCloud } from "../helpers/connection";
 import { englishText } from "../helpers/locale";
-import { postTo } from "../helpers/pages";
+import { postTo, readRoute } from "../helpers/pages";
 import {
   PUBLISH_REQUEST,
   requestPublish,
@@ -35,6 +35,13 @@ const ANOTHER_ENVIRONMENT_BRANCH =
   "The next environment tracks the env/ branch of another environment, and a promotion pushes only the branch named after the environment it goes to. Point it at its own env/ branch to promote to it.";
 
 const refusalSchema = z.object({ message: z.string() });
+const rowsSchema = z.object({
+  results: z.array(z.object({ servedCommit: z.string().nullish() })),
+});
+const dialogSchema = z.object({
+  title: z.string(),
+  blocked: z.boolean().optional(),
+});
 
 function stagingThenProduction(
   commits: PipelineCommits,
@@ -255,5 +262,62 @@ describe("Environments page promotion refusals", () => {
       ],
       [409, ANOTHER_ENVIRONMENT_BRANCH, commits.production, false],
     );
+  });
+});
+
+describe("Environments page promotion of a version that changed since the owner saw it", () => {
+  const cloud = withMockCloud();
+
+  it("refuses to promote a version Staging came to serve after the owner confirmed another, and moves nothing", async () => {
+    const repository = await newRepository();
+    const commits = await pushPipeline(repository.path);
+    await signIn(cloud());
+    await postRoute("/project", { projectId: PROJECT });
+    cloud().setEnvironments(
+      PROJECT,
+      stagingThenProduction(commits, commits.staging, "env/production"),
+    );
+    const [shown] = (await readRoute("environments", "/rows", rowsSchema))
+      .results;
+    const route = (path: string) =>
+      `${path}?environment=env-staging&commit=${commits.staging}`;
+    const before = await readRoute(
+      "environments",
+      route("/promote-dialog"),
+      dialogSchema,
+    );
+    cloud().setEnvironments(
+      PROJECT,
+      stagingThenProduction(commits, commits.preview, "env/production"),
+    );
+
+    const after = await readRoute(
+      "environments",
+      route("/promote-dialog"),
+      dialogSchema,
+    );
+    const response = await postTo("environments", route("/promote"));
+    const { message } = refusalSchema.parse(await response.json());
+
+    assert.deepEqual(
+      [before, after],
+      [
+        { title: "Promote #5 to Production?" },
+        { title: "Staging serves another version now", blocked: true },
+      ],
+    );
+    assert.deepEqual(
+      [
+        response.status,
+        englishText(message),
+        await refObject(repository.origin, PRODUCTION_REF),
+      ],
+      [
+        409,
+        "This environment serves another version than the one you confirmed. Check the version it serves now, then promote it.",
+        commits.production,
+      ],
+    );
+    assert.equal(shown.servedCommit, commits.staging);
   });
 });

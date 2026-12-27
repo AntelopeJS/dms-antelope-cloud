@@ -55,6 +55,17 @@ export function promotionTarget(
 }
 
 /**
+ * Whether an environment serves another commit now than the one its row
+ * showed, empty for none. A request that names none is never outdated.
+ */
+export function isOutdated(
+  { serving }: EnvironmentDetail,
+  shownCommit: string | undefined,
+): boolean {
+  return shownCommit !== undefined && shownCommit !== (serving?.commit ?? "");
+}
+
+/**
  * Why a promotion does not reach the environment it goes to: it tracks a
  * branch publishing never moves, the `env/` branch of another environment,
  * or a branch another environment tracks too, which the push would deploy.
