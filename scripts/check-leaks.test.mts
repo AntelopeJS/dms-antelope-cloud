@@ -30,6 +30,37 @@ await test("a URL whose host names staging fails, whatever its domain", () => {
   );
 });
 
+await test("a URL whose host is partly a template fails on the part it spells out", () => {
+  assert.deepEqual(
+    leakedHosts(
+      [
+        "fetch(`https://${slug}.staging-one.acme.dev/health`)",
+        "https://<name>.staging-two.acme.dev",
+        "https://{{ .Values.name }}.staging-three.acme.dev",
+        "https://$NAME.staging-four.acme.dev",
+        "https://pr-${id}-${name}.staging-five.acme.dev",
+        "https://${slug}-staging.acme.dev",
+        "http://${name}.foo.svc:8080",
+        "http://foo.svc${path}",
+        "https://${name}.antelopejs.cloud",
+        "({ url: 'https://staging-six.acme.dev' }.url)",
+      ].join("\n"),
+    ),
+    [
+      ["staging host", "_.staging-one.acme.dev"],
+      ["staging host", "_.staging-two.acme.dev"],
+      ["staging host", "_.staging-three.acme.dev"],
+      ["staging host", "_.staging-four.acme.dev"],
+      ["staging host", "pr-_-_.staging-five.acme.dev"],
+      ["staging host", "_-staging.acme.dev"],
+      ["cluster-internal host", "_.foo.svc"],
+      ["cluster-internal host", "foo.svc"],
+      ["non-production antelopejs.cloud host", "_.antelopejs.cloud"],
+      ["staging host", "staging-six.acme.dev"],
+    ],
+  );
+});
+
 await test("a bare host under an Antelope domain fails when it names staging", () => {
   assert.deepEqual(
     leakedHosts(
@@ -69,6 +100,7 @@ await test("staging as an environment name, in code or in a file name passes", (
         "staging.test.ts deploy-staging.tf staging.module.ts",
         "this.svc.call(); const s = this.deps.svc;",
         "fetch(`https://$STAGING_HOST/health`)",
+        "fetch(`https://${stagingSlug}.acme.dev/health`)",
       ].join("\n"),
     ),
     [],

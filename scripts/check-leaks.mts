@@ -30,6 +30,11 @@ const ALLOWED_CLOUD_HOSTS = new Set(["api.antelopejs.cloud"]);
  */
 const URL_HOST =
   /\b[a-z][a-z0-9+.-]*:\/\/(?:[^\s/?#@]*@)?((?:\*\.)?[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)/gi;
+/**
+ * A template that stands for a label of a host or for its start, such as
+ * `${slug}.`, `{{ name }}-`, `<name>.` or `$NAME.`.
+ */
+const HOST_TEMPLATE = /(?:\$?\{+[^{}/]*\}+|<[\w-]+>|\$[a-z_]\w*)(?=[.-])/gi;
 const DOTTED_NAME =
   /(?<![a-z0-9-])(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z0-9-]+(?![a-z0-9-])/gi;
 
@@ -67,7 +72,8 @@ function isBareHost(name: string): boolean {
 
 function hostsIn(line: string): Set<string> {
   const hosts = new Set<string>();
-  for (const [, host = ""] of line.matchAll(URL_HOST)) {
+  const spelled = line.replace(HOST_TEMPLATE, "_");
+  for (const [, host = ""] of spelled.matchAll(URL_HOST)) {
     hosts.add(host.toLowerCase());
   }
   for (const [name] of line.matchAll(DOTTED_NAME)) {
@@ -81,7 +87,7 @@ function hostsIn(line: string): Set<string> {
  * in-cluster service host (`.svc`, `cluster.local`), or an `antelopejs.cloud`
  * subdomain other than the production API. A host is the host of a URL
  * (`.svc` names included), or a dotted name under an Antelope domain or the
- * cluster domain. The word
+ * cluster domain. A template in a URL host reads as `_`. The word
  * `staging` alone, as in `env/staging`, is no host.
  *
  * @param path Where the text comes from, copied into each finding.
