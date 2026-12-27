@@ -261,11 +261,16 @@ async function inApplyTurn<T>(
  * second click waits for the first, then finds what it created. So do the
  * applies of every tenant on the project of a managed connection.
  *
+ * The tenant's open pages read the project again once the run ends, one that
+ * stopped midway included.
+ *
  * @returns What each step did, in order.
  * @throws The refusal of the first step that failed: the run stops there.
  */
 export async function applySetup(tenantId: string): Promise<ApplyItem[]> {
-  return inApplyTurn(await turnOf(tenantId), () => applyOnce(tenantId));
+  return inApplyTurn(await turnOf(tenantId), () =>
+    applyOnce(tenantId).finally(() => announceProject(tenantId)),
+  );
 }
 
 async function applyOnce(tenantId: string): Promise<ApplyItem[]> {
@@ -316,7 +321,6 @@ async function applyOnce(tenantId: string): Promise<ApplyItem[]> {
       code,
     })),
   );
-  await announceProject(tenantId);
   logDecision(
     `apply: ${rollout.items.length} steps, ${failuresOf(rollout.items).length} failed`,
   );
