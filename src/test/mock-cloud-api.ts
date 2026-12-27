@@ -131,6 +131,10 @@ export interface MockState {
   deployments: MockDeploymentState;
   /** How many of the next Cloud API requests that `when` accepts answer 502 once the mock acted on them. */
   lostAnswers: { count: number; when: (request: string) => boolean };
+  /** The answers held back once decided, by the `"METHOD /path"` they answer, until `released` settles. */
+  heldAnswers:
+    | { when: (request: string) => boolean; released: Promise<void> }
+    | undefined;
   /** Settles when held project creations go on, `undefined` while none are held. */
   heldCreations: Promise<void> | undefined;
   /** The slug of each held project creation. */
@@ -534,4 +538,20 @@ export function cloudReply(
   if (count === 0 || !when(`${method} ${request.path}`)) return reply;
   state.lostAnswers = { count: count - 1, when };
   return LOST_ANSWER;
+}
+
+/** Holds back the answers `when` accepts, once decided, until the function it returns releases them. */
+export function holdAnswers(
+  state: MockState,
+  when: (request: string) => boolean,
+): () => void {
+  let settle: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  state.heldAnswers = { when, released };
+  return () => {
+    state.heldAnswers = undefined;
+    settle();
+  };
 }

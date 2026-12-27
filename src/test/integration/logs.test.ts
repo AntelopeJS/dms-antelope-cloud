@@ -13,6 +13,9 @@ const STREAM = logsPath(
 );
 
 const PROJECT_READ = /^GET \/api\/cloud\/projects\/[^/]+$/;
+const PROJECT_REQUEST = "GET /api/cloud/projects/prj-acme-shop";
+const HEALTH_REQUEST = `${PROJECT_REQUEST}/environments/env-production/health`;
+const LOGS_REQUEST = `GET /api/cloud/services/${WEB}/logs`;
 
 const lineSchema = z.object({ message: z.string(), level: z.string() });
 const statusSchema = z.object({
@@ -178,6 +181,47 @@ describe("Logs page stream", () => {
   });
 });
 
+describe("Logs page stream opening", () => {
+  const cloud = withMockCloud();
+
+  it("reads the health while AntelopeJS Cloud still answers for the project, and opens the log stream only after that answer", async () => {
+    await connectProject(cloud());
+    const earlier = cloud().requests.length;
+    const release = cloud().holdAnswers((one) => one === PROJECT_REQUEST);
+
+    const opening = openStream(STREAM);
+    const beforeAnswer = await eventually(
+      async () => cloud().requests.slice(earlier),
+      (requests) => requests.length >= 2,
+    );
+    release();
+    const stream = await opening;
+    await stream.until((frames) => lineCount(frames) === 2);
+    stream.close();
+
+    assert.deepEqual([...beforeAnswer].sort(), [
+      PROJECT_REQUEST,
+      HEALTH_REQUEST,
+    ]);
+    assert.deepEqual(cloud().requests.slice(earlier + 2), [LOGS_REQUEST]);
+  });
+
+  it("answers 404 to a request that names no environment, and reads no health for it", async () => {
+    await connectProject(cloud());
+
+    const unnamed = await read(logsPath("/stream", `?service=${WEB}`));
+    const empty = await read(
+      logsPath("/stream", `?environment=&service=${WEB}`),
+    );
+
+    assert.deepEqual([unnamed.status, empty.status], [404, 404]);
+    assert.deepEqual(
+      cloud().requests.filter((one) => one.endsWith("/health")),
+      [],
+    );
+  });
+});
+
 describe("Logs page sleeping", () => {
   const cloud = withMockCloud();
 
@@ -203,6 +247,33 @@ describe("Logs page sleeping", () => {
     await stream.until((frames) => lineCount(frames) === 2);
     cloud().deployments.setSleeping(WEB, false);
     cloud().deployments.log(WEB, { level: "info", message: "Woke up" });
+    const frames = await stream.until((shown) => lineCount(shown) === 3);
+    stream.close();
+
+    assert.deepEqual(story(frames), [
+      "status sleeping",
+      "1 Listening on port 3000",
+      "2 Slow query on orders took 812 ms",
+      "status live",
+      "3 Woke up",
+    ]);
+  });
+
+  it("says live for a line a sleeping service prints while the project and its health are still being read", async () => {
+    await connectProject(cloud());
+    cloud().deployments.setSleeping(WEB, true);
+    const release = cloud().holdAnswers(
+      (one) => one === PROJECT_REQUEST || one === HEALTH_REQUEST,
+    );
+
+    const opening = openStream(STREAM);
+    await eventually(
+      async () => cloud().requests,
+      (requests) => requests.includes(HEALTH_REQUEST),
+    );
+    cloud().deployments.log(WEB, { level: "info", message: "Woke up" });
+    release();
+    const stream = await opening;
     const frames = await stream.until((shown) => lineCount(shown) === 3);
     stream.close();
 

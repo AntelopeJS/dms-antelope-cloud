@@ -2,6 +2,7 @@ import type { PassThrough } from "node:stream";
 import {
   type CloudApi,
   CloudApiError,
+  type EnvironmentHealth,
   type SseEvent,
 } from "@antelopejs/cloud-sdk";
 import { z } from "zod";
@@ -40,12 +41,23 @@ type LogFrame =
       readonly retryMs?: number;
     };
 
+/** A read of an environment's health that is under way. */
+export interface HealthRead {
+  /**
+   * When it started, in milliseconds since the epoch: a line a sleeping
+   * service prints from then on means it woke.
+   */
+  readonly startedAt: number;
+  /** Never rejects: a failed read is one of the {@link CloudRead} failures. */
+  readonly answer: Promise<CloudRead<EnvironmentHealth>>;
+}
+
 /** What one relay serves. The service was checked to be the project's before it opened. */
 export interface LogRelay {
   readonly connection: ActiveConnection;
-  readonly projectId: string;
-  readonly environmentId: string;
   readonly serviceId: string;
+  /** The health of the service's environment, which says whether the service sleeps. */
+  readonly health: HealthRead;
   /** The cursor of the last line the browser received: the relay sends the lines after it. */
   readonly after: string | undefined;
   readonly out: PassThrough;
@@ -88,10 +100,22 @@ function busyFrame(retryAfterS: number | undefined): StreamEnd {
   };
 }
 
+/** Starts reading the health of an environment, for the relay to use once the service is checked. */
+export function startHealthRead(
+  connection: ActiveConnection,
+  projectId: string,
+  environmentId: string,
+): HealthRead {
+  return {
+    startedAt: Date.now(),
+    answer: readCloud(connection, (api) =>
+      api.environments.health(projectId, environmentId),
+    ),
+  };
+}
+
 async function isSleeping(relay: LogRelay): Promise<boolean> {
-  const health = await readCloud(relay.connection, (api) =>
-    api.environments.health(relay.projectId, relay.environmentId),
-  );
+  const health = await relay.health.answer;
   if (health.kind !== "ok") return false;
   const service = health.value.services.find(
     ({ serviceId }) => serviceId === relay.serviceId,
@@ -193,12 +217,11 @@ export async function relayLogs(relay: LogRelay): Promise<void> {
     if (!closed.aborted) out.write(": keep-alive\n\n");
   }, KEEPALIVE_MS);
   try {
-    const since = Date.now();
     const opened: LogFrame = {
       kind: "status",
       status: (await isSleeping(relay)) ? "sleeping" : "live",
     };
-    const relayed = wakingWrite(opened, since, write);
+    const relayed = wakingWrite(opened, relay.health.startedAt, write);
     const read = await readCloud(
       relay.connection,
       (api) => streamLogs(api, relay, opened, relayed),

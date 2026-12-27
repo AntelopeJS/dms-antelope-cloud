@@ -15,7 +15,7 @@ import {
   RegisterPage,
 } from "@antelopejs/interface-dms/page";
 import { readCloud } from "../connection/cloud";
-import { relayLogs } from "../logs/relay";
+import { relayLogs, startHealthRead } from "../logs/relay";
 import { navigationEntry } from "./navigation";
 import { queryText } from "./query";
 import { modulePageSlug } from "./slugs";
@@ -110,7 +110,8 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
    * server-sent events, `after` the id of the last line the browser
    * received. The cursor rides in the query: the DMS dashboard server drops
    * a `Last-Event-ID` header on its way here. A service the project does not
-   * run answers 404 before any frame and before any Cloud log read.
+   * run answers 404 before any frame and before any Cloud log read. The
+   * environment's health is read beside that check, and used once it passed.
    */
   @Get(LOGS_ROUTES.stream)
   async stream(
@@ -124,19 +125,28 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
     context.rawResponse.once("close", () => closed.abort());
     if (context.rawResponse.closed) closed.abort();
     const access = await requireProject(this.tenantId);
+    const namedEnvironment = queryText(environmentId);
+    const health =
+      namedEnvironment === undefined
+        ? undefined
+        : startHealthRead(
+            access.connection,
+            access.projectId,
+            namedEnvironment,
+          );
     const project = await readCloud(access.connection, (api) =>
       api.readProject(access.projectId),
     );
     if (project.kind !== "ok") throw refuseRead(project);
     const environment = project.value.environments.find(
-      ({ id }) => id === environmentId,
+      ({ id }) => id === namedEnvironment,
     );
     const service = environment?.services.find(({ id }) => id === serviceId);
     if (closed.signal.aborted) {
       out.end();
       return;
     }
-    if (!environment || !service) {
+    if (!service || !health) {
       throw new HTTPResult(HTTP_NOT_FOUND, {
         message: "$dms_antelope_cloud.errors.service_not_found",
       });
@@ -145,9 +155,8 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
     context.response.addHeader("X-Accel-Buffering", "no");
     void relayLogs({
       connection: access.connection,
-      projectId: access.projectId,
-      environmentId: environment.id,
       serviceId: service.id,
+      health,
       after: queryText(after),
       out,
       closed: closed.signal,
