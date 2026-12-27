@@ -175,14 +175,24 @@ function scanCommitMessages(): Leak[] {
     });
 }
 
-function addedLineFindings(sha: string, diff: string[]): Leak[] {
+/**
+ * The forbidden hosts on the added lines of one commit.
+ *
+ * @param sha The commit, copied into each finding.
+ * @param diff The lines of its patch.
+ */
+export function addedLineFindings(sha: string, diff: string[]): Leak[] {
   const findings: Leak[] = [];
   let file = "";
   let lineNumber = 0;
+  let inHunk = false;
   for (const line of diff) {
-    if (line.startsWith("+++ ")) {
+    if (line.startsWith("diff --git ")) {
+      inHunk = false;
+    } else if (!inHunk && line.startsWith("+++ ")) {
       file = line.slice(line.indexOf("/") + 1);
     } else if (line.startsWith("@@")) {
+      inHunk = true;
       lineNumber = Number(/\+(\d+)/.exec(line)?.[1] ?? 0);
     } else if (line.startsWith("+")) {
       const at = lineNumber;

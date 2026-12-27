@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findLeaks } from "./check-leaks.mts";
+import { addedLineFindings, findLeaks } from "./check-leaks.mts";
 
 function leakedHosts(content: string): [string, string][] {
   return findLeaks("example.md", content).map(({ rule, host }) => [rule, host]);
@@ -126,5 +126,28 @@ await test("a finding names its file and line", () => {
       ({ path, line }) => `${path}:${line}`,
     ),
     ["notes.md:3"],
+  );
+});
+
+await test("an added line that starts with ++ is read as text, not as a file header", () => {
+  assert.deepEqual(
+    addedLineFindings("abc1234", [
+      "diff --git a/notes.md b/notes.md",
+      "--- a/notes.md",
+      "+++ b/notes.md",
+      "@@ -4,0 +5,2 @@",
+      "+++ see https://staging-one.acme.dev",
+      "+https://staging-two.acme.dev",
+      "diff --git a/other.md b/other.md",
+      "--- a/other.md",
+      "+++ b/other.md",
+      "@@ -0,0 +1 @@",
+      "+https://staging-three.acme.dev",
+    ]).map(({ path, line, host }) => `${path}:${line} ${host}`),
+    [
+      "commit abc1234 notes.md:5 staging-one.acme.dev",
+      "commit abc1234 notes.md:6 staging-two.acme.dev",
+      "commit abc1234 other.md:1 staging-three.acme.dev",
+    ],
   );
 });
