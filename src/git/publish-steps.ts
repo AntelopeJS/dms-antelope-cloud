@@ -156,7 +156,7 @@ export class StepLog {
   }
 }
 
-/** A push origin refused, with what each pushed ref holds on origin afterwards. */
+/** A push that failed, with what each pushed ref holds on origin afterwards: empty when origin could not be read. */
 export class PushRefused extends Error {
   constructor(
     message: string,
@@ -283,6 +283,7 @@ async function originReached(
     readOrigin(plan.path, targets.map(targetRef)),
     git(plan.path, ["rev-parse", tagRef(plan.tag)]),
   ]);
+  if (origin.kind !== "reachable") return [];
   return targets.map((target) => {
     const ref = targetRef(target);
     const pushed = target.kind === "tag" ? tagObject.trim() : commit;

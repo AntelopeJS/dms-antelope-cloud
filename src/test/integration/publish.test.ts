@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { chmod, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { callApi, memberToken } from "../helpers/api";
 import {
   PUBLISH_PATH,
@@ -306,6 +308,36 @@ describe("Publish after a pull that stopped on a conflict", function () {
       WORK_BRANCH,
     );
     assert.equal(parents.split(" ").length, 2);
+  });
+});
+
+describe("Publish whose push lands while origin goes away", function () {
+  this.timeout(TIMEOUT_MS);
+
+  beforeEach(newProject);
+
+  it("does not claim that no ref reached origin", async () => {
+    const { origin } = repository;
+    const hook = join(origin, "hooks", "reference-transaction");
+    await writeFile(
+      hook,
+      `#!/bin/sh
+[ "$1" = committed ] || exit 0
+cat >/dev/null
+git show-ref --verify --quiet refs/heads/env/preview || exit 0
+mv "${origin}" "${origin}.away"
+kill -9 $PPID
+`,
+    );
+    await chmod(hook, 0o755);
+
+    const job = await publishAndWait();
+
+    assert.deepEqual([job.failure?.step, job.failure?.origin], ["push", []]);
+    assert.equal(
+      await refObject(`${origin}.away`, "refs/heads/env/preview"),
+      await git(repository.path, "rev-parse", "HEAD"),
+    );
   });
 });
 
