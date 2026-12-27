@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useDmsRoute } from '#dms/frontend-module'
 import { type BuildLogAnswer, isOpenedBy, noticeOf } from '../utils/build-log'
 import { fillPageParams, matchRouteParams } from '../utils/changed-files'
+import { errorStatus } from '../utils/publish-state'
 import LogLine from './LogLine.vue'
 
 /**
@@ -13,7 +14,8 @@ import LogLine from './LogLine.vue'
  * Reload. `{{params.X}}` tokens of `fetchUrl` take the parameters of the
  * page path, matched against `routePattern`. Above the lines it says when
  * older ones are left out; in place of them, that the Cloud keeps none, that
- * the log is gone, or that the Cloud did not answer.
+ * the log is gone, why the DMS refused the read, or that the Cloud did not
+ * answer.
  */
 const props = defineProps<{
 	fetchUrl: string
@@ -35,12 +37,24 @@ const { data, error, pending, refresh } = useApiData<BuildLogAnswer | null>(
 	{ server: false, lazy: true, refreshOnPageRefresh: false },
 )
 
+const { resolveError } = useApiErrorPresenter()
+
+const HTTP_SERVER_ERROR = 500
+
 const list = ref<HTMLElement | null>(null)
 const lines = computed(() =>
 	data.value?.state === 'lines' ? data.value.lines : [],
 )
+const refusal = computed(() => {
+	const status = errorStatus(error.value)
+	if (status === undefined || status >= HTTP_SERVER_ERROR) return null
+	const failure = resolveError(error.value, {
+		fallbackKey: 'dms_antelope_cloud.errors.cloud_unreachable',
+	})
+	return failure?.message ?? null
+})
 const notice = computed(() =>
-	noticeOf(data.value ?? null, Boolean(error.value)),
+	noticeOf(data.value ?? null, Boolean(error.value), refusal.value),
 )
 const isReading = computed(() => Boolean(pending.value))
 
