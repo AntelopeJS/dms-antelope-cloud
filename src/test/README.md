@@ -102,6 +102,7 @@ The e2e run drives the mock over HTTP with these routes:
 
 The backend tests can hold answers back with `setLatency({ device, token })`. The device route's answer, and the answer that hands out a token, then arrive that many milliseconds after the mock decided them.
 
+- `setNextDeviceInterval(seconds)` sets the polling interval of the next device code alone. The `signIn` helper uses it, so a test that only needs a signed-in workspace does not wait the 1 s of the other codes.
 - `setEnvironments`, `setEnvironmentAllowance`, `grantRepositories` and `failNextBuild` do what the control routes do.
 - `loseAnswers(count)` makes the next `count` Cloud API requests answer 502 once the mock acted on them.
 - `environmentsOf`, `linkedRepository` and `servicesOf` read what the mock holds. Each environment the mock holds at start builds `env/<name>` and answers on `https://<name>.acme-shop.example.test`.
