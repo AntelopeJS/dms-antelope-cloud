@@ -1,5 +1,6 @@
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
+import { dropReadsInFlight } from "../connection/shared-reads";
 import { modulePageSlug } from "../pages/slugs";
 
 /** The routes of the Resources page, relative to it. */
@@ -56,5 +57,6 @@ export function pageEnvironmentRoute(route: ResourcesRoute): string {
 
 /** Tells the tenant's open Resources pages that what Cloud runs changed. */
 export function announceResources(tenantId: string): Promise<void> {
+  dropReadsInFlight();
   return PublishMessage(RESOURCES_TOPIC, "changed", { tenantId });
 }

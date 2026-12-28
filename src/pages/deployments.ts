@@ -19,6 +19,7 @@ import {
 } from "@antelopejs/interface-dms/page";
 import { cloudSettings } from "../config";
 import { type CloudRead, readCloud } from "../connection/cloud";
+import { sharedReads } from "../connection/shared-reads";
 import {
   type CloudGap,
   followingSteps,
@@ -34,6 +35,7 @@ import {
   type RowLinks,
   selectRows,
 } from "../deployments/content";
+import type { Deployment } from "../deployments/deployment";
 import { DEPLOYMENTS_TOPIC, follow } from "../deployments/follow";
 import { readDeployments } from "../deployments/ledger";
 import { LIFECYCLE } from "../deployments/lifecycle";
@@ -90,6 +92,8 @@ const LINKS: RowLinks = {
 };
 
 const NO_RELEASE: ReleaseLookup = () => null;
+
+const shareDeployments = sharedReads<CloudRead<readonly Deployment[]>>();
 
 /** Names a commit by the published version tagged on it, read from the repository; none when it cannot be read. */
 async function readReleaseLookup(): Promise<ReleaseLookup> {
@@ -224,9 +228,10 @@ export class DeploymentsPage extends PageController("deployments", {
   }
 
   /**
-   * The rows the table's filters let through. Following the deployments
-   * still running keeps the page live; a failed read answers no row, and
-   * the Connection page says why.
+   * The rows the table's filters let through. The table asks for its rows and
+   * for the counter of each tab at once, and those requests share one read.
+   * Following the deployments still running keeps the page live; a failed
+   * read answers no row, and the Connection page says why.
    */
   @Get(DEPLOYMENTS_ROUTES.list)
   async list(
@@ -236,13 +241,14 @@ export class DeploymentsPage extends PageController("deployments", {
   ): Promise<DeploymentRows> {
     const access = await projectAccess(this.tenantId);
     if (!access) return NO_ROWS;
-    const read = await readCloud(access.connection, (api) =>
-      readDeployments(api, access.projectId),
+    const { connection, projectId } = access;
+    const read = await shareDeployments(connection, () =>
+      readCloud(connection, (api) => readDeployments(api, projectId)),
     );
     if (read.kind !== "ok") return NO_ROWS;
     follow(
       this.tenantId,
-      access.connection,
+      connection,
       read.value
         .filter(({ phase }) => !LIFECYCLE[phase].terminal)
         .map(({ id }) => id),

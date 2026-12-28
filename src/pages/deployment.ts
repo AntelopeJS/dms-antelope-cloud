@@ -17,6 +17,7 @@ import {
   RegisterPage,
 } from "@antelopejs/interface-dms/page";
 import { type CloudRead, readCloud } from "../connection/cloud";
+import { sharedReads } from "../connection/shared-reads";
 import { type BuildLogLine, readBuildLog } from "../deployments/build-log";
 import {
   BUILD_LOG_QUERY,
@@ -96,10 +97,7 @@ function notFound(): HTTPResult {
   });
 }
 
-const READS_IN_FLIGHT = new Map<
-  string,
-  Promise<CloudRead<DeploymentDetail | null> | null>
->();
+const shareDetail = sharedReads<CloudRead<DeploymentDetail | null>>();
 
 async function readDetail(
   tenantId: string,
@@ -107,30 +105,19 @@ async function readDetail(
 ): Promise<CloudRead<DeploymentDetail | null> | null> {
   const access = await projectAccess(tenantId);
   if (!access) return null;
-  const read = await readCloud(access.connection, (api) =>
-    readDeployment(api, access.projectId, id),
+  const { connection, projectId } = access;
+  const read = await shareDetail(
+    connection,
+    () => readCloud(connection, (api) => readDeployment(api, projectId, id)),
+    id,
   );
   if (
     read.kind === "ok" &&
     read.value &&
     !LIFECYCLE[read.value.phase].terminal
   ) {
-    follow(tenantId, access.connection, [id]);
+    follow(tenantId, connection, [id]);
   }
-  return read;
-}
-
-function sharedDetail(
-  tenantId: string,
-  id: string,
-): Promise<CloudRead<DeploymentDetail | null> | null> {
-  const key = JSON.stringify([tenantId, id]);
-  const pending = READS_IN_FLIGHT.get(key);
-  if (pending) return pending;
-  const read = readDetail(tenantId, id).finally(() =>
-    READS_IN_FLIGHT.delete(key),
-  );
-  READS_IN_FLIGHT.set(key, read);
   return read;
 }
 
@@ -140,7 +127,7 @@ async function answerFor<T>(
   answer: (detail: DeploymentDetail) => T,
   empty: T,
 ): Promise<T | HTTPResult> {
-  const read = await sharedDetail(tenantId, id);
+  const read = await readDetail(tenantId, id);
   if (read?.kind !== "ok") return empty;
   return read.value ? answer(read.value) : notFound();
 }
@@ -287,7 +274,7 @@ export class DeploymentPage extends PageController("deployment", {
     @Parameter(ID_PARAMETER, "param") id: string,
   ): Promise<BuildLogAnswer | HTTPResult> {
     const access = await projectAccess(this.tenantId);
-    const detail = await sharedDetail(this.tenantId, id);
+    const detail = await readDetail(this.tenantId, id);
     if (detail?.kind === "revoked" || detail?.kind === "forbidden") {
       throw refuseRead(detail);
     }

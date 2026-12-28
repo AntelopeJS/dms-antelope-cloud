@@ -25,7 +25,11 @@ const READING_POSTS = [/\/resource-plan$/u];
 const SIGN_IN_POLL = /\/api\/cloud\/cli\/token$/u;
 const WAITING_CODES = new Set(["authorization_pending", "slow_down"]);
 
-function isRead({ method, path }: CloudCallLog): boolean {
+/** Whether a call of the Cloud API only reads. */
+export function isRead({
+  method,
+  path,
+}: Pick<CloudCallLog, "method" | "path">): boolean {
   return (
     method === "GET" ||
     (method === "POST" && READING_POSTS.some((reading) => reading.test(path)))
