@@ -1,6 +1,7 @@
 import {
   type CloudApi,
   CloudApiError,
+  type EnvironmentDetail,
   type EnvironmentResource,
   type EnvironmentVariable,
   type ResourcePlan,
@@ -15,7 +16,6 @@ import {
   readDashboardBuild,
 } from "../dashboard/dockerfile";
 import { type AppAddress, appAddressOf } from "../environments/address";
-import { environmentLabel } from "../environments/pipeline";
 import {
   APP_SERVICE,
   appOf,
@@ -167,27 +167,55 @@ function expectsDashboard({ dashboard }: Expected): boolean {
 }
 
 /**
- * Reads what AntelopeJS Cloud holds for the environment `environmentId` of
- * the project, and for no other: its services, databases, variables and the
- * databases its modules would add.
- *
- * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer, or
- * of an environment the project lacks
+ * A project and its environments as AntelopeJS Cloud holds them now, read
+ * once for every environment one request looks at. A write to the project
+ * makes it out of date.
  */
-export async function readEnvironmentState(
+interface ProjectReading {
+  readonly projectId: string;
+  readonly environments: readonly EnvironmentDetail[];
+  /** The answer to the read of the project: its failure fails the read of an environment. */
+  readonly project: PromiseSettledResult<ProjectHosts>;
+}
+
+/**
+ * Reads the project and the list of its environments at the same time.
+ *
+ * @throws The `CloudApiError` of a list AntelopeJS Cloud does not answer
+ */
+export async function readProjectNow(
   api: CloudApi,
   projectId: string,
-  environmentId: string,
-  expected: Expected,
-): Promise<EnvironmentState> {
-  const [project, details] = await Promise.all([
+): Promise<ProjectReading> {
+  const [project, environments] = await Promise.allSettled([
     api.readProject(projectId),
     api.environments.list(projectId),
   ]);
+  if (environments.status === "rejected") throw environments.reason;
+  return { projectId, project, environments: environments.value };
+}
+
+/**
+ * Reads what AntelopeJS Cloud holds for the environment `environmentId` of
+ * the project `reading` is of, and for no other: its services, databases,
+ * variables and the databases its modules would add.
+ *
+ * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer, the
+ * one of the project included, or of an environment the project lacks
+ */
+export async function readEnvironmentState(
+  api: CloudApi,
+  reading: ProjectReading,
+  environmentId: string,
+  expected: Expected,
+): Promise<EnvironmentState> {
+  const { projectId } = reading;
+  if (reading.project.status === "rejected") throw reading.project.reason;
+  const project = reading.project.value;
   const environment = project.environments.find(
     ({ id }) => id === environmentId,
   );
-  const detail = details.find(({ id }) => id === environmentId);
+  const detail = reading.environments.find(({ id }) => id === environmentId);
   if (!environment || !detail) {
     throw new CloudApiError(404, "cloud.errors.project.unknown_environment");
   }
@@ -470,21 +498,21 @@ export interface EnvironmentReading {
 }
 
 /**
- * Reads what the environment `environmentId` of the project still lacks of
- * what the plan puts there, and whether AntelopeJS Cloud ever built its
- * services.
+ * Reads what the environment `environmentId` of the project `reading` is of
+ * still lacks of what the plan puts there, and whether AntelopeJS Cloud ever
+ * built its services.
  *
  * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer
  */
 export async function readEnvironment(
   api: CloudApi,
-  projectId: string,
+  reading: ProjectReading,
   environmentId: string,
   expected: Expected,
 ): Promise<EnvironmentReading> {
   const state = await readEnvironmentState(
     api,
-    projectId,
+    reading,
     environmentId,
     expected,
   );
@@ -496,7 +524,7 @@ export async function readEnvironment(
 }
 
 /**
- * Reads what the environment `environmentId` of the project still lacks of
+ * Reads the project, then what its environment `environmentId` still lacks of
  * what the plan puts there.
  *
  * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer
@@ -507,46 +535,8 @@ export async function readEnvironmentLacks(
   environmentId: string,
   expected: Expected,
 ): Promise<EnvironmentLack[]> {
-  return (await readEnvironment(api, projectId, environmentId, expected)).lacks;
-}
-
-const SOURCE_TEXTS = {
-  generated: "Generated secret",
-  reference: "Follows its database",
-  address: "Public address",
-  volume: "Folder on the volume",
-  fixed: "Fixed value",
-  held: "The other service holds it: remove it on Variables, then apply again",
-  yours: "You set it",
-} as const satisfies Record<VariableSource, string>;
-
-/** How a page says where the value of a lacking variable comes from. */
-export function sourceText(source: VariableSource): string {
-  return SOURCE_TEXTS[source];
-}
-
-/** What a lack is, in a few words that follow "lacks": "its app", "MONGO_URL of the app". */
-export function lackSentence(lack: EnvironmentLack): string {
-  switch (lack.kind) {
-    case "environment":
-      return "the environment itself";
-    case "app":
-      return "its app";
-    case "app_address":
-      return "the app's public address";
-    case "app_volume":
-      return "the app's volume";
-    case "dashboard":
-      return "its dashboard";
-    case "dashboard_address":
-      return "the dashboard's public address";
-    case "resource":
-      return `its ${lack.label}`;
-    case "variable":
-      return lack.source === "held"
-        ? `${lack.key} of the ${lack.serviceName}, a secret the other service holds: remove its value on the Variables page, then apply the plan to generate both`
-        : `${lack.key} of the ${lack.serviceName}`;
-  }
+  const reading = await readProjectNow(api, projectId);
+  return (await readEnvironment(api, reading, environmentId, expected)).lacks;
 }
 
 /** How an environment the plan names and the project does not have reads. */
@@ -560,53 +550,4 @@ export const MISSING_ENVIRONMENT: EnvironmentReading = {
 export interface EnvironmentLacks {
   readonly name: string;
   readonly lacks: readonly EnvironmentLack[];
-}
-
-/** `a`, `a and b`, `a, b and c`. */
-function listed(parts: readonly string[]): string {
-  const last = parts[parts.length - 1];
-  return parts.length < 2
-    ? (last ?? "")
-    : `${parts.slice(0, -1).join(", ")} and ${last}`;
-}
-
-/**
- * That the project does not have an environment of the plan. An apply creates
- * a stage, and never Production.
- */
-function absentText(name: string): string {
-  const label = environmentLabel(name);
-  return name === "production"
-    ? `${label} does not exist in this project: create it on the Environments page.`
-    : `${label} does not exist in this project.`;
-}
-
-/**
- * What the environments lack that stops them, in a sentence such as
- * "Production lacks its app, its MongoDB 8.0 and 5 variables." The variables
- * are counted: the plan names each one.
- */
-export function lacksText(environments: readonly EnvironmentLacks[]): string {
-  return environments
-    .map(({ name, lacks }) =>
-      lacks.some(({ kind }) => kind === "environment")
-        ? absentText(name)
-        : `${environmentLabel(name)} lacks ${lacksSummary(lacks)}.`,
-    )
-    .join(" ");
-}
-
-/**
- * What an environment lacks, its services and databases named and its
- * variables counted: "its app, its MongoDB 8.0 and 5 variables".
- */
-export function lacksSummary(lacks: readonly EnvironmentLack[]): string {
-  const parts = lacks
-    .filter(({ kind }) => kind !== "variable")
-    .map(lackSentence);
-  const variables = lacks.filter(({ kind }) => kind === "variable").length;
-  if (variables > 0) {
-    parts.push(variables === 1 ? "1 variable" : `${variables} variables`);
-  }
-  return listed(parts);
 }

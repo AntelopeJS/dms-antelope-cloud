@@ -34,6 +34,7 @@ import {
   MISSING_ENVIRONMENT,
   readEnvironment,
   readExpected,
+  readProjectNow,
 } from "./lacks";
 import { servicesPlanOf } from "./rollout";
 import {
@@ -275,12 +276,14 @@ async function readLacks(
   const names = [PRODUCTION, ...(setup?.environments ?? [])];
   const refused: readonly string[] = setup?.notOnPlan ?? [];
   const read = await readCloud(stored, async (api) => {
-    const listed = await api.environments.list(projectId);
+    const project = await readProjectNow(api, projectId);
     const readings = names.map(async (name) => {
-      const found = listed.find((environment) => environment.name === name);
+      const found = project.environments.find(
+        (environment) => environment.name === name,
+      );
       if (!found && refused.includes(name)) return [];
       const reading = found
-        ? await readEnvironment(api, projectId, found.id, expected)
+        ? await readEnvironment(api, project, found.id, expected)
         : MISSING_ENVIRONMENT;
       return [{ name, reading }];
     });

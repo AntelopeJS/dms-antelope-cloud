@@ -12,11 +12,11 @@ import {
 import { SETUP_PAGE_SLUG } from "../pages/slugs";
 import {
   blocking,
-  lackSentence,
-  lacksSummary,
-  readEnvironmentLacks,
+  readEnvironment,
   readExpected,
+  readProjectNow,
 } from "./lacks";
+import { lackSentence, lacksSummary } from "./lacks-text";
 import { servicesPlanOf } from "./rollout";
 import { setups } from "./store";
 
@@ -57,10 +57,10 @@ export async function incompleteRefusal(
   }
   const expected = await readExpected(remote.label);
   const read = await callCloud(stored, async (api) => {
-    const environments = await api.environments.list(projectId);
-    const environment = environments.find((one) => one.name === name);
+    const project = await readProjectNow(api, projectId);
+    const environment = project.environments.find((one) => one.name === name);
     return environment
-      ? readEnvironmentLacks(api, projectId, environment.id, expected)
+      ? readEnvironment(api, project, environment.id, expected)
       : null;
   });
   if (read.kind === "revoked") {
@@ -81,7 +81,7 @@ export async function incompleteRefusal(
     logDecision(`publish ${name}: refused, AntelopeJS Cloud does not list it`);
     return unknownEnvironment(name, label);
   }
-  const blocked = blocking(read.value);
+  const blocked = blocking(read.value.lacks);
   const lacks = blocked.map(lackSentence);
   logDecision(
     lacks.length === 0

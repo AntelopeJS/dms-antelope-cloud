@@ -25,7 +25,12 @@ import {
   deployEnvironment,
   ORIGIN_UNREACHABLE,
 } from "./deploy";
-import { type Expected, decidedValuesOf, readEnvironmentState } from "./lacks";
+import {
+  type Expected,
+  decidedValuesOf,
+  readEnvironmentState,
+  readProjectNow,
+} from "./lacks";
 import { type RolloutItem, type StepName, storageItemOf } from "./items";
 import { giveAppVolume, VOLUME_REFUSALS } from "./volume";
 
@@ -197,7 +202,7 @@ async function ensureVariables(
 ): Promise<"set" | "existing"> {
   const state = await readEnvironmentState(
     api,
-    projectId,
+    await readProjectNow(api, projectId),
     environmentId,
     expected,
   );
