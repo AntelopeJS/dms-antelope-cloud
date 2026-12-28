@@ -161,13 +161,8 @@ jobs:
           key: dms-e2e-frontend-${{ github.sha }}
           restore-keys: dms-e2e-frontend-
       - run: pnpm install --frozen-lockfile
-      - name: Install Chromium and its system packages
-        run: |
-          if timeout 240 pnpm exec playwright install ${{ vars.RUNNER_CI == '' && '--with-deps' || '' }} --only-shell chromium; then
-            exit 0
-          fi
-          echo "::warning::Chromium's system packages did not install (the package mirrors of the runner did not answer): installing the browser alone"
-          pnpm exec playwright install --only-shell chromium
+      # Without `--with-deps`: the runner images hold every library the headless shell loads.
+      - run: pnpm exec playwright install --only-shell chromium
       - name: Run this shard of the @smoke journeys of a pull request without the ci:full label
         if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
         run: pnpm e2e --grep @smoke --shard=${{ matrix.shard }}/${{ strategy.job-total }}
