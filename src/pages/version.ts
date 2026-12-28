@@ -110,6 +110,7 @@ function environmentItems({ summary }: VersionAt): KeyValueListItem[] {
 export class VersionPage extends PageController("version", {
   ...navigationEntry("versions"),
   displayName: "Version",
+  description: "One published version, and the environments it is on.",
   urlSlug: `version/:${NUMBER_PARAMETER}`,
   hidden: true,
   parent: VersionsPage,

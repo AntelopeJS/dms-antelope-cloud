@@ -44,7 +44,6 @@ describe("connection view", () => {
       verificationUri: "https://console.example.test/device",
       verificationUriComplete:
         "https://console.example.test/device?user_code=WDJB-MJHT",
-      startedAt: STARTED_AT,
       expiresAt: EXPIRES_AT,
     });
   });

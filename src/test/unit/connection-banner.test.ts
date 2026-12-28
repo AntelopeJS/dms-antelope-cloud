@@ -17,7 +17,6 @@ describe("Connection banner of a sign-in waiting for approval", () => {
           verificationUri: "https://console.example.test/device",
           verificationUriComplete:
             "https://console.example.test/device?user_code=WDJB-MJHT",
-          startedAt: new Date(Date.now() - (10 - left) * MINUTE_MS),
           expiresAt: new Date(Date.now() + left * MINUTE_MS),
         },
         undefined,

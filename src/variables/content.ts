@@ -4,6 +4,7 @@ import type { BlockLinkAction } from "@antelopejs/interface-dms/base/display";
 import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { revokedNotice } from "../connection/revoked";
+import { missingProjectText } from "../connection/missing";
 import { modulePageSlug } from "../pages/slugs";
 import type { RowMap, RowState, VariableRow } from "./model";
 import type { HardcodedSecret } from "./project-config";
@@ -210,7 +211,9 @@ const UNAVAILABLE: Record<Exclude<Unread["kind"], "revoked">, BannerContent> = {
   missing: {
     tone: "warning",
     title: "AntelopeJS Cloud has no such project any more",
-    description: "Choose the project this DMS publishes again.",
+    get description() {
+      return missingProjectText("Choose the project this DMS publishes again.");
+    },
     actions: [CONNECTION_LINK],
   },
   forbidden: {

@@ -20,7 +20,7 @@ import {
 import { Section } from "@antelopejs/interface-dms/base/section";
 import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
-import { CONNECTION_TOPIC } from "../connection/announce";
+import { PROJECT_TOPICS } from "../connection/announce";
 import { readConnection, type CurrentConnection } from "../connection/current";
 import { applyResources } from "../resources/apply";
 import {
@@ -53,7 +53,7 @@ import { queryText } from "./query";
 
 const EnvironmentQuery = () => Parameter(ENVIRONMENT_PARAMETER, "query");
 
-const TOPICS = [RESOURCES_TOPIC, CONNECTION_TOPIC];
+const TOPICS = [RESOURCES_TOPIC, ...PROJECT_TOPICS];
 const CARD_COLUMNS = 3;
 
 interface Items<T> {

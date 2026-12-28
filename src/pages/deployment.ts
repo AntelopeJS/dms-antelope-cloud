@@ -165,6 +165,7 @@ function liveBanner(path: string) {
 export class DeploymentPage extends PageController("deployment", {
   ...navigationEntry("deployments"),
   displayName: "Deployment",
+  description: "One deployment: its steps, its facts and its failure.",
   urlSlug: `deployment/:${ID_PARAMETER}`,
   hidden: true,
   parent: DeploymentsPage,

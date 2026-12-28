@@ -1,4 +1,5 @@
 import type { NullPrototype } from "../null-prototype";
+import { missingProjectText } from "../connection/missing";
 import { webUrl } from "../web-url";
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import {
@@ -55,8 +56,11 @@ const UNAVAILABLE: NullPrototype<Readonly<Record<CloudGap, EnvironmentsLive>>> =
     },
     no_project: {
       state: "unavailable",
-      message:
-        "The AntelopeJS Cloud project this DMS publishes no longer exists. Choose another project on the Connection page.",
+      get message() {
+        return missingProjectText(
+          "The AntelopeJS Cloud project this DMS publishes no longer exists. Choose another project on the Connection page.",
+        );
+      },
     },
     forbidden: {
       state: "unavailable",
