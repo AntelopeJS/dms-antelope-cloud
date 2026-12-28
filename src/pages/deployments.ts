@@ -1,6 +1,7 @@
 import {
   Get,
   HTTPResult,
+  MultiParameter,
   Parameter,
   type QueryValue,
 } from "@antelopejs/interface-api";
@@ -229,10 +230,9 @@ export class DeploymentsPage extends PageController("deployments", {
    */
   @Get(DEPLOYMENTS_ROUTES.list)
   async list(
-    @Parameter("filter_stage", "query") stage: QueryValue,
-    @Parameter("filter_environmentId", "query")
-    environmentId: QueryValue,
-    @Parameter("filter_triggerKind", "query") triggerKind: QueryValue,
+    @MultiParameter("filter_stage") stage: string[],
+    @MultiParameter("filter_environmentId") environmentId: string[],
+    @MultiParameter("filter_triggerKind") triggerKind: string[],
   ): Promise<DeploymentRows> {
     const access = await projectAccess(this.tenantId);
     if (!access) return NO_ROWS;
@@ -248,11 +248,7 @@ export class DeploymentsPage extends PageController("deployments", {
         .map(({ id }) => id),
     );
     const rows = read.value.map((one) => deploymentRow(one, LINKS));
-    return selectRows(rows, {
-      stage: queryText(stage),
-      environmentId: queryText(environmentId),
-      triggerKind: queryText(triggerKind),
-    });
+    return selectRows(rows, { stage, environmentId, triggerKind });
   }
 
   /**
