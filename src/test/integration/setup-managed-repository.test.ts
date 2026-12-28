@@ -9,6 +9,7 @@ import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
 
 const OTHER_REPOSITORY = "acme/another-shop";
 const LINK = `PUT /api/cloud/projects/${PROJECT}/repository`;
+const READ_OF_PROJECT = `GET /api/cloud/projects/${PROJECT}`;
 
 const itemsSchema = z.object({
   items: z.array(z.object({ label: z.string(), value: z.string() })),
@@ -52,6 +53,17 @@ describe("First-run setup of a managed project that builds another repository", 
       new RegExp(`${OTHER_REPOSITORY}.*${GITHUB_REPOSITORY}.*console`),
     );
     assert.deepEqual(banner?.actions, []);
+  });
+
+  it("reads the project and its repository link, and nothing of the environments the plan would fill", async () => {
+    const earlier = cloud().requests.length;
+
+    await readRoute("setup", "/steps", itemsSchema);
+
+    assert.deepEqual(cloud().requests.slice(earlier).sort(), [
+      READ_OF_PROJECT,
+      `${READ_OF_PROJECT}/repository`,
+    ]);
   });
 
   it("refuses the apply without linking the repository, which Cloud keeps to the workspace's members", async () => {

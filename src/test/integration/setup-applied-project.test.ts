@@ -23,7 +23,13 @@ const PUBLISHED =
 const LINKED = "prj-acme-shop";
 
 const itemsSchema = z.object({
-  items: z.array(z.object({ label: z.string(), value: z.string() })),
+  items: z.array(
+    z.object({
+      label: z.string(),
+      value: z.string(),
+      detail: z.string().optional(),
+    }),
+  ),
 });
 const bannerSchema = z.object({ title: z.string() }).nullable();
 const dialogSchema = z.object({
@@ -79,6 +85,11 @@ describe("First-run setup, once the plan is applied", () => {
       ["Now", "Waiting", "Waiting", "Waiting", "Waiting", "Waiting"],
     );
     assert.equal(banner?.title, "Your AntelopeJS Cloud sign-in was revoked");
+    assert.equal(steps[1].detail, "prj-acme-blog");
+    assert.match(
+      steps[3].detail ?? "",
+      /did not answer, so what the environments hold is not confirmed/,
+    );
   });
 
   it("refuses to plan another project while the DMS publishes one, and keeps the applied plan", async () => {
