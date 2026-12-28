@@ -50,6 +50,22 @@ export type VariablesRead =
       readonly decided: readonly EnvironmentDecided[];
     };
 
+/** Why the page cannot read the project. */
+export type Unread = Exclude<VariablesRead, { kind: "ok" }>;
+
+/** What a read of part of the page gives: `T`, or why there is none. */
+export type PartRead<T> = Unread | ({ readonly kind: "ok" } & T);
+
+/** The environments of the project, and what runs in each. */
+export interface ReadEnvironments {
+  readonly environments: readonly CloudEnvironment[];
+}
+
+/** Environments of the project and rows of theirs. */
+export interface ReadRows extends ReadEnvironments {
+  readonly rows: readonly VariableRow[];
+}
+
 type Project = Awaited<ReturnType<CloudApi["readProject"]>>;
 type ProjectEnvironment = Project["environments"][number];
 
@@ -219,4 +235,57 @@ export async function readVariables(
       plan: planDecided(factsOf(one, config, build !== null), config),
     })),
   };
+}
+
+async function readPart<T extends object>(
+  stored: CurrentConnection | undefined,
+  read: (api: CloudApi, projectId: string) => Promise<T>,
+): Promise<PartRead<T>> {
+  if (stored?.state !== "connected") return { kind: "disconnected" };
+  const { projectId } = stored;
+  if (projectId === null) return { kind: "no_project" };
+  const part = await readCloud(stored, (api) => read(api, projectId));
+  return part.kind === "ok" ? { kind: "ok", ...part.value } : part;
+}
+
+/**
+ * Reads the environments of the tenant's project and the services a variable
+ * can be added on. It lists the variables of one environment, the one named
+ * `shown` or else the first, so that a token that may not reach the
+ * variables reads as `forbidden` before a person types a value.
+ */
+export async function readTargets(
+  stored: CurrentConnection | undefined,
+  shown: string | undefined,
+): Promise<PartRead<ReadEnvironments>> {
+  return readPart(stored, async (api, projectId) => {
+    const { environments } = await api.readProject(projectId);
+    const [first] = environments;
+    const checked = environments.find(({ name }) => name === shown) ?? first;
+    if (checked) await api.listVariables(projectId, checked.id);
+    return { environments };
+  });
+}
+
+/**
+ * Reads the variables of the one environment of the tenant's project that
+ * runs `serviceId`, no row when none does. The rows name no config path they
+ * feed, and no missing variable is among them.
+ */
+export async function readHeldRows(
+  stored: CurrentConnection | undefined,
+  serviceId: string,
+): Promise<PartRead<ReadRows>> {
+  return readPart(stored, async (api, projectId) => {
+    const { environments } = await api.readProject(projectId);
+    const environment = environments.find(({ services }) =>
+      services.some(({ id }) => id === serviceId),
+    );
+    if (!environment) return { environments, rows: [] };
+    const { variables } = await api.listVariables(projectId, environment.id);
+    return {
+      environments,
+      rows: deriveRows([{ environment, variables }], new Map()),
+    };
+  });
 }

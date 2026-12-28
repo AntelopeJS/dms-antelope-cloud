@@ -15,13 +15,11 @@ import {
   type RowState,
   type VariableRow,
 } from "./model";
-import type { VariablesRead } from "./read";
-
-type ReadProject = Extract<VariablesRead, { kind: "ok" }>;
+import type { PartRead, ReadEnvironments, ReadRows, Unread } from "./read";
 
 type DialogOf<Row extends VariableRow> = (
   row: Row,
-  read: ReadProject,
+  read: ReadRows,
 ) => ConfirmDialog;
 
 type DialogTable = { [S in RowState]: DialogOf<RowMap[S]> };
@@ -30,8 +28,6 @@ interface DialogText {
   readonly title: string;
   readonly description: string;
 }
-
-type Unread = Exclude<VariablesRead, { kind: "ok" }>;
 
 const UNAVAILABLE: NullPrototype<
   Record<Exclude<Unread["kind"], "revoked">, DialogText>
@@ -221,14 +217,14 @@ function dialogFor<S extends RowState>(
   dialogs: DialogTable,
   state: S,
   row: RowMap[S],
-  read: ReadProject,
+  read: ReadRows,
 ): ConfirmDialog {
   return dialogs[state](row, read);
 }
 
 function rowDialog(
   dialogs: DialogTable,
-  read: VariablesRead,
+  read: PartRead<ReadRows>,
   ref: RowRef | undefined,
 ): ConfirmDialogSerialized {
   if (read.kind !== "ok") return unavailableDialog(read);
@@ -239,14 +235,14 @@ function rowDialog(
 }
 
 export function valueDialog(
-  read: VariablesRead,
+  read: PartRead<ReadRows>,
   ref: RowRef | undefined,
 ): ConfirmDialogSerialized {
   return rowDialog(VALUE_DIALOGS, read, ref);
 }
 
 export function removeDialog(
-  read: VariablesRead,
+  read: PartRead<ReadRows>,
   ref: RowRef | undefined,
 ): ConfirmDialogSerialized {
   return rowDialog(REMOVE_DIALOGS, read, ref);
@@ -258,7 +254,7 @@ export function removeDialog(
  * project has.
  */
 export function addDialog(
-  read: VariablesRead,
+  read: PartRead<ReadEnvironments>,
   environment: string | undefined,
 ): ConfirmDialogSerialized {
   if (read.kind !== "ok") return unavailableDialog(read);

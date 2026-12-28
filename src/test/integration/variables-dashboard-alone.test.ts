@@ -8,7 +8,7 @@ import {
   writeProjectConfig,
 } from "../helpers/project";
 import { newGitHubRepository, writeFiles } from "../helpers/repository";
-import { listRows, readRoute } from "../helpers/variables";
+import { listRows, readDialog, readRoute } from "../helpers/variables";
 
 const PROJECT = "prj-acme-shop";
 const DASHBOARD_DOCKERFILE = "frontend.Dockerfile";
@@ -77,6 +77,26 @@ describe("Variables page of a Production that holds only the dashboard, as a hal
       "production · not set: API_PUBLIC_BASE_URL",
       "production · not set: AUTH_JWT_SECRET",
     ]);
+  });
+
+  it("says in the Remove dialog of a missing row that it has no value, whether the environment or its dashboard lacks it", async () => {
+    const dashboard = "svc-env-production-dashboard";
+    const dialogs = [
+      await readDialog(
+        "/variables/e.env-production.AUTH_JWT_SECRET/remove-dialog",
+      ),
+      await readDialog(
+        `/variables/m.${dashboard}.DMS_SESSION_SECRET/remove-dialog`,
+      ),
+    ];
+
+    assert.deepEqual(
+      dialogs.map(({ title, blocked }) => [title, blocked]),
+      [
+        ["AUTH_JWT_SECRET has no value on production", true],
+        ["DMS_SESSION_SECRET has no value on production", true],
+      ],
+    );
   });
 
   it("offers only the dashboard's own values, and none of the app's on it", async () => {
