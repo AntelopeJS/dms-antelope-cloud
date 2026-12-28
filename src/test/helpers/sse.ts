@@ -64,12 +64,15 @@ async function readFrames(
   }
 }
 
-/** Opens `path` as the owner. */
-export async function openStream(path: string): Promise<SseStream> {
+/** Opens `path` as the owner, or as the holder of `token`. */
+export async function openStream(
+  path: string,
+  token?: string,
+): Promise<SseStream> {
   const controller = new AbortController();
   const headers = new Headers({
     "x-antelopejs-namespace": "default",
-    authorization: `Bearer ${await ownerToken()}`,
+    authorization: `Bearer ${token ?? (await ownerToken())}`,
   });
   const response = await fetch(new URL(path, API_ORIGIN), {
     headers,

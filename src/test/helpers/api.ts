@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { createUserInviteToken } from "@antelopejs/interface-dms";
 import {
   createSession,
   generateAccessToken,
+  generateRefreshToken,
 } from "@antelopejs/interface-dms/auth";
 import {
   SessionModel,
@@ -88,6 +90,55 @@ export async function ownerTokenFor(tenantId: string): Promise<string> {
     "127.0.0.1",
   );
   return (await generateAccessToken(tenantId, owner, sessionId)).token;
+}
+
+/** Another platform owner than the one the tests sign in as, in the default tenant. */
+export interface OtherOwner {
+  readonly userId: string;
+  readonly token: string;
+  /** Signs them out, as the dashboard does. */
+  signOut(): Promise<void>;
+}
+
+/** Adds a platform owner with a session of their own, for a test that takes either away. */
+export async function addOwner(name: string): Promise<OtherOwner> {
+  await ownerToken();
+  const users = GetModel(UserModel);
+  const [userId] = await users.insert({
+    name,
+    email: `${name}-${Date.now()}@test.local`,
+    owner: true,
+    isValidated: true,
+    authKey: randomUUID(),
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  const user = await users.get(userId);
+  if (!user) throw new Error("The new owner was not stored");
+  const sessionId = await createSession(
+    GetModel(SessionModel),
+    userId,
+    "test",
+    "127.0.0.1",
+  );
+  const { token } = await generateAccessToken(
+    DEFAULT_TENANT_ID,
+    user,
+    sessionId,
+  );
+  const refresh = await generateRefreshToken(
+    DEFAULT_TENANT_ID,
+    user,
+    sessionId,
+  );
+  await GetModel(SessionModel).replaceRefreshToken(sessionId, refresh.token);
+  const signOut = async () => {
+    const answer = await callApi("/api/auth/logout", token, {
+      token: refresh.token,
+    });
+    if (!answer.ok) throw new Error(`Logout answered ${answer.status}`);
+  };
+  return { userId, token, signOut };
 }
 
 /**

@@ -230,19 +230,20 @@ const DASHBOARD_DECISIONS: readonly (readonly [string, Decision])[] = [
 ];
 
 /**
- * Which generated secret a service holds under `key`: variables of one group
- * hold the same value, as the plan gives them. `null` for a variable the plan
- * never generates, such as an address or a credential of another service.
+ * The secrets of the project a service holds under `key`: variables that
+ * have one in common hold the same value. None for a variable that carries
+ * no such secret, such as an address or a credential of another service.
  */
-export function secretGroupOf(
-  config: ProjectConfig,
-  key: string,
-): string | null {
-  if (key === SETUP_TOKEN_VARIABLE) return key;
+export function secretGroupsOf(config: ProjectConfig, key: string): string[] {
+  if (key === SETUP_TOKEN_VARIABLE) return [key];
   const ofDashboard = new Map(DASHBOARD_DECISIONS).get(key);
   const paths = new Map(Object.entries(config.envOverrides)).get(key) ?? [];
-  const decision = ofDashboard ?? decisionOf(config, paths);
-  return decision?.kind === "secret" ? (decision.shared ?? key) : null;
+  const decisions = ofDashboard
+    ? [ofDashboard]
+    : paths.map((path) => decisionOfPath(config, path));
+  return decisions.flatMap((decision) =>
+    decision?.kind === "secret" ? [decision.shared ?? key] : [],
+  );
 }
 
 function dashboardWants(facts: DecidedFacts): Wanted[] {

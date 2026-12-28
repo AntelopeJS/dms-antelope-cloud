@@ -11,7 +11,7 @@ import {
   write,
 } from "./actions";
 import { inTurn } from "../turns";
-import { type DecidedPlan, type PlannedValue, secretGroupOf } from "./decided";
+import { type DecidedPlan, type PlannedValue, secretGroupsOf } from "./decided";
 import { type ProjectConfig, readProjectConfig } from "./project-config";
 import { readVariables, type VariablesRead } from "./read";
 
@@ -199,10 +199,32 @@ export async function writeDecided(
 }
 
 /**
+ * One generated value per set of secrets that a variable ties together: a
+ * variable that carries two secrets makes their holders share one value.
+ *
+ * @param held The secrets each variable carries
+ */
+function valuePerSecret(
+  held: readonly (readonly string[])[],
+): ReadonlyMap<string, string> {
+  const values = new Map<string, string>();
+  for (const secrets of held) {
+    const value = generated();
+    const tied = new Set(secrets.map((secret) => values.get(secret)));
+    for (const [secret, earlier] of values) {
+      if (tied.has(earlier)) values.set(secret, value);
+    }
+    for (const secret of secrets) values.set(secret, value);
+  }
+  return values;
+}
+
+/**
  * Replaces each secret the project owns that an environment holds, the setup
  * token included, with a generated one. Services that hold the same secret
- * get the same new value. A variable that follows a resource, an address and
- * a credential of another service stay as they are.
+ * get the same new value. A variable that carries such a secret is replaced
+ * whatever else it feeds. One that follows a resource, an address and a
+ * credential of another service stay as they are.
  *
  * @throws What the SDK throws for a call AntelopeJS Cloud does not accept
  */
@@ -213,12 +235,14 @@ export async function renewSecrets(
 ): Promise<void> {
   const { projectId, environmentId } = at;
   const { variables } = await api.listVariables(projectId, environmentId);
-  const values = new Map<string, string>();
-  for (const { serviceId, key, origin } of variables) {
-    const group = origin.type === "manual" ? secretGroupOf(config, key) : null;
-    if (group === null) continue;
-    const value = values.get(group) ?? generated();
-    values.set(group, value);
+  const owned = variables.flatMap(({ serviceId, key, origin }) => {
+    const secrets = origin.type === "manual" ? secretGroupsOf(config, key) : [];
+    return secrets.length > 0 ? [{ serviceId, key, secrets }] : [];
+  });
+  const values = valuePerSecret(owned.map(({ secrets }) => secrets));
+  for (const { serviceId, key, secrets } of owned) {
+    const value = values.get(secrets[0]);
+    if (value === undefined) continue;
     await api.setVariable(projectId, environmentId, serviceId, key, {
       value,
       secret: true,

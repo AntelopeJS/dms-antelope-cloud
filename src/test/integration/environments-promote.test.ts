@@ -19,6 +19,7 @@ import {
   withMockCloud,
 } from "../helpers/connection";
 import { postTo, readRoute } from "../helpers/pages";
+import { withProjectModules } from "../helpers/project";
 import {
   beforeOriginAnswers,
   git,
@@ -324,6 +325,7 @@ describe("Environments page promotion", () => {
 
 describe("Environments page creation and deletion", () => {
   const cloud = withMockCloud();
+  withProjectModules();
 
   beforeEach(async () => {
     await signIn(cloud());

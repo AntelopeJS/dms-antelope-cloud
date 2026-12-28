@@ -219,6 +219,7 @@ export async function readSetup(
     creationKey: null,
     repositoryNotVisible: false,
     failures: [],
+    unfinishedCopies: [],
     ...stored,
     _id: tenantId,
     project: existingDraft(projectId),

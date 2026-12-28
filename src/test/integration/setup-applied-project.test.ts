@@ -8,6 +8,7 @@ import {
   apiModule,
   packageModule,
   removeProjectConfig,
+  withProjectModules,
   writeProjectConfig,
 } from "../helpers/project";
 import {
@@ -117,6 +118,7 @@ describe("First-run setup, once the plan is applied", () => {
 
 describe("First-run setup of a project chosen on the Connection page", () => {
   const cloud = withMockCloud();
+  withProjectModules();
 
   beforeEach(newGitHubRepository);
 
