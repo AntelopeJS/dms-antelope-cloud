@@ -1,6 +1,6 @@
 import type {
-	ChangesSummary,
 	ChipState,
+	ChipSummary,
 	CloudStepId,
 	EnvironmentLive,
 	PublishEnvironment,
@@ -183,14 +183,14 @@ export function environmentRoute(
 }
 
 /** What the navbar chip draws for the latest summary. */
-export function chipState(summary: ChangesSummary): ChipState {
+export function chipState(summary: ChipSummary): ChipState {
 	if (summary.job?.status === 'running') return 'publishing'
 	if (summary.job?.status === 'failed') return 'failed'
 	return summary.files.length > 0 ? 'pending' : 'published'
 }
 
 /** Whether the chip has nothing to show: the repository cannot be published from, and no job exists. */
-export function isRepositoryUnusable(summary: ChangesSummary): boolean {
+export function isRepositoryUnusable(summary: ChipSummary): boolean {
 	if (summary.job !== null) return false
 	return (
 		!summary.ready &&
@@ -228,7 +228,7 @@ export interface PendingNotice {
 }
 
 /** Whether the next publish pushes the version origin lacks again, as it was made. */
-export function isRetry(summary: ChangesSummary): boolean {
+export function isRetry(summary: ChipSummary): boolean {
 	return summary.pending?.number === summary.nextVersion.number
 }
 
@@ -236,7 +236,7 @@ export function isRetry(summary: ChangesSummary): boolean {
  * The notice of a version saved locally that origin lacks, such as the one a
  * refused push leaves, or `null` when there is none or a publish runs.
  */
-export function pendingNotice(summary: ChangesSummary): PendingNotice | null {
+export function pendingNotice(summary: ChipSummary): PendingNotice | null {
 	const { pending, nextVersion, job } = summary
 	if (pending === null || job?.status === 'running') return null
 	return {

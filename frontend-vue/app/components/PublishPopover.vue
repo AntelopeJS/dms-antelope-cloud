@@ -23,7 +23,7 @@ const job = computed(() => {
 	const latest = summary.value?.job
 	return latest && latest.status !== 'succeeded' ? latest : null
 })
-const target = computed(() => summary.value?.environments[0] ?? null)
+const target = computed(() => summary.value?.environments?.[0] ?? null)
 const notice = computed(() =>
 	summary.value ? pendingNotice(summary.value) : null,
 )

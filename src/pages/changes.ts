@@ -1,4 +1,11 @@
-import { Get, HTTPResult, JSONBody, Post } from "@antelopejs/interface-api";
+import {
+  Get,
+  HTTPResult,
+  JSONBody,
+  Parameter,
+  Post,
+  type QueryValue,
+} from "@antelopejs/interface-api";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import {
   Banner,
@@ -35,6 +42,7 @@ import { RESOURCES_ROUTES, resourcesRoute } from "../resources/routes";
 import { incompleteRefusal } from "../setup/guard";
 import { DEPLOYMENTS_ROUTES } from "./deployments";
 import { navigationEntry } from "./navigation";
+import { queryText } from "./query";
 import { modulePageSlug } from "./slugs";
 
 const SUMMARY_ROUTE = "/summary";
@@ -45,6 +53,7 @@ const SUMMARY_URL = pageRoutePath(SLUG, SUMMARY_ROUTE);
 const PUBLISH_URL = pageRoutePath(SLUG, PUBLISH_ROUTE);
 const DEPLOYMENTS_SLUG = modulePageSlug("deployments");
 const FILES_SPAN = 2;
+const NO_ENVIRONMENTS = "none";
 
 /** The banner title of each refusal that comes from the repository itself. */
 const REPOSITORY_REFUSALS: ReadonlyMap<Refusal["code"], string> = new Map([
@@ -121,14 +130,22 @@ export class ChangesPage extends PageController(
     return read?.kind === "ok" ? read.value : undefined;
   }
 
+  /**
+   * What is unpublished and where it can go. `?environments=none` leaves the
+   * environments out, and asks AntelopeJS Cloud nothing.
+   */
   @Get(SUMMARY_ROUTE)
-  summary(): Promise<ChangesSummary> {
+  summary(
+    @Parameter("environments", "query") environments: QueryValue,
+  ): Promise<ChangesSummary> {
     return readChanges(
       cloudSettings().repositoryPath,
       currentJob(),
-      this.projectEnvironments().then(
-        (environments) => environments && publishTargetNames(environments),
-      ),
+      queryText(environments) === NO_ENVIRONMENTS
+        ? Promise.resolve(null)
+        : this.projectEnvironments().then(
+            (project) => project && publishTargetNames(project),
+          ),
     );
   }
 

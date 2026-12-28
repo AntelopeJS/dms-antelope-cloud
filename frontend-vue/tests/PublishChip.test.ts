@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { toValue } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PublishChipIcon from '../app/components/PublishChipIcon.vue'
 import PublishPopover from '../app/components/PublishPopover.vue'
@@ -139,6 +140,26 @@ describe('the publish chip registration', () => {
 		expect(dms.registerHeaderAction.mock.calls[0]?.[0].isVisible()).toBe(false)
 	})
 
+	it('shows the same chip whether or not the read left the environments out and what they refuse', () => {
+		const left = { ready: true, refusal: null, environments: null }
+		const none = {
+			ready: false,
+			refusal: { code: 'no_publish_target', message: 'No environment.' },
+			environments: [],
+		}
+		const shown = [none, left].map((overrides) => {
+			dms.registerHeaderAction.mockClear()
+			installDms({ data: summary(overrides) })
+			publishChip()
+			return [
+				dms.registerHeaderAction.mock.calls[0]?.[0].isVisible(),
+				mount(PublishChipIcon).html(),
+			]
+		})
+		expect(shown[0]?.[0]).toBe(true)
+		expect(shown[1]).toEqual(shown[0])
+	})
+
 	it('keeps the chip when the only refusal is that nothing is left to publish', () => {
 		installDms({
 			data: summary({
@@ -164,8 +185,8 @@ describe('the summary polling', () => {
 		publishChip()
 		await vi.advanceTimersByTimeAsync(0)
 		stub.refresh.mockClear()
-		expect(dms.useApiData.mock.calls[0]?.[0]).toBe(
-			'/dms/pages/modules/antelope-cloud/changes/summary',
+		expect(toValue(dms.useApiData.mock.calls[0]?.[0])).toBe(
+			'/dms/pages/modules/antelope-cloud/changes/summary?environments=none',
 		)
 		await vi.advanceTimersByTimeAsync(14_999)
 		expect(stub.refresh).not.toHaveBeenCalled()
@@ -182,9 +203,10 @@ describe('the summary polling', () => {
 		expect(stub.refresh).toHaveBeenCalledTimes(2)
 	})
 
-	it('never reads the summary with no session, whatever the delay', async () => {
+	it('never reads the summary with no session, whatever the delay or the panel', async () => {
 		const stub = installDms({ loggedIn: false })
 		publishChip()
+		stub.isPanelOpen.value = true
 		await vi.advanceTimersByTimeAsync(120_000)
 		expect(stub.refresh).not.toHaveBeenCalled()
 	})
