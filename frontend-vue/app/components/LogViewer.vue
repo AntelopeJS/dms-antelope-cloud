@@ -27,6 +27,11 @@ import LogLine from './LogLine.vue'
  * source on arrival. Above the lines it says when the environment sleeps,
  * when the stream dropped and is resuming, why it closed, and why there is no
  * service to stream; below them, that nothing matches the filters.
+ *
+ * A member may follow 3 log streams at a time, so once the browser tab has
+ * been hidden for 5 minutes the viewer closes its stream, and resumes after
+ * the last line when the tab shows again. A stream that sent no line yet
+ * stays open, since it has no line to resume after.
  */
 const props = defineProps<{
 	/** Answers the environments and services the viewer may stream. */
@@ -60,6 +65,8 @@ const LEVELS: readonly { readonly id: LevelFilter; readonly label: string }[] =
 		{ id: 'error', label: 'Error' },
 	]
 
+const HIDDEN_LIMIT_MS = 5 * 60_000
+
 const { data: sources, error } = useApiData<LogSources>(() => props.sourcesUrl)
 const { resolveError } = useApiErrorPresenter()
 const { refreshSession, redirectToAuth } = useSessionRecovery()
@@ -72,6 +79,7 @@ const state = shallowRef(INITIAL_LOG_STATE)
 const follow = ref(true)
 const list = ref<HTMLElement | null>(null)
 let stop: (() => void) | null = null
+let hiddenTimer: ReturnType<typeof setInterval> | undefined
 
 const environments = computed(() => sources.value?.environments ?? [])
 const environment = computed(
@@ -205,6 +213,10 @@ function start(): void {
 	stop?.()
 	stop = null
 	dispatch({ type: 'source-changed' })
+	openStream()
+}
+
+function openStream(): void {
 	if (!environment.value || !service.value) return
 	const query = new URLSearchParams({
 		environment: environment.value.id,
@@ -220,13 +232,37 @@ function start(): void {
 	})
 }
 
+function pauseStream(): void {
+	const { connection, cursor } = state.value
+	const isResumable = cursor !== null || connection.kind === 'busy'
+	if (!stop || !isResumable || connection.kind === 'closed') return
+	stop()
+	stop = null
+	dispatch({ type: 'dropped', now: new Date() })
+}
+
+function onVisibilityChange(): void {
+	clearInterval(hiddenTimer)
+	if (document.visibilityState === 'hidden') {
+		hiddenTimer = setInterval(pauseStream, HIDDEN_LIMIT_MS)
+	} else if (!stop) {
+		openStream()
+	}
+}
+
 onMounted(() => {
 	watch([() => environment.value?.id, () => service.value?.id], start, {
 		immediate: true,
 	})
+	document.addEventListener('visibilitychange', onVisibilityChange)
+	onVisibilityChange()
 })
 
-onBeforeUnmount(() => stop?.())
+onBeforeUnmount(() => {
+	document.removeEventListener('visibilitychange', onVisibilityChange)
+	clearInterval(hiddenTimer)
+	stop?.()
+})
 
 watch([follow, () => shown.value.lines], async () => {
 	if (!follow.value) return
