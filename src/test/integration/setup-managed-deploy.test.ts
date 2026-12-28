@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { rename } from "node:fs/promises";
+import { join } from "node:path";
 import { z } from "zod";
 import {
   APP_ADDRESS,
@@ -12,6 +14,7 @@ import {
   steps,
   withEmptyProduction,
 } from "../helpers/managed-production";
+import { eventually } from "../helpers/connection";
 import { readRoute } from "../helpers/pages";
 import {
   beforeOriginAnswers,
@@ -26,6 +29,7 @@ import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
 
 const BRANCH = "env/production";
 const PROMOTION = /^POST .*\/environments\/env-production\/promotion$/;
+const VARIABLE_WRITE = /^PUT .*\/environments\/env-production\/.*\/variables\//;
 const REFUSED_PROMOTION = "cloud.errors.promotion.no_target_services";
 const SERVICE_LIMIT = "cloud.errors.resources.over_service_limit";
 
@@ -311,6 +315,37 @@ describe("First-run setup of a managed project whose origin does not answer", ()
       "Production: origin did not answer, so its first build could not start. Apply the plan again once it answers.",
     );
     assert.deepEqual(unanswered.slice(3), ["Now", "Waiting", "Waiting"]);
+    assert.equal(promotionsOf(cloud()).length, 1);
+    assert.deepEqual((await steps()).slice(3), ["Done", "Done", "Done"]);
+  });
+});
+
+describe("First-run setup of a managed project whose repository git stops reading during the apply", () => {
+  const cloud = withEmptyProduction();
+
+  it("says git could not read it instead of leaving the build out, and asks for it on the next apply", async () => {
+    await publishedFirstVersion(true);
+    const gitFolder = join(productionRepository().path, ".git");
+    const isVariableWrite = (request: string) => VARIABLE_WRITE.test(request);
+    const release = cloud().holdRequests(isVariableWrite);
+
+    const applying = apply();
+    await eventually(
+      async () => cloud().requests.some(isVariableWrite),
+      (isHeld) => isHeld,
+    );
+    await rename(gitFolder, `${gitFolder}-away`);
+    release();
+    const { warning } = await applying;
+    await rename(`${gitFolder}-away`, gitFolder);
+    const unread = await steps();
+    await apply();
+
+    assert.equal(
+      warning,
+      "Production: git could not read the repository this DMS publishes, so its first build could not start. Apply the plan again once git can read it.",
+    );
+    assert.deepEqual(unread.slice(3), ["Now", "Waiting", "Waiting"]);
     assert.equal(promotionsOf(cloud()).length, 1);
     assert.deepEqual((await steps()).slice(3), ["Done", "Done", "Done"]);
   });

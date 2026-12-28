@@ -135,8 +135,12 @@ export interface MockState {
   variables: VariablesState;
   /** Every deployment of the environments, which decide what each serves and targets. */
   deployments: MockDeploymentState;
-  /** How many of the next Cloud API requests that `when` accepts answer 502 once the mock acted on them. */
-  lostAnswers: { count: number; when: (request: string) => boolean };
+  /** How many of the next Cloud API requests that `when` accepts lose their answer once the mock acted on them, and how. */
+  lostAnswers: {
+    count: number;
+    when: (request: string) => boolean;
+    as: LostAnswer;
+  };
   /** The answers held back once decided, by the `"METHOD /path"` they answer, until `released` settles. */
   heldAnswers: Held | undefined;
   /** The requests held back unacted on, by their `"METHOD /path"`, until `released` settles. */
@@ -178,6 +182,9 @@ export interface KeyedCreation {
   readonly answer: object;
 }
 
+/** How an answer is lost on its way back: a gateway answers 502 in its place, or the connection drops. */
+export type LostAnswer = "bad_gateway" | "dropped";
+
 /** What a route answers. */
 export interface Reply {
   status: number;
@@ -190,6 +197,8 @@ export interface Reply {
   delayMs?: number;
   /** Sent as server-sent events until they end or the client leaves, which aborts `signal`. */
   events?: (signal: AbortSignal) => AsyncIterable<MockEvent>;
+  /** Closes the connection instead of answering. */
+  isDropped?: boolean;
 }
 
 /** A request as the cloud routes read it. */
@@ -521,12 +530,15 @@ function routeReply(
   return NOT_FOUND;
 }
 
-const LOST_ANSWER: Reply = { status: 502, body: { error: "bad_gateway" } };
+const LOST_ANSWERS: Record<LostAnswer, Reply> = {
+  bad_gateway: { status: 502, body: { error: "bad_gateway" } },
+  dropped: { status: 502, isDropped: true },
+};
 
 /**
  * How the mock Cloud API answers a request, `null` for no answer at all.
  * An unknown route answers 404. While answers are to be lost, the route acts
- * and the request answers 502.
+ * and the request answers 502 or drops its connection.
  */
 export function cloudReply(
   state: MockState,
@@ -540,10 +552,10 @@ export function cloudReply(
       : { status: failure.status, text: JSON.stringify(failure.code) };
   }
   const reply = routeReply(state, method, request);
-  const { count, when } = state.lostAnswers;
+  const { count, when, as } = state.lostAnswers;
   if (count === 0 || !when(`${method} ${request.path}`)) return reply;
-  state.lostAnswers = { count: count - 1, when };
-  return LOST_ANSWER;
+  state.lostAnswers = { count: count - 1, when, as };
+  return LOST_ANSWERS[as];
 }
 
 /** Waits until `held` lets `request` go on, given as its `"METHOD /path"`. */
