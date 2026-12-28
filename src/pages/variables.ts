@@ -23,6 +23,7 @@ import type {
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { PROJECT_TOPICS } from "../connection/announce";
 import { readConnection } from "../connection/current";
+import { sharedReads } from "../connection/shared-reads";
 import * as actions from "../variables/actions";
 import * as content from "../variables/content";
 import { type DecidedAnswer, setDecided } from "../variables/decide";
@@ -49,6 +50,8 @@ import {
 } from "../variables/read";
 import { navigationEntry } from "./navigation";
 import { queryText } from "./query";
+
+const shareVariables = sharedReads<VariablesRead>();
 
 function fetchedBanner(route: VariablesRoute) {
   return Banner({
@@ -195,9 +198,15 @@ export class VariablesPage extends PageController(
     return readVariables(await readConnection(this.tenantId));
   }
 
+  private async readBlock(): Promise<VariablesRead> {
+    const stored = await readConnection(this.tenantId);
+    if (stored?.state !== "connected") return readVariables(stored);
+    return shareVariables(stored, () => readVariables(stored));
+  }
+
   @Get(VARIABLES_ROUTES.status)
   async readStatus(): Promise<BannerContent | null> {
-    return content.statusBanner(await this.read());
+    return content.statusBanner(await this.readBlock());
   }
 
   @Get(VARIABLES_ROUTES.hardcoded)
@@ -207,7 +216,7 @@ export class VariablesPage extends PageController(
 
   @Get(VARIABLES_ROUTES.environments)
   async readEnvironments(): Promise<BannerContent | null> {
-    return content.environmentsBanner(await this.read());
+    return content.environmentsBanner(await this.readBlock());
   }
 
   @Get(VARIABLES_ROUTES.list)
@@ -215,7 +224,7 @@ export class VariablesPage extends PageController(
     @Parameter("search", "query") search?: QueryValue,
     @Parameter("filter_environmentName", "query") environment?: QueryValue,
   ): Promise<TableAnswer> {
-    return content.tableAnswer(await this.read(), {
+    return content.tableAnswer(await this.readBlock(), {
       search: queryText(search),
       environment: queryText(environment),
     });

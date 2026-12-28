@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PROJECT_REFUSALS } from "../connection/actions";
 import { announceProject } from "../connection/announce";
 import { readCloud } from "../connection/cloud";
+import { sharedReads } from "../connection/shared-reads";
 import {
   type ActiveConnection,
   type CurrentConnection,
@@ -345,6 +346,14 @@ async function readCloudFacts(
   };
 }
 
+const shareCloudFacts =
+  sharedReads<
+    [
+      Pick<SetupFacts, "project" | "revoked">,
+      Pick<SetupFacts, "repositoryLink" | "lacks">,
+    ]
+  >();
+
 /**
  * The tenant's first-run setup: its facts, read from the connection, the
  * stored plan, the repository the module publishes and its work tree, the
@@ -359,9 +368,24 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
     readPublishedRepository(),
     readDashboardBuild(),
   ]);
-  const [projectFacts, cloudFacts, config] = await Promise.all([
-    resolveProject(stored, setup),
-    readCloudFacts(stored, setup, repository),
+  const askCloud = () =>
+    Promise.all([
+      resolveProject(stored, setup),
+      readCloudFacts(stored, setup, repository),
+    ]);
+  const [[projectFacts, cloudFacts], config] = await Promise.all([
+    stored?.state === "connected"
+      ? shareCloudFacts(
+          stored,
+          askCloud,
+          JSON.stringify([
+            setup?.project,
+            setup?.environments,
+            setup?.notOnPlan,
+            repository.remote,
+          ]),
+        )
+      : askCloud(),
     reading,
   ]);
   const facts: SetupFacts = {
