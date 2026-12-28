@@ -4,6 +4,7 @@ import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { z } from "zod";
 import { readCloud } from "../connection/cloud";
 import type { ActiveConnection } from "../connection/current";
+import { dropReadsInFlight } from "../connection/shared-reads";
 import { isTerminal, parseStatus } from "./lifecycle";
 
 /** The realtime topic the deployment pages' blocks read their routes again on. */
@@ -33,6 +34,7 @@ type StreamEnd = "terminal" | "dropped";
 
 /** Tells the tenant's open deployment pages to read their routes again. */
 export function announceDeployments(tenantId: string): Promise<void> {
+  dropReadsInFlight();
   return PublishMessage(DEPLOYMENTS_TOPIC, "changed", { tenantId });
 }
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { type CloudCallLog, logCloudCall } from "../log";
+import { type CloudCallLog, isRead, logCloudCall } from "../log";
+import { dropReadsInFlight } from "./shared-reads";
 
 /** The error code an answer's body carries, as the SDK reads it. */
 const errorCodeSchema = z.union([
@@ -49,7 +50,8 @@ function requestOf(
 /**
  * Sends each request through `send` and logs it once: its method and path,
  * the status AntelopeJS Cloud answered and, for a refusal, its error code.
- * This is the one place every call of the Cloud API goes through.
+ * This is the one place every call of the Cloud API goes through, so a write
+ * that settles, refused or lost included, drops the shared reads in flight.
  */
 export function loggedFetch(send: typeof fetch): typeof fetch {
   return async (input, init) => {
@@ -60,6 +62,8 @@ export function loggedFetch(send: typeof fetch): typeof fetch {
     } catch (error) {
       logCloudCall({ method, path, status: null, code: null });
       throw error;
+    } finally {
+      if (!isRead({ method, path })) dropReadsInFlight();
     }
     const code = response.ok
       ? null
