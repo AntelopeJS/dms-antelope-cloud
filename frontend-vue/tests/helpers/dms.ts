@@ -23,6 +23,8 @@ export interface ApiDataStub {
 	refresh: ReturnType<typeof vi.fn>
 	clear: ReturnType<typeof vi.fn>
 	loggedIn: Ref<boolean>
+	/** Whether the publish side panel is open. */
+	isPanelOpen: Ref<boolean>
 }
 
 /** What a routed read answers for a URL; throwing makes the read fail. */
@@ -50,6 +52,7 @@ function routedStub(
 		refresh: vi.fn().mockResolvedValue(undefined),
 		clear: vi.fn(),
 		loggedIn: ref(true),
+		isPanelOpen: ref(false),
 	}
 	watch(
 		() => toValue(source),
@@ -87,6 +90,7 @@ export function installDms(
 		refresh: vi.fn().mockResolvedValue(undefined),
 		clear: vi.fn(),
 		loggedIn: ref(answer.loggedIn ?? true),
+		isPanelOpen: ref(false),
 	}
 	const routes = answer.routes ?? {}
 	routedReads.length = 0
@@ -97,6 +101,7 @@ export function installDms(
 	dms.refreshPageBlocks.mockResolvedValue(undefined)
 	vi.stubGlobal('useApiData', dms.useApiData)
 	vi.stubGlobal('useDmsUserSession', () => ({ loggedIn: stub.loggedIn }))
+	vi.stubGlobal('useSidePanel', () => ({ isOpen: stub.isPanelOpen }))
 	vi.stubGlobal('useAuthFetch', () => ({ $authFetch: dms.authFetch }))
 	vi.stubGlobal('refreshPageBlocks', dms.refreshPageBlocks)
 	vi.stubGlobal('onPageBlocksRefresh', dms.onPageBlocksRefresh)

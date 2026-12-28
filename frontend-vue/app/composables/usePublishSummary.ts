@@ -1,5 +1,5 @@
 import { computed, type ComputedRef, type Ref } from 'vue'
-import type { ChangesSummary, ChipState } from '../types/publishing'
+import type { ChipState, ChipSummary } from '../types/publishing'
 import {
 	chipState,
 	errorStatus,
@@ -10,12 +10,16 @@ import {
 	SUMMARY_ROUTE,
 } from '../utils/publish-state'
 
+/** The id of the publish side panel, which holds the popover. */
+export const PUBLISH_PANEL_ID = 'antelope-cloud-publish'
+
 const SUMMARY_KEY = 'antelope-cloud:publish-summary'
+const CLOSED_PANEL_ROUTE = `${SUMMARY_ROUTE}?environments=none`
 const REFUSED_POLL_MS = 60_000
 
 /** What `usePublishSummary` hands to the chip and its popover. */
 export interface PublishSummary {
-	summary: Readonly<Ref<ChangesSummary | null | undefined>>
+	summary: Readonly<Ref<ChipSummary | null | undefined>>
 	error: Readonly<Ref<unknown>>
 	/** Whether the owner has nothing to see: refused, or the repository cannot publish. */
 	isHidden: ComputedRef<boolean>
@@ -32,7 +36,7 @@ export interface PublishSummary {
  * polls only while a user is signed in.
  */
 export function nextPollDelay(
-	summary: ChangesSummary | null | undefined,
+	summary: ChipSummary | null | undefined,
 	error: unknown,
 ): number {
 	const status = errorStatus(error)
@@ -47,12 +51,16 @@ export function nextPollDelay(
  * {@link nextPollDelay} gives. A 401, 403 or 404 answer hides the chip. No
  * read starts on its own: the plugin starts the first one at sign-in, and the
  * refresh a page makes once its realtime topics connect leaves the summary out.
+ * Only the popover shows the environments, so a read asks for them, and waits
+ * for AntelopeJS Cloud, only while the panel is open.
  */
 export function usePublishSummary(): PublishSummary {
-	const { data, error, refresh, clear } = useApiData<ChangesSummary | null>(
-		SUMMARY_ROUTE,
+	const { isOpen } = useSidePanel(PUBLISH_PANEL_ID)
+	const { data, error, refresh, clear } = useApiData<ChipSummary | null>(
+		() => (isOpen.value ? SUMMARY_ROUTE : CLOSED_PANEL_ROUTE),
 		{
 			key: SUMMARY_KEY,
+			watch: false,
 			server: false,
 			lazy: true,
 			immediate: false,

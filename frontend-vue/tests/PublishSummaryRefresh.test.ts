@@ -5,7 +5,11 @@ import PublishChipIcon from '../app/components/PublishChipIcon.vue'
 import PublishForm from '../app/components/PublishForm.vue'
 import PublishPopover from '../app/components/PublishPopover.vue'
 import publishChip from '../app/plugins/publish-chip.client'
-import type { ChangesSummary, PublishJob } from '../app/types/publishing'
+import type {
+	ChangesSummary,
+	PublishEnvironment,
+	PublishJob,
+} from '../app/types/publishing'
 import { dms, file, installDms, job, summary } from './helpers/dms'
 import { DONE_STEPS, form, PROPS } from './helpers/publish-form'
 
@@ -21,6 +25,8 @@ interface Page {
 	/** What the summary route answers from now on. */
 	answer: ChangesSummary
 	readonly loggedIn: Ref<boolean>
+	/** Whether the publish side panel is open. */
+	readonly isPanelOpen: Ref<boolean>
 	/** How many times the chip read the summary route. */
 	chipReads: () => number
 	/** The refresh a page makes on its own, once its realtime topics connect. */
@@ -34,13 +40,14 @@ interface Page {
  * the `onPageBlocksRefresh` listeners.
  */
 function installPage(answer: ChangesSummary): Page {
-	const { loggedIn } = installDms()
+	const { loggedIn, isPanelOpen } = installDms()
 	const reads = new Map<string, PageRead>()
 	const listeners: (() => void)[] = []
 	let chip: PageRead | undefined
 	const page: Page = {
 		answer,
 		loggedIn,
+		isPanelOpen,
 		chipReads: () => chip?.count ?? 0,
 		catchUp: async () => {
 			for (const read of reads.values())
@@ -48,23 +55,31 @@ function installPage(answer: ChangesSummary): Page {
 		},
 	}
 
-	function newRead(url: string): PageRead {
+	/** What the summary route answers, without the environments when the URL leaves them out. */
+	function answerTo(url: string): unknown {
+		const { pathname, searchParams } = new URL(url, 'http://dms.test')
+		if (pathname !== PROPS.summaryUrl) return null
+		return searchParams.get('environments') === 'none'
+			? { ...page.answer, environments: null }
+			: page.answer
+	}
+
+	function newRead(urlOf: () => string): PageRead {
 		const read: PageRead = {
 			data: ref(null),
 			count: 0,
 			isRefreshedByPage: false,
 			refresh: async () => {
 				read.count += 1
-				if (url === PROPS.summaryUrl) read.data.value = page.answer
+				read.data.value = answerTo(urlOf())
 			},
 		}
 		return read
 	}
 
 	dms.useApiData.mockImplementation((source, options) => {
-		const url = toValue(source)
-		const key = options.key ?? url
-		const read = reads.get(key) ?? newRead(url)
+		const key = options.key ?? toValue(source)
+		const read = reads.get(key) ?? newRead(() => toValue(source))
 		reads.set(key, read)
 		if (options.key) chip = read
 		read.isRefreshedByPage ||= options.refreshOnPageRefresh !== false
@@ -79,6 +94,10 @@ function installPage(answer: ChangesSummary): Page {
 		return page.catchUp()
 	})
 	return page
+}
+
+function target(name: string): PublishEnvironment {
+	return { name, branch: `env/${name}`, commit: null, version: null }
 }
 
 /** Publishes from the form, whose job then reads as each of `jobs` in turn. */
@@ -139,6 +158,38 @@ describe('the publish summary the chip shows', () => {
 		await vi.advanceTimersByTimeAsync(750)
 
 		expect(panel.find('[data-testid="popover-pending"]').exists()).toBe(true)
+	})
+
+	it('names the target of the project in the open panel, poll after poll, and follows it', async () => {
+		const page = installPage(summary({ environments: [target('staging')] }))
+		publishChip()
+		await flushPromises()
+		page.isPanelOpen.value = true
+		await flushPromises()
+		const panel = mount(PublishPopover)
+		const line = () => panel.find('[data-testid="popover-target"]').text()
+		expect(line()).toBe('Publishes to Staging env/staging')
+
+		await vi.advanceTimersByTimeAsync(30_000)
+		expect(page.chipReads()).toBe(4)
+		expect(line()).toBe('Publishes to Staging env/staging')
+
+		page.answer = summary({ environments: [target('qa')] })
+		await vi.advanceTimersByTimeAsync(15_000)
+		expect(line()).toBe('Publishes to Qa env/qa')
+	})
+
+	it('never empties the environments the publish form lists', async () => {
+		const page = installPage(summary({ environments: [target('staging')] }))
+		publishChip()
+		const wrapper = mount(PublishForm, { props: PROPS })
+		await flushPromises()
+
+		await vi.advanceTimersByTimeAsync(30_000)
+
+		expect(page.chipReads()).toBe(3)
+		expect(wrapper.find('[data-testid="env-staging"]').exists()).toBe(true)
+		expect(form(wrapper).submit.text()).toBe('Publish to Staging')
 	})
 
 	it('is not read with no session, even when the page refreshes', async () => {

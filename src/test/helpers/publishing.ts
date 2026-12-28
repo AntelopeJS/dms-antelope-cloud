@@ -83,6 +83,10 @@ const summarySchema = z.object({
   job: jobSchema.nullable(),
 });
 
+const chipSummarySchema = summarySchema.extend({
+  environments: z.array(environmentSchema).nullable(),
+});
+
 /** A changed file as the routes answer it. */
 export type ChangedFileAnswer = z.infer<typeof changedFileSchema>;
 
@@ -91,6 +95,8 @@ export type JobAnswer = z.infer<typeof jobSchema>;
 
 /** The unpublished changes as the summary route answers them. */
 export type SummaryAnswer = z.infer<typeof summarySchema>;
+
+type ChipSummaryAnswer = z.infer<typeof chipSummarySchema>;
 
 /** A refusal as the routes answer it. */
 export type RefusalAnswer = z.infer<typeof refusalSchema>;
@@ -110,11 +116,23 @@ export const PUBLISH_REQUEST = {
   environment: "preview",
 };
 
-/** Reads the unpublished changes as the owner. */
-export async function readSummary(): Promise<SummaryAnswer> {
-  const response = await callApi(SUMMARY_PATH, await ownerToken());
+async function readSummaryAs<T>(
+  path: string,
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+): Promise<T> {
+  const response = await callApi(path, await ownerToken());
   if (!response.ok) throw new Error(`Summary answered ${response.status}`);
-  return summarySchema.parse(await response.json());
+  return schema.parse(await response.json());
+}
+
+/** Reads the unpublished changes as the owner. */
+export function readSummary(): Promise<SummaryAnswer> {
+  return readSummaryAs(SUMMARY_PATH, summarySchema);
+}
+
+/** Reads the unpublished changes as the publish chip polls them, without the environments. */
+export function readChipSummary(): Promise<ChipSummaryAnswer> {
+  return readSummaryAs(`${SUMMARY_PATH}?environments=none`, chipSummarySchema);
 }
 
 /** Sends a publish request, as the owner unless another token is given. */

@@ -56,8 +56,8 @@ export type ChangesSummary = {
   readonly totals: ChangeTotals;
   /** The version the next publish pushes: `pending` again, or a new one. */
   readonly nextVersion: { readonly number: number; readonly tag: string };
-  /** The environments a publish may move. */
-  readonly environments: readonly Environment[];
+  /** The environments a publish may move, `null` when the read left them out: `refusal` then does not say that there are none. */
+  readonly environments: readonly Environment[] | null;
   /** The latest publish of this process. */
   readonly job: PublishJob | null;
 };
@@ -234,8 +234,9 @@ function firstRefusal(
 
 function targetsAmong(
   environments: readonly Environment[],
-  targets: readonly string[] | undefined,
-): Environment[] {
+  targets: readonly string[] | null | undefined,
+): Environment[] | null {
+  if (targets === null) return null;
   return targets === undefined
     ? publishTargets(environments)
     : environmentsNamed(environments, targets);
@@ -247,12 +248,15 @@ function targetsAmong(
  *
  * @param targets The names of the environments a publish may move, first the
  *   one the form proposes, read while the repository is. When it resolves to
- *   `undefined`, the repository's own environment branches decide.
+ *   `undefined`, the repository's own environment branches decide; `null`
+ *   leaves the environments out.
  */
 export async function readChanges(
   path: string,
   job: PublishJob | null,
-  targets: Promise<readonly string[] | undefined> = Promise.resolve(undefined),
+  targets: Promise<readonly string[] | null | undefined> = Promise.resolve(
+    undefined,
+  ),
 ): Promise<ChangesSummary> {
   const [read, names] = await Promise.all([
     readRepository(path, "recent"),
@@ -277,7 +281,7 @@ export async function readChanges(
   const environments = targetsAmong(listEnvironments(snapshot), names);
   const refusal =
     firstRefusal(snapshot, unpublished, job) ??
-    (environments.length === 0 ? noPublishTarget() : null);
+    (environments?.length === 0 ? noPublishTarget() : null);
   const { since, pending, files } = unpublished;
   return {
     ready: refusal === null,

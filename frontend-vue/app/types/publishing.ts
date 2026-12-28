@@ -72,7 +72,8 @@ export interface PublishJob {
 	finishedAt: string | null
 }
 
-export interface ChangesSummary {
+/** What the publish chip and its panel read of the unpublished changes. */
+export interface ChipSummary {
 	ready: boolean
 	refusal: Refusal | null
 	branch: string | null
@@ -83,8 +84,14 @@ export interface ChangesSummary {
 	files: ChangedFile[]
 	totals: { files: number; additions: number; deletions: number }
 	nextVersion: { number: number; tag: string }
-	environments: PublishEnvironment[]
+	/** The environments a publish may move, null when the read left them out. */
+	environments: PublishEnvironment[] | null
 	job: PublishJob | null
+}
+
+/** The unpublished changes with the environments a publish may move. */
+export interface ChangesSummary extends ChipSummary {
+	environments: PublishEnvironment[]
 }
 
 /** The body the publish route accepts; a retry needs no message. */
