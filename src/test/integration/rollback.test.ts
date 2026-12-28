@@ -291,3 +291,18 @@ describe("Rollback", () => {
     });
   }
 });
+
+describe("Rollback requests", () => {
+  const cloud = withMockCloud();
+
+  it("rolls back without reading the deployment from the Cloud", async () => {
+    await connectProject(cloud());
+
+    const answer = await refusalOf(await rollBack("dep-production-2"));
+
+    assert.deepEqual(answer, { status: 200, error: null });
+    assert.ok(
+      !cloud().requests.includes("GET /api/cloud/deployments/dep-production-2"),
+    );
+  });
+});

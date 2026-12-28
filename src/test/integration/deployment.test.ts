@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { eventually, withMockCloud } from "../helpers/connection";
 import {
@@ -15,7 +16,11 @@ import type { MockDeployment } from "../mock-cloud-deployments";
 import { DEFAULT_DEPLOYMENTS } from "../mock-cloud-story";
 
 const PROJECT_ROUTE = `GET /api/cloud/projects/${PROJECT_ID}/deployments`;
+const FAILED_DEPLOYMENT = "dep-preview-3";
+const FAILED_REQUEST = `GET /api/cloud/deployments/${FAILED_DEPLOYMENT}`;
 const BUILD_FAILURE = "pnpm install failed: the lockfile is out of date";
+/** Long enough for the deployment's refusal to arrive before the held histories. */
+const REFUSAL_LEAD_MS = 300;
 /** The link a failed build's banner offers: its log, opened on the deployment's page. */
 const BUILD_LOG_LINK = [
   {
@@ -42,6 +47,10 @@ function readFailure(id: string): Promise<z.infer<typeof failureSchema>> {
 
 function steps(id: string): Promise<string[]> {
   return readItems(id, "/steps");
+}
+
+function isHistoryRequest(request: string): boolean {
+  return /^GET \/api\/cloud\/services\/[^/]+\/deployments$/u.test(request);
 }
 
 function failingBuildStory(): MockDeployment[] {
@@ -188,6 +197,83 @@ describe("Deployment page", () => {
         "GET /api/cloud/deployments/dep-other-project",
       ),
     );
+  });
+});
+
+describe("Deployment page read from the Cloud", () => {
+  const cloud = withMockCloud();
+  let unhandledRejections = 0;
+  const countUnhandled = () => {
+    unhandledRejections += 1;
+  };
+
+  beforeEach(() => {
+    unhandledRejections = 0;
+    process.on("unhandledRejection", countUnhandled);
+  });
+
+  afterEach(() => {
+    process.off("unhandledRejection", countUnhandled);
+    assert.equal(unhandledRejections, 0);
+  });
+
+  it("asks for the deployment while its services' histories are still unanswered", async () => {
+    await connectProject(cloud());
+    const release = cloud().holdAnswers(isHistoryRequest);
+
+    const opening = read(deploymentPath(FAILED_DEPLOYMENT, "/facts"));
+    const beforeAnswer = await eventually(
+      async () => [...cloud().requests],
+      (requests) => requests.includes(FAILED_REQUEST),
+    );
+    release();
+    const facts = await opening;
+
+    assert.ok(beforeAnswer.some(isHistoryRequest));
+    assert.ok(beforeAnswer.includes(FAILED_REQUEST));
+    assert.equal(facts.status, 200);
+  });
+
+  it("shows no facts and no build log while a history fails, and both once it answers again", async () => {
+    await connectProject(cloud());
+    cloud().failRequests({ when: isHistoryRequest, status: 503, code: null });
+
+    const facts = await readItems(FAILED_DEPLOYMENT, "/facts");
+    const log = await read(deploymentPath(FAILED_DEPLOYMENT, "/build-log"));
+    cloud().failRequests(null);
+    const factsAfter = await readItems(FAILED_DEPLOYMENT, "/facts");
+    const logAfter = await read(
+      deploymentPath(FAILED_DEPLOYMENT, "/build-log"),
+    );
+
+    assert.deepEqual(facts, []);
+    assert.deepEqual(log, { status: 200, body: { state: "unreachable" } });
+    assert.notDeepEqual(factsAfter, []);
+    assert.notDeepEqual(logAfter, log);
+  });
+
+  it("answers for the failed history, not for the refused deployment, when the refusal comes first", async () => {
+    await connectProject(cloud());
+    cloud().failRequests({
+      when: (request) => request === FAILED_REQUEST,
+      status: 403,
+      code: null,
+    });
+    cloud().loseAnswers(Number.POSITIVE_INFINITY, isHistoryRequest);
+    const release = cloud().holdAnswers(isHistoryRequest);
+
+    const opening = read(deploymentPath(FAILED_DEPLOYMENT, "/build-log"));
+    await eventually(
+      async () => cloud().requests,
+      (requests) => requests.includes(FAILED_REQUEST),
+    );
+    await sleep(REFUSAL_LEAD_MS);
+    release();
+
+    assert.deepEqual(await opening, {
+      status: 200,
+      body: { state: "unreachable" },
+    });
   });
 });
 
