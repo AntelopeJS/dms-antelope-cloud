@@ -196,6 +196,50 @@ describe("Deployments list", () => {
   });
 });
 
+describe("Deployments list filters", () => {
+  const cloud = withMockCloud();
+
+  for (const { filter, query, listed } of [
+    {
+      filter: "is not",
+      query: "?filter_stage=is_not:failed",
+      listed: ROUTE_LIST.filter((row) => !row.endsWith("Failed")),
+    },
+    {
+      filter: "contains, upper and lower case alike",
+      query: "?filter_environmentId=contains:PROD",
+      listed: ROUTE_LIST.filter((row) => row.startsWith("production")),
+    },
+    {
+      filter: "does not contain",
+      query: "?filter_environmentId=not_contains:PROD",
+      listed: ROUTE_LIST.filter((row) => row.startsWith("preview")),
+    },
+    { filter: "is empty", query: "?filter_stage=is_empty:", listed: [] },
+    {
+      filter: "is not empty",
+      query: "?filter_stage=is_not_empty:",
+      listed: ROUTE_LIST,
+    },
+    {
+      filter: "none, for a filter with no value",
+      query: "?filter_stage=",
+      listed: ROUTE_LIST,
+    },
+    {
+      filter: "is, beside the filter of the open tab on the same column",
+      query: "?filter_stage=is:failed&filter_stage=is_not:failed",
+      listed: [],
+    },
+  ]) {
+    it(`lists the rows a filter keeps with the mode "${filter}"`, async () => {
+      await connectProject(cloud());
+
+      assert.deepEqual(summaries(await readRows(query)), listed);
+    });
+  }
+});
+
 describe("Deployments list read while a deployment goes live", () => {
   const cloud = withMockCloud();
 
