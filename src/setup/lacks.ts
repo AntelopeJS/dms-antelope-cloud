@@ -216,18 +216,16 @@ export async function readEnvironmentState(
   if (!environment || !detail) {
     throw new CloudApiError(404, "cloud.errors.project.unknown_environment");
   }
+  const running = api.environmentResources(projectId, environmentId);
+  const telling = rolesAmong(api, environment.services, running);
   const [{ resources }, { variables }, plan] = await Promise.all([
-    api.environmentResources(projectId, environmentId),
+    running,
     api.listVariables(projectId, environmentId),
     expected.packages.length === 0
       ? null
       : api.planResources(projectId, environmentId, expected.packages),
   ]);
-  const roles = await rolesAmong(
-    api,
-    environment.services,
-    new Set(resources.map(({ serviceId }) => serviceId)),
-  );
+  const roles = await telling;
   const unneeded = unneededVariables(expected.config, detail.branch);
   const undeployed = detail.services.some(
     ({ id, servingRevisionId, targetRevisionId }) =>

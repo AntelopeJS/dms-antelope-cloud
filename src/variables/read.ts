@@ -87,15 +87,13 @@ async function listEnvironment(
   { id, name, services }: ProjectEnvironment,
   branch: string | null,
 ): Promise<Listed> {
+  const running = api.environmentResources(projectId, id);
+  const reading = rolesAmong(api, services, running);
   const [{ variables }, { resources }] = await Promise.all([
     api.listVariables(projectId, id),
-    api.environmentResources(projectId, id),
+    running,
   ]);
-  const roles = await rolesAmong(
-    api,
-    services,
-    new Set(resources.map(({ serviceId }) => serviceId)),
-  );
+  const roles = await reading;
   return {
     environment: {
       id,

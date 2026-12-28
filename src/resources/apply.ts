@@ -68,15 +68,13 @@ export async function connectEnvironment(
   environment: EnvironmentServices,
   config: ProjectConfig,
 ): Promise<number> {
+  const running = api.environmentResources(projectId, environment.id);
+  const reading = rolesAmong(api, environment.services, running);
   const [{ resources }, { variables }] = await Promise.all([
-    api.environmentResources(projectId, environment.id),
+    running,
     api.listVariables(projectId, environment.id),
   ]);
-  const { apps: serviceIds } = await rolesAmong(
-    api,
-    environment.services,
-    new Set(resources.map(({ serviceId }) => serviceId)),
-  );
+  const { apps: serviceIds } = await reading;
   const { missing } = plannedConnections(
     { resources, serviceIds, variables },
     config,

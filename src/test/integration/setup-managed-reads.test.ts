@@ -58,7 +58,7 @@ async function readsDuring<T>(
 describe("Reads of a managed project whose environments the plan filled", () => {
   const cloud = withEmptyProduction();
 
-  it("lists the environments once and asks once for the settings of each app and dashboard for a plan of Production, Preview and Staging", async () => {
+  it("lists the environments once and asks once for the settings of each app, dashboard and database for a plan of Production, Preview and Staging", async () => {
     cloud().setEnvironments(PROJECT, [
       DEVELOPMENT_ENVIRONMENT,
       EMPTY_PRODUCTION,
@@ -84,6 +84,7 @@ describe("Reads of a managed project whose environments the plan filled", () => 
       ["preview", "production", "staging"].flatMap((name) => [
         `svc-env-${name}-app`,
         `svc-env-${name}-dashboard`,
+        `svc-env-${name}-mongodb`,
       ]),
     );
   });

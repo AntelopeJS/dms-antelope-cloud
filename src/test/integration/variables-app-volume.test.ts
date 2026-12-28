@@ -55,7 +55,7 @@ describe("Variables page of a project that keeps files on its app's disk", () =>
     await postRoute("/project", { projectId: PROJECT_ID });
   }
 
-  it("asks once for the settings of each service that is not a database, and names the folder of the app's volume", async () => {
+  it("asks once for the settings of each service, and names the folder of the app's volume", async () => {
     await online([
       { name: "app", volume: VOLUME },
       DASHBOARD,
@@ -73,6 +73,7 @@ describe("Variables page of a project that keeps files on its app's disk", () =>
       "GET /api/cloud/services/svc-env-preview-app/settings",
       APP_SETTINGS,
       `GET /api/cloud/services/svc-${PRODUCTION}-dashboard/settings`,
+      `GET /api/cloud/services/svc-${PRODUCTION}-mongodb/settings`,
     ]);
     assert.deepEqual(await decidedLines(), [ON_THE_VOLUME, ON_THE_DASHBOARD]);
   });
