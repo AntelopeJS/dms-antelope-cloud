@@ -15,7 +15,7 @@ import { defaultBranch, environmentLabel } from "../environments/pipeline";
 import { modulePageSlug, SETUP_PAGE_SLUG } from "../pages/slugs";
 import type { ApplyItem } from "./apply";
 import { failuresOf, storageItemsOf } from "./items";
-import { lacksText } from "./lacks";
+import { lacksText } from "./lacks-text";
 import {
   failureText,
   deployItems,

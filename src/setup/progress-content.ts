@@ -13,7 +13,8 @@ import {
   LINKED_SERVICES_NOT_DEPLOYED,
   ORIGIN_UNREACHABLE,
 } from "./deploy";
-import { type EnvironmentLack, lacksText, sourceText } from "./lacks";
+import type { EnvironmentLack } from "./lacks";
+import { lacksText, sourceText } from "./lacks-text";
 import { type AppStorage, volumeRefusalText } from "./storage";
 import {
   lackingOf,

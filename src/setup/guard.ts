@@ -12,12 +12,11 @@ import {
 import { SETUP_PAGE_SLUG } from "../pages/slugs";
 import {
   blocking,
-  lackSentence,
-  lacksSummary,
   readEnvironment,
   readExpected,
   readProjectNow,
 } from "./lacks";
+import { lackSentence, lacksSummary } from "./lacks-text";
 import { servicesPlanOf } from "./rollout";
 import { setups } from "./store";
 

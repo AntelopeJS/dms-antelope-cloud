@@ -5,7 +5,8 @@ import type { DashboardBuild } from "../dashboard/dockerfile";
 import type { AppAddress } from "../environments/address";
 import type { AppStorage } from "./storage";
 import type { EnvironmentDeploy } from "./deploy";
-import { blocking, type EnvironmentLacks, lacksText } from "./lacks";
+import { blocking, type EnvironmentLacks } from "./lacks";
+import { lacksText } from "./lacks-text";
 import type { StoredSetup } from "./store";
 
 /** The project the first-run setup puts online, as its steps name it. */
