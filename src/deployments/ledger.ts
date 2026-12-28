@@ -466,11 +466,17 @@ export function failureOf(
   };
 }
 
-async function snapshotHolding(
+interface FoundDeployment {
+  readonly record: DeploymentRecord;
+  readonly environment: EnvironmentDetail;
+  readonly history: HistoryReader;
+}
+
+async function findDeployment(
   api: CloudApi,
   projectId: string,
   deploymentId: string,
-): Promise<{ record: DeploymentRecord; snapshot: EnvironmentSnapshot } | null> {
+): Promise<FoundDeployment | null> {
   const environments = await api.environments.list(projectId);
   const history = historyReader(api);
   const { records, cutShort } = await readRecords(
@@ -487,26 +493,36 @@ async function snapshotHolding(
   const environment = environments.find(
     (one) => one.id === record?.environmentId,
   );
-  if (!record || !environment) return null;
-  return { record, snapshot: await snapshotOf(environment, history) };
+  return record && environment ? { record, environment, history } : null;
 }
 
-/** One deployment of the project, or null when no environment of the project ran it. */
+/**
+ * One deployment of the project, or null when no environment of the project
+ * ran it. When both its services' histories and its own read fail, throws the
+ * histories' error.
+ */
 export async function readDeployment(
   api: CloudApi,
   projectId: string,
   deploymentId: string,
 ): Promise<DeploymentDetail | null> {
-  const held = await snapshotHolding(api, projectId, deploymentId);
-  if (!held) return null;
-  const { record, snapshot } = held;
-  const detail = await api.readDeployment(deploymentId);
+  const found = await findDeployment(api, projectId, deploymentId);
+  if (!found) return null;
+  const { record, environment, history } = found;
+  const [snapshotRead, detailRead] = await Promise.allSettled([
+    snapshotOf(environment, history),
+    api.readDeployment(deploymentId),
+  ]);
+  if (snapshotRead.status === "rejected") throw snapshotRead.reason;
+  if (detailRead.status === "rejected") throw detailRead.reason;
+  const snapshot = snapshotRead.value;
+  const detail = detailRead.value;
   const deployment = toDeployment(
     record,
-    snapshot.environment,
+    environment,
     parseStatus(detail.status),
   );
-  const serving = snapshot.environment.serving;
+  const serving = environment.serving;
   return {
     ...deployment,
     revisions: shippedRevisions(snapshot, record),
@@ -529,9 +545,10 @@ export async function rollBack(
   projectId: string,
   deploymentId: string,
 ): Promise<RollbackOutcome> {
-  const held = await snapshotHolding(api, projectId, deploymentId);
-  if (!held) return { kind: "refused", reason: "rollback_not_found" };
-  const plan = planRollback(held.snapshot, held.record);
+  const found = await findDeployment(api, projectId, deploymentId);
+  if (!found) return { kind: "refused", reason: "rollback_not_found" };
+  const snapshot = await snapshotOf(found.environment, found.history);
+  const plan = planRollback(snapshot, found.record);
   if (plan.kind === "refused") return plan;
   const moved: string[] = [];
   for (const move of plan.moves) {
