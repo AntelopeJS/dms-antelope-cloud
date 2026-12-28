@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { callApi, ownerToken, type PostBody } from "../helpers/api";
 import { connectProject, withMockCloud } from "../helpers/connection";
+import { deploymentsPath, readAs } from "../helpers/deployments";
 import { englishText } from "../helpers/locale";
 import { withManagedConnection } from "../helpers/managed";
 import { routePath } from "../helpers/pages";
@@ -15,6 +16,9 @@ const TOKEN_REFUSED =
   "AntelopeJS Cloud no longer accepts this environment's token";
 const ISSUED_BY_CLOUD =
   "AntelopeJS Cloud issues this token for the development environment, so there is no sign-in here. In the AntelopeJS Cloud console, the owners of the workspace see the tokens of its development environments that are still accepted.";
+const PROJECT_GONE =
+  "The project this development environment was made for is gone.";
+const STEPS_QUERY = `?environment=preview&commit=${"c".repeat(40)}`;
 const TOKEN_REFUSAL =
   "AntelopeJS Cloud no longer accepts this environment's token. It issues this token for the development environment, so there is no sign-in here. In the AntelopeJS Cloud console, the owners of the workspace see the tokens of its development environments that are still accepted.";
 
@@ -26,6 +30,7 @@ const noticeSchema = z.object({
     .optional(),
 });
 const guardSchema = z.object({ emptyState: noticeSchema });
+const messageSchema = z.object({ message: z.string() });
 const refusalSchema = z.object({ error: z.string(), message: z.string() });
 
 /** What a block or a dialog says, and where each of its links leads. */
@@ -144,6 +149,45 @@ describe("A token AntelopeJS Cloud refuses in an AntelopeJS Cloud development en
 
     assert.deepEqual(overview, [TOKEN_REFUSED, ISSUED_BY_CLOUD, []]);
     assert.deepEqual(connection, [TOKEN_REFUSED, ISSUED_BY_CLOUD, []]);
+  });
+});
+
+describe("A project AntelopeJS Cloud no longer has", () => {
+  const cloud = withMockCloud();
+  withProjectModules();
+  const notices = [
+    ...PAGES.flatMap(({ notice, dialog }) => [notice, dialog]),
+    routePath("overview", "/banner"),
+  ];
+
+  it("is chosen again by a person who signed in", async () => {
+    await connectProject(cloud());
+    cloud().setProjects([]);
+
+    for (const path of notices) {
+      const [, description] = await shown(path);
+      assert.match(description, /Choose .* again\./, path);
+    }
+  });
+
+  describe("in its development environment", () => {
+    withManagedConnection();
+
+    it("is named as gone, with no advice to choose one, which the module refuses there", async () => {
+      cloud().setProjects([]);
+
+      for (const path of notices) {
+        const [, description] = await shown(path);
+        assert.equal(description, PROJECT_GONE, path);
+      }
+      for (const path of [
+        deploymentsPath("/environments"),
+        deploymentsPath("/publish-steps", STEPS_QUERY),
+      ]) {
+        const { message } = await readAs(path, messageSchema);
+        assert.equal(message, PROJECT_GONE, path);
+      }
+    });
   });
 });
 
