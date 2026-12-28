@@ -226,6 +226,42 @@ describe("mock cloud pushes", () => {
   });
 });
 
+describe("mock cloud pushed commits", () => {
+  const cloud = withSignedInMock();
+
+  it("deploys each on its environment's branch, under an id no other project's Production shares", async () => {
+    const { mock, api } = cloud();
+    const projects = ["prj-one", "prj-two"];
+    mock.setProjects(
+      projects.map((id) => ({
+        id,
+        slug: id,
+        status: "active",
+        region: "eu-central",
+        environments: [],
+      })),
+    );
+
+    const pushed = projects.map((id) => {
+      const environmentId = `env-${id}`;
+      const branch = `release/${id}`;
+      mock.setEnvironments(id, [
+        { id: environmentId, name: "production", branch, services: ["web"] },
+      ]);
+      return mock.deployments.deployCommit({ environmentId, commit: COMMIT });
+    });
+    const environments = await Promise.all(
+      projects.map((id) => api.environments.read(id, `env-${id}`)),
+    );
+
+    assert.equal(new Set(pushed).size, 2);
+    assert.deepEqual(
+      environments.map(({ target }) => target?.branch),
+      ["release/prj-one", "release/prj-two"],
+    );
+  });
+});
+
 describe("mock cloud projects and controls", () => {
   const cloud = withSignedInMock();
 

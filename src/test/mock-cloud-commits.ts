@@ -36,7 +36,7 @@ export function deployCommit(state: MockState, push: CommitPush): string {
         .filter(({ environmentId }) => environmentId === environment.id)
         .map((deployment) => deployment.number),
     ) + 1;
-  const id = `dep-${environment.name}-${number}`;
+  const id = `dep-${environment.id}-${number}`;
   const deployment: MockDeployment = {
     id,
     number,
@@ -44,7 +44,7 @@ export function deployCommit(state: MockState, push: CommitPush): string {
     status: "queued",
     trigger: "push",
     commit: push.commit,
-    branch: `env/${environment.name}`,
+    branch: environment.branch,
     createdAt: new Date().toISOString(),
     finishedAt: null,
     revisions: shippedServices(environment).map((service) => ({
