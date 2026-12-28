@@ -131,3 +131,33 @@ export async function readResources(
     connections: plannedConnections(facts, await readProjectConfig()),
   };
 }
+
+/** An environment, and the plan of what the next version adds to it. */
+export type NextPlan = Pick<
+  Extract<ResourcesRead, { kind: "ok" }>,
+  "environment" | "plan"
+>;
+
+/**
+ * Reads the plan alone of the environment {@link readResources} would choose,
+ * `undefined` when there is none to read.
+ *
+ * @throws When the running project has no configuration file to read.
+ */
+export async function readNextPlan(
+  stored: CurrentConnection | undefined,
+  requested: string | undefined,
+): Promise<NextPlan | undefined> {
+  if (stored?.state !== "connected") return undefined;
+  const { projectId } = stored;
+  if (projectId === null) return undefined;
+  const { packages } = await readProjectModules();
+  const read = await readCloud(stored, async (api) => {
+    const { environments } = await api.readProject(projectId);
+    const environment = pickEnvironment(environments, requested);
+    if (!environment) return undefined;
+    const plan = await api.planResources(projectId, environment.id, packages);
+    return { environment, plan };
+  });
+  return read.kind === "ok" ? read.value : undefined;
+}

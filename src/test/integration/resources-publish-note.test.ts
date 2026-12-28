@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { connectProject, withMockCloud } from "../helpers/connection";
+import {
+  connectProject,
+  postRoute,
+  signIn,
+  withMockCloud,
+} from "../helpers/connection";
 import { withProjectModules } from "../helpers/project";
 import {
   readBannerRoute,
@@ -9,6 +14,10 @@ import {
   RUNNING_REDIS,
 } from "../helpers/resources";
 import { z } from "zod";
+
+const READ_PROJECT = "GET /api/cloud/projects/prj-acme-shop";
+const PRODUCTION = `${READ_PROJECT}/environments/env-production`;
+const READ_PLAN = `${PRODUCTION.replace("GET", "POST")}/resource-plan`;
 
 describe("Resources page publish note", () => {
   const cloud = withMockCloud();
@@ -77,6 +86,77 @@ describe("Resources page publish note", () => {
     await connectProject(cloud());
 
     assert.equal(await readBannerRoute("/publish-note", "staging"), null);
+  });
+
+  it("reads the project and the plan from AntelopeJS Cloud, and nothing else", async () => {
+    await connectProject(cloud());
+    const { length } = cloud().requests;
+
+    const note = await readBannerRoute("/publish-note", "production");
+
+    assert.equal(
+      note?.title,
+      "This version needs 2 dependencies: MongoDB, Redis",
+    );
+    assert.deepEqual(cloud().requests.slice(length), [READ_PROJECT, READ_PLAN]);
+  });
+
+  it("names the environment a request gives by id, and the first of the project when it gives none", async () => {
+    await connectProject(cloud());
+
+    const byId = await readBannerRoute("/publish-note", "env-production");
+    const first = await readBannerRoute("/publish-note");
+
+    assert.match(byId?.description ?? "", / running on production, /);
+    assert.match(first?.description ?? "", / running on preview, /);
+  });
+
+  it("still shows when AntelopeJS Cloud cannot give the environment's variables", async () => {
+    await connectProject(cloud());
+    cloud().failRequests({
+      when: (request) => request === `${PRODUCTION}/variables`,
+      status: 503,
+      code: null,
+    });
+
+    const note = await readBannerRoute("/publish-note", "production");
+
+    assert.equal(
+      note?.title,
+      "This version needs 2 dependencies: MongoDB, Redis",
+    );
+  });
+
+  it("answers nothing when AntelopeJS Cloud does not give the project or the plan", async () => {
+    await connectProject(cloud());
+
+    for (const failing of [READ_PROJECT, READ_PLAN]) {
+      for (const status of [403, 404, 503]) {
+        cloud().failRequests({
+          when: (request) => request === failing,
+          status,
+          code: null,
+        });
+        assert.equal(
+          await readBannerRoute("/publish-note", "production"),
+          null,
+          `${failing} answered ${status}`,
+        );
+      }
+    }
+  });
+
+  it("answers nothing without a sign-in, without a project, and once the sign-in is revoked", async () => {
+    assert.equal(await readBannerRoute("/publish-note", "production"), null);
+
+    await signIn(cloud());
+    assert.equal(await readBannerRoute("/publish-note", "production"), null);
+
+    await postRoute("/project", { projectId: "prj-acme-shop" });
+    assert.ok(await readBannerRoute("/publish-note", "production"));
+
+    cloud().revokeTokens();
+    assert.equal(await readBannerRoute("/publish-note", "production"), null);
   });
 });
 

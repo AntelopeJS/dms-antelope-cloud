@@ -36,7 +36,11 @@ import {
 } from "../resources/content";
 import { guardAnswer, type ResourcesGuardAnswer } from "../resources/guard";
 import { planDialog } from "../resources/plan";
-import { readResources, type ResourcesRead } from "../resources/read";
+import {
+  readNextPlan,
+  readResources,
+  type ResourcesRead,
+} from "../resources/read";
 import {
   ENVIRONMENT_PARAMETER,
   pageEnvironmentRoute,
@@ -226,7 +230,12 @@ export class ResourcesPage extends PageController("resources", {
   async readPublishNote(
     @EnvironmentQuery() environment?: QueryValue,
   ): Promise<BannerContent | null> {
-    return publishNote(await this.read(environment));
+    return publishNote(
+      await readNextPlan(
+        await this.stored(),
+        queryText(environment) || undefined,
+      ),
+    );
   }
 
   @Post(RESOURCES_ROUTES.apply)
