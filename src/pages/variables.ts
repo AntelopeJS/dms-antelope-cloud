@@ -21,7 +21,7 @@ import type {
   FieldNotEqualsRule,
 } from "@antelopejs/interface-dms/base/types/row-action";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
-import { CONNECTION_TOPIC } from "../connection/announce";
+import { PROJECT_TOPICS } from "../connection/announce";
 import { readConnection } from "../connection/current";
 import * as actions from "../variables/actions";
 import * as content from "../variables/content";
@@ -53,7 +53,7 @@ import { queryText } from "./query";
 function fetchedBanner(route: VariablesRoute) {
   return Banner({
     fetchUrl: variablesRoute(route),
-    realtimeTopic: CONNECTION_TOPIC,
+    realtimeTopic: PROJECT_TOPICS,
   });
 }
 
@@ -138,7 +138,7 @@ export class VariablesPage extends PageController(
   static variables = TableView.fromSource({
     fetchUrl: variablesRoute(VARIABLES_ROUTES.list),
     rowIdKey: "ref",
-    realtimeTopic: CONNECTION_TOPIC,
+    realtimeTopic: PROJECT_TOPICS,
     capabilities: { search: true, filter: true },
     queryParamFilters: {
       environment: {

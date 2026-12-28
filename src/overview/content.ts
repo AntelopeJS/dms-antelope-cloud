@@ -4,6 +4,7 @@ import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import type { CloudRead } from "../connection/cloud";
 import { type CloudProject, workspaceItems } from "../connection/content";
+import { missingProjectText } from "../connection/missing";
 import { revokedNotice } from "../connection/revoked";
 import type { ConnectionView } from "../connection/view";
 import {
@@ -46,7 +47,9 @@ const OPEN_CONNECTION = {
 const UNAVAILABLE = {
   missing: {
     title: "AntelopeJS Cloud has no such project any more",
-    description: "Choose the project this DMS publishes again.",
+    get description() {
+      return missingProjectText("Choose the project this DMS publishes again.");
+    },
   },
   forbidden: {
     title: "AntelopeJS Cloud does not allow this token here",

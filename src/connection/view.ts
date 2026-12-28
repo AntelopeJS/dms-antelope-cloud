@@ -12,7 +12,6 @@ export type ConnectionView =
       userCode: string;
       verificationUri: string;
       verificationUriComplete: string;
-      startedAt: Date;
       expiresAt: Date;
     }
   | { state: "failed"; reason: FailureReason }
@@ -50,7 +49,6 @@ export function toView(
       userCode: stored.userCode,
       verificationUri: stored.verificationUri,
       verificationUriComplete: stored.verificationUriComplete,
-      startedAt: stored.startedAt,
       expiresAt: stored.expiresAt,
     };
   }

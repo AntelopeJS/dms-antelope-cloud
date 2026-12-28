@@ -14,6 +14,7 @@ import type { Tone } from "@antelopejs/interface-dms/base/types/tone";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import type { CloudRead } from "../connection/cloud";
 import { revokedNotice } from "../connection/revoked";
+import { missingProjectText } from "../connection/missing";
 import type { ConnectionView } from "../connection/view";
 import type { Dashboards } from "../dashboard/actions";
 import { modulePageSlug } from "../pages/slugs";
@@ -82,7 +83,9 @@ const OPEN_CONNECTION: BlockLinkAction[] = [
 const UNAVAILABLE = {
   missing: {
     title: "AntelopeJS Cloud has no such project any more",
-    description: "Choose the project this DMS publishes again.",
+    get description() {
+      return missingProjectText("Choose the project this DMS publishes again.");
+    },
   },
   forbidden: {
     title: "AntelopeJS Cloud does not allow this token here",

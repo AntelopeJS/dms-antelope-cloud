@@ -1,6 +1,7 @@
 import type { NullPrototype } from "../null-prototype";
 import type { GuardFallback } from "@antelopejs/interface-dms/base/guard";
 import { revokedNotice } from "../connection/revoked";
+import { missingProjectText } from "../connection/missing";
 import { modulePageSlug } from "../pages/slugs";
 import type { ResourcesRead } from "./read";
 
@@ -60,8 +61,11 @@ const GUARD_TEXTS = {
   },
   missing: {
     title: "This project has no environment",
-    description:
-      "AntelopeJS Cloud lists no environment for the chosen project, or the project is gone. Choose a project again.",
+    get description() {
+      return missingProjectText(
+        "AntelopeJS Cloud lists no environment for the chosen project, or the project is gone. Choose a project again.",
+      );
+    },
     icon: "i-ph-magnifying-glass",
   },
 } as const satisfies NullPrototype<

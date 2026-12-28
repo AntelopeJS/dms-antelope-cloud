@@ -30,7 +30,6 @@ const PENDING: ConnectionView = {
   verificationUri: "https://console.example.test/device",
   verificationUriComplete:
     "https://console.example.test/device?user_code=WDJB-MJHT",
-  startedAt: new Date("2026-11-10T10:00:00Z"),
   expiresAt: new Date("2026-11-10T10:15:00Z"),
 };
 

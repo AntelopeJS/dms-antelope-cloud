@@ -155,8 +155,8 @@ export function connectionBanner(
     };
   }
   if (view.state === "pending") {
-    const minutes = Math.round(
-      (view.expiresAt.getTime() - view.startedAt.getTime()) / MS_PER_MINUTE,
+    const minutes = Math.ceil(
+      (view.expiresAt.getTime() - Date.now()) / MS_PER_MINUTE,
     );
     return {
       tone: "info",

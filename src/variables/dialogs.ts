@@ -7,6 +7,7 @@ import type {
   ConfirmDialogSerialized,
 } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { revokedNotice } from "../connection/revoked";
+import { missingProjectText } from "../connection/missing";
 import { names } from "./content";
 import {
   formatRef,
@@ -44,7 +45,9 @@ const UNAVAILABLE: NullPrototype<
   },
   missing: {
     title: "AntelopeJS Cloud has no such project any more",
-    description: "Choose the project this DMS publishes again.",
+    get description() {
+      return missingProjectText("Choose the project this DMS publishes again.");
+    },
   },
   forbidden: {
     title: "AntelopeJS Cloud does not allow this token here",

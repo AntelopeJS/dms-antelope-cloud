@@ -1,3 +1,4 @@
+import { missingProjectText } from "../connection/missing";
 import { BUILD_LOG_QUERY, CANCELLED_TITLE, failedAt } from "./content";
 import type { CommitDeployment } from "./deployment";
 import { type Phase, type StepId, type StepState, stepsOf } from "./lifecycle";
@@ -114,8 +115,11 @@ const WAITING: PublishSteps = {
 const UNAVAILABLE_MESSAGES: Readonly<Record<CloudGap, string>> = {
   not_connected:
     "Connect this DMS to an AntelopeJS Cloud project to follow its deployment.",
-  no_project:
-    "The AntelopeJS Cloud project this DMS publishes no longer exists, so nothing deploys this version. Choose another project on the Connection page.",
+  get no_project() {
+    return missingProjectText(
+      "The AntelopeJS Cloud project this DMS publishes no longer exists, so nothing deploys this version. Choose another project on the Connection page.",
+    );
+  },
   forbidden:
     "AntelopeJS Cloud does not allow this token to follow the deployment of this project, so it cannot be followed here.",
   unreachable:

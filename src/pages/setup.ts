@@ -65,6 +65,7 @@ interface Items {
 export class SetupPage extends PageController("setup", {
   ...navigationEntry("overview"),
   displayName: "First-run setup",
+  description: "The six steps that put the project online.",
   icon: "i-ph-flag-banner",
   urlSlug: "setup",
   hidden: true,
