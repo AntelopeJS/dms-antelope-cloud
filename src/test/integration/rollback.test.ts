@@ -305,4 +305,17 @@ describe("Rollback requests", () => {
       !cloud().requests.includes("GET /api/cloud/deployments/dep-production-2"),
     );
   });
+
+  it("answers cloud_refused, not cloud_unreachable, when the Cloud refuses to move the first service", async () => {
+    await connectProject(cloud());
+    cloud().failRequests({
+      when: (request) => request.endsWith("/rollback"),
+      status: 409,
+      code: "cloud.errors.deployments.not_rollable",
+    });
+
+    const answer = await refusalOf(await rollBack("dep-production-2"));
+
+    assert.deepEqual(answer, { status: 409, error: "cloud_refused" });
+  });
 });

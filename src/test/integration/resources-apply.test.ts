@@ -131,3 +131,38 @@ describe("Resources page apply", () => {
     );
   });
 });
+
+describe("Resources page apply AntelopeJS Cloud answers with an error", () => {
+  const cloud = withMockCloud();
+  withProjectModules();
+
+  for (const { answer, status, text } of [
+    {
+      answer: 422,
+      status: 409,
+      text: "AntelopeJS Cloud refused this change.",
+    },
+    {
+      answer: 500,
+      status: 502,
+      text: "AntelopeJS Cloud did not answer. Try again in a moment.",
+    },
+  ]) {
+    it(`says "${text}" when Cloud answers the apply with ${answer}`, async () => {
+      await connectProject(cloud());
+      cloud().failRequests({
+        when: (request) => request.endsWith("/resource-plan/apply"),
+        status: answer,
+        code: "cloud.errors.resources.other",
+      });
+
+      const apply = await postResourcesRoute("/apply", "production");
+      const refusal = refusalSchema.parse(await apply.json());
+
+      assert.deepEqual(
+        [apply.status, englishText(refusal.message)],
+        [status, text],
+      );
+    });
+  }
+});
