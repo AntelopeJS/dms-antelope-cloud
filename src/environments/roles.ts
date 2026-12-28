@@ -175,28 +175,30 @@ export function dashboardAmong(
   return named.length === 1 ? named[0].id : null;
 }
 
-/**
- * What each of `services` is, given the databases among them. The settings of
- * every service that is not a database are read once, for its Dockerfile,
- * since the one that builds the dashboard is not the app even when it is
- * alone, and for its volume.
- *
- * @param databases The ids of the databases AntelopeJS Cloud runs for the environment
- * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer, or
- * answers with a refused token
- */
-export async function rolesAmong(
-  api: CloudApi,
-  services: readonly ListedService[],
-  databases: ReadonlySet<string>,
+/** The read of the databases an environment runs. */
+type RunningDatabases = Promise<{
+  readonly resources: readonly { readonly serviceId: string }[];
+}>;
+
+/** A service, and the read of its settings that has started. */
+interface SettingsReading extends ListedService {
+  readonly settings: Promise<SettingsRead>;
+}
+
+async function tellApart(
+  readings: readonly SettingsReading[],
+  running: RunningDatabases,
 ): Promise<ServiceRoles> {
-  const others = services.filter(({ id }) => !databases.has(id));
+  const { resources } = await running;
+  const databases = new Set(resources.map(({ serviceId }) => serviceId));
   const candidates = await Promise.all(
-    others.map(async ({ id, name }) => ({
-      id,
-      name,
-      ...(await settingsOf(api, id)),
-    })),
+    readings
+      .filter(({ id }) => !databases.has(id))
+      .map(async ({ id, name, settings }) => ({
+        id,
+        name,
+        ...(await settings),
+      })),
   );
   const dashboard = dashboardAmong(candidates);
   const apps = candidates.filter(({ id }) => id !== dashboard);
@@ -209,25 +211,51 @@ export async function rolesAmong(
 }
 
 /**
+ * What each of `services` is, given the read of the databases among them. The
+ * settings of every service are read once, beside `running`, for its
+ * Dockerfile, since the one that builds the dashboard is not the app even
+ * when it is alone, and for its volume. Those of a database are left aside,
+ * whatever they answer and however long they take. A caller may await other
+ * reads first: a failure here waits until the roles are awaited.
+ *
+ * @param running The read of the resources AntelopeJS Cloud runs for the environment
+ * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer, or
+ * answers with a refused token, the one of `running` first
+ */
+export function rolesAmong(
+  api: CloudApi,
+  services: readonly ListedService[],
+  running: RunningDatabases,
+): Promise<ServiceRoles> {
+  const readings = services.map(({ id, name }) => ({
+    id,
+    name,
+    settings: settingsOf(api, id),
+  }));
+  const roles = tellApart(readings, running);
+  for (const read of [...readings.map(({ settings }) => settings), roles]) {
+    read.catch(() => undefined);
+  }
+  return roles;
+}
+
+/**
  * Reads what each service of an environment is: its databases from
- * AntelopeJS Cloud, then the rest as {@link rolesAmong} tells them apart.
+ * AntelopeJS Cloud, beside the settings {@link rolesAmong} tells the rest
+ * apart with.
  *
  * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer, or
  * answers with a refused token
  */
-export async function serviceRolesOf(
+export function serviceRolesOf(
   api: CloudApi,
   projectId: string,
   environment: ListedEnvironment,
 ): Promise<ServiceRoles> {
-  const { resources } = await api.environmentResources(
-    projectId,
-    environment.id,
-  );
   return rolesAmong(
     api,
     environment.services,
-    new Set(resources.map(({ serviceId }) => serviceId)),
+    api.environmentResources(projectId, environment.id),
   );
 }
 

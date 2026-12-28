@@ -129,8 +129,16 @@ describe("What AntelopeJS Cloud's settings say of the services of an environment
     const api = answering([{ mountPath }]);
     const worker = { id: "svc-worker", name: "worker" };
 
-    const alone = await rolesAmong(api, [API], new Set());
-    const beside = await rolesAmong(api, [API, worker], new Set());
+    const alone = await rolesAmong(
+      api,
+      [API],
+      Promise.resolve({ resources: [] }),
+    );
+    const beside = await rolesAmong(
+      api,
+      [API, worker],
+      Promise.resolve({ resources: [] }),
+    );
 
     assert.deepEqual([alone.apps, alone.appVolume], [[API.id], mountPath]);
     assert.deepEqual(
@@ -140,7 +148,11 @@ describe("What AntelopeJS Cloud's settings say of the services of an environment
   });
 
   it("tells the services apart when the settings name no volumes field", async () => {
-    const { apps, appVolume } = await rolesAmong(answering(), [API], new Set());
+    const { apps, appVolume } = await rolesAmong(
+      answering(),
+      [API],
+      Promise.resolve({ resources: [] }),
+    );
 
     assert.deepEqual([apps, appVolume], [[API.id], null]);
   });

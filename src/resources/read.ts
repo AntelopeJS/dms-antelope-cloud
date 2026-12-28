@@ -85,19 +85,17 @@ async function readEnvironment(
       ? { kind: "missing" }
       : { kind: "unknown_environment", requested, environments };
   }
-  const [{ resources }, plan, { variables }] = await Promise.all([
-    api.environmentResources(projectId, environment.id),
-    api.planResources(projectId, environment.id, packages),
-    api.listVariables(projectId, environment.id),
-  ]);
   const services =
     project.environments.find(({ id }) => id === environment.id)?.services ??
     [];
-  const { apps } = await rolesAmong(
-    api,
-    services,
-    new Set(resources.map(({ serviceId }) => serviceId)),
-  );
+  const running = api.environmentResources(projectId, environment.id);
+  const reading = rolesAmong(api, services, running);
+  const [{ resources }, plan, { variables }] = await Promise.all([
+    running,
+    api.planResources(projectId, environment.id, packages),
+    api.listVariables(projectId, environment.id),
+  ]);
+  const { apps } = await reading;
   const facts = { resources, serviceIds: apps, variables };
   return { kind: "ok", environments, environment, resources, plan, facts };
 }
