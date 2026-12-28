@@ -1,5 +1,4 @@
 import { type ChangedFile, filesBetween } from "./changed-files";
-import { git } from "./command";
 import {
   branchOfRef,
   branchRef,
@@ -46,15 +45,6 @@ export type VersionSummary = VersionRef & {
   readonly environments: readonly string[];
 };
 
-/** A commit between two versions. */
-type VersionCommit = {
-  readonly sha: string;
-  readonly subject: string;
-  readonly author: string;
-  /** The author date, ISO 8601. */
-  readonly date: string;
-};
-
 /** A published version, with what changed since the version before it. */
 export type VersionDetail = VersionSummary & {
   /** The tag message after its subject, `""` when there is none. */
@@ -62,8 +52,6 @@ export type VersionDetail = VersionSummary & {
   readonly previous: VersionRef | null;
   /** The files changed since the previous version, or since the empty tree for the first one. */
   readonly files: readonly ChangedFile[];
-  /** The commits since the previous version, newest first. */
-  readonly commits: readonly VersionCommit[];
 };
 
 /** The environment a publish targets when the repository has none yet. */
@@ -74,8 +62,6 @@ const PROMOTED_ONLY_ENVIRONMENT = "production";
 
 /** Where an environment sits in the usual path of a version; others follow by name. */
 const STAGES = ["preview", "staging", PROMOTED_ONLY_ENVIRONMENT];
-
-const COMMIT_FIELDS = ["%H", "%s", "%an", "%aI"];
 
 function stageRank(name: string): number {
   const rank = STAGES.indexOf(name);
@@ -211,35 +197,6 @@ export function listVersions(snapshot: RepositorySnapshot): VersionSummary[] {
   );
 }
 
-async function commitsBetween(
-  path: string,
-  previous: string | null,
-  commit: string,
-): Promise<VersionCommit[]> {
-  const range = previous === null ? [commit] : [`${previous}..${commit}`];
-  const output = await git(path, [
-    "log",
-    "--no-show-signature",
-    `--format=${COMMIT_FIELDS.join("%x00")}`,
-    "-z",
-    ...range,
-  ]);
-  const fields = output.split("\0");
-  const commits: VersionCommit[] = [];
-  for (
-    let start = 0;
-    start + COMMIT_FIELDS.length <= fields.length;
-    start += COMMIT_FIELDS.length
-  ) {
-    const [sha = "", subject = "", author = "", date = ""] = fields.slice(
-      start,
-      start + COMMIT_FIELDS.length,
-    );
-    commits.push({ sha, subject, author, date });
-  }
-  return commits;
-}
-
 /** A published version found by its number, with the published version before it. */
 export type VersionAt = {
   readonly release: Release;
@@ -266,7 +223,7 @@ export function versionAt(
 
 /**
  * A published version with its release notes, the published version before
- * it, and the files and commits since that one, or `null` when no published
+ * it, and the files changed since that one, or `null` when no published
  * version has its number.
  */
 export async function readVersion(
@@ -276,19 +233,15 @@ export async function readVersion(
   const found = versionAt(snapshot, number);
   if (!found) return null;
   const { release, previous } = found;
-  const [files, commits] = await Promise.all([
-    filesBetween(
-      snapshot.path,
-      previous?.commit ?? snapshot.emptyTree,
-      release.commit,
-    ),
-    commitsBetween(snapshot.path, previous?.commit ?? null, release.commit),
-  ]);
+  const files = await filesBetween(
+    snapshot.path,
+    previous?.commit ?? snapshot.emptyTree,
+    release.commit,
+  );
   return {
     ...found.summary,
     releaseNotes: release.notes,
     previous: previous ? versionRef(previous) : null,
     files,
-    commits,
   };
 }
