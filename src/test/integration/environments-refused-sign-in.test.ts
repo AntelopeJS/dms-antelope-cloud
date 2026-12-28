@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
 import { SubscribeMessage } from "@antelopejs/interface-dms/realtime";
 import { z } from "zod";
 import { callApi, ownerToken } from "../helpers/api";
@@ -9,9 +10,12 @@ import {
   withMockCloud,
 } from "../helpers/connection";
 import { readRoute, routePath } from "../helpers/pages";
+import { TEST_FOLLOW_INTERVAL_MS } from "../stack";
 
 const ROWS = routePath("environments", "/rows");
 const BANNER = routePath("environments", "/banner");
+/** Long enough for the followers of an earlier suite's promotions to find the workspace signed out, and stop. */
+const FOLLOWERS_STOP_MS = TEST_FOLLOW_INTERVAL_MS * 6;
 
 const blockSchema = z.object({
   fetchUrl: z.string().optional(),
@@ -82,6 +86,8 @@ async function readRows(): Promise<Response> {
 
 describe("Environments page once AntelopeJS Cloud refuses the sign-in", () => {
   const cloud = withMockCloud();
+
+  before(() => sleep(FOLLOWERS_STOP_MS));
 
   it("does not have its table read again by a refused read of its rows, which AntelopeJS Cloud would refuse again without end", async () => {
     await connectProject(cloud());
