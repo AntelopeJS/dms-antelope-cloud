@@ -33,6 +33,7 @@ import {
 } from "../deployments/follow";
 import { readDeployment, rollBack } from "../deployments/ledger";
 import { LIFECYCLE, STEPS } from "../deployments/lifecycle";
+import { callOrRefuse, unprocessable } from "../connection/refusals";
 import { DeploymentsPage } from "./deployments";
 import { navigationEntry } from "./navigation";
 import { deploymentPageSlug, detailPageSlug, modulePageSlug } from "./slugs";
@@ -76,6 +77,7 @@ const PAGE_PATTERN = detailPageSlug(`deployment/:${ID_PARAMETER}`);
 const LIVE_MAX_RATE_S = 2;
 const FACT_ROWS = 8;
 const HTTP_NOT_FOUND = 404;
+const ROLLBACK_REFUSALS = { missing: unprocessable("unknown_project") };
 
 function routeUrl(path: string): string {
   return pageRoutePath(
@@ -329,13 +331,13 @@ export class DeploymentPage extends PageController("deployment", {
     @Parameter(ID_PARAMETER, "param") id: string,
   ): Promise<object> {
     const access = await requireProject(this.tenantId);
-    const read = await readCloud(access.connection, (api) =>
-      rollBack(api, access.projectId, id),
-    );
-    await announceDeployments(this.tenantId);
-    if (read.kind !== "ok") throw refuseRead(read);
-    if (read.value.kind === "refused") throw refuse(read.value.reason);
-    if (read.value.kind === "partial") throw refuse("rollback_partial");
+    const outcome = await callOrRefuse(
+      access.connection,
+      (api) => rollBack(api, access.projectId, id),
+      ROLLBACK_REFUSALS,
+    ).finally(() => announceDeployments(this.tenantId));
+    if (outcome.kind === "refused") throw refuse(outcome.reason);
+    if (outcome.kind === "partial") throw refuse("rollback_partial");
     return {};
   }
 }
