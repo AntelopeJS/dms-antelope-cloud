@@ -52,7 +52,8 @@ export interface HeldConfigLoads {
  * {@link writeProjectConfig} does, with a file whose load in a process that
  * sees no environment, as the module's config reader is, counts itself and
  * then waits, up to 10 s, until {@link HeldConfigLoads.release}. The core's
- * own read of the modules, in the test's process, runs it at once.
+ * own read of the modules, in the test's process, runs it at once, and so
+ * does a reader an earlier test started and left running.
  */
 export async function holdConfigLoads(
   modules: Record<string, ProjectModule>,
@@ -61,10 +62,11 @@ export async function holdConfigLoads(
   const folder = await mkdtemp(join(tmpdir(), "config-loads-"));
   const startedFile = join(folder, "started");
   const releasedFile = join(folder, "released");
+  const heldAt = Date.now();
   await writeProjectConfig(modules, envOverrides);
   await appendFile(
     CONFIG_FILE,
-    `\nimport { appendFileSync, existsSync } from "node:fs";\nif (process.env.PATH === undefined) {\n  appendFileSync(${JSON.stringify(startedFile)}, "load\\n");\n  const waitUntil = Date.now() + 10_000;\n  while (!existsSync(${JSON.stringify(releasedFile)}) && Date.now() < waitUntil) {\n    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);\n  }\n}\n`,
+    `\nimport { appendFileSync, existsSync } from "node:fs";\nif (process.env.PATH === undefined && performance.timeOrigin >= ${heldAt}) {\n  appendFileSync(${JSON.stringify(startedFile)}, "load\\n");\n  const waitUntil = Date.now() + 10_000;\n  while (!existsSync(${JSON.stringify(releasedFile)}) && Date.now() < waitUntil) {\n    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);\n  }\n}\n`,
   );
   return {
     started: () =>
