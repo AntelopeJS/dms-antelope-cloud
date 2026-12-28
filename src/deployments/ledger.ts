@@ -216,11 +216,13 @@ interface RecordList {
  * The project's deployments from the Cloud project route, newest first, up
  * to {@link MAX_DEPLOYMENTS}. Only the first page's refusal reaches the
  * caller. A later page that fails cuts the list short; one that adds no new
- * deployment, or a repeated cursor, ends it.
+ * deployment, or a repeated cursor, ends it. With `untilId`, so does the page
+ * that holds that deployment.
  */
 async function routeRecords(
   api: CloudApi,
   projectId: string,
+  untilId?: string,
 ): Promise<RecordList> {
   const first = await api.projectDeployments.list(projectId, {
     limit: PAGE_SIZE,
@@ -232,7 +234,8 @@ async function routeRecords(
   while (
     cursor !== null &&
     !cursors.has(cursor) &&
-    records.length < MAX_DEPLOYMENTS
+    records.length < MAX_DEPLOYMENTS &&
+    (untilId === undefined || !ids.has(untilId))
   ) {
     cursors.add(cursor);
     const limit = Math.min(PAGE_SIZE, MAX_DEPLOYMENTS - records.length);
@@ -254,9 +257,10 @@ async function readRecords(
   projectId: string,
   environments: readonly EnvironmentDetail[],
   history: HistoryReader,
+  untilId?: string,
 ): Promise<RecordList> {
   try {
-    return await routeRecords(api, projectId);
+    return await routeRecords(api, projectId, untilId);
   } catch (error) {
     if (!(error instanceof CloudApiError) || error.status !== HTTP_NOT_FOUND) {
       throw error;
@@ -444,6 +448,7 @@ async function snapshotHolding(
     projectId,
     environments,
     history,
+    deploymentId,
   );
   const record = records.find((one) => one.id === deploymentId);
   if (!record && cutShort) {

@@ -5,6 +5,7 @@ import {
   connectProject,
   deploymentPath,
   productionHistory,
+  PROJECT_ID,
   read,
   readAs,
   readBanner,
@@ -13,6 +14,7 @@ import {
 import type { MockDeployment } from "../mock-cloud-deployments";
 import { DEFAULT_DEPLOYMENTS } from "../mock-cloud-story";
 
+const PROJECT_ROUTE = `GET /api/cloud/projects/${PROJECT_ID}/deployments`;
 const BUILD_FAILURE = "pnpm install failed: the lockfile is out of date";
 /** The link a failed build's banner offers: its log, opened on the deployment's page. */
 const BUILD_LOG_LINK = [
@@ -175,11 +177,55 @@ describe("Deployment page", () => {
     ]);
   });
 
+  it("answers 404 for a deployment the project did not run, without reading it from the Cloud", async () => {
+    await connectProject(cloud());
+
+    const facts = await read(deploymentPath("dep-other-project", "/facts"));
+
+    assert.equal(facts.status, 404);
+    assert.ok(
+      !cloud().requests.includes(
+        "GET /api/cloud/deployments/dep-other-project",
+      ),
+    );
+  });
+});
+
+describe("Deployment page of a project with more than 100 deployments", () => {
+  const cloud = withMockCloud();
+
   it("shows a deployment older than the newest 100 of the project", async () => {
     await connectProject(cloud());
     cloud().deployments.set(productionHistory(105));
 
     const facts = await read(deploymentPath("dep-many-3", "/facts"));
+
+    assert.equal(facts.status, 200);
+  });
+
+  it("reads the project's deployments only up to the page that holds the one opened", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(105));
+    const pagesRead = () =>
+      cloud().requests.filter((request) => request === PROJECT_ROUTE).length;
+
+    const start = pagesRead();
+    const newest = await read(deploymentPath("dep-many-105", "/facts"));
+    const afterNewest = pagesRead();
+    const old = await read(deploymentPath("dep-many-3", "/facts"));
+    const afterOld = pagesRead();
+
+    assert.deepEqual([newest.status, old.status], [200, 200]);
+    assert.equal(afterNewest - start, 1);
+    assert.equal(afterOld - afterNewest, 2);
+  });
+
+  it("shows a deployment of the newest 100 while the Cloud fails to page further", async () => {
+    await connectProject(cloud());
+    cloud().deployments.set(productionHistory(105));
+    cloud().deployments.setLaterPages("refused");
+
+    const facts = await read(deploymentPath("dep-many-105", "/facts"));
 
     assert.equal(facts.status, 200);
   });
@@ -192,19 +238,6 @@ describe("Deployment page", () => {
     const facts = await read(deploymentPath("dep-many-3", "/facts"));
 
     assert.notEqual(facts.status, 404);
-  });
-
-  it("answers 404 for a deployment the project did not run, without reading it from the Cloud", async () => {
-    await connectProject(cloud());
-
-    const facts = await read(deploymentPath("dep-other-project", "/facts"));
-
-    assert.equal(facts.status, 404);
-    assert.ok(
-      !cloud().requests.includes(
-        "GET /api/cloud/deployments/dep-other-project",
-      ),
-    );
   });
 });
 
