@@ -17,7 +17,7 @@ const OWN_OVERRIDES = `    ANTELOPE_CLOUD_API_URL: "modules.antelope-cloud.confi
 `;
 
 const OWN_MODULE = `    "antelope-cloud": {
-      source: { type: "package", package: "@antelopejs/dms-antelope-cloud", version: ">=0.1.0 <0.2.0" },
+      source: { type: "package", package: "@antelopejs/dms-antelope-cloud", version: ">=0.8.0 <0.9.0" },
       config: {},
     },
 `;
@@ -49,23 +49,23 @@ ${managed ? OWN_OVERRIDES : ""}    MONGODB_URL: "modules.mongodb.config.url",
   },
   modules: {
 ${managed ? OWN_MODULE : ""}    dms: {
-      source: { type: "package", package: "@antelopejs/dms", version: ">=0.25.7 <0.26.0" },
+      source: { type: "package", package: "@antelopejs/dms", version: ">=0.34.0 <0.35.0" },
       config: { auth: { jwtSecret: "dev" }, frontend: { bootstrapSecret: "" } },
     },
     mongodb: {
-      source: { type: "package", package: "@antelopejs/mongodb", version: "~1.8.15" },
+      source: { type: "package", package: "@antelopejs/mongodb", version: "~1.11.0" },
       config: { url: "mongodb://localhost:27017", database: "dms" },
     },
     "auth-jwt": {
-      source: { type: "package", package: "@antelopejs/auth-jwt", version: "~1.1.3" },
+      source: { type: "package", package: "@antelopejs/auth-jwt", version: "~1.4.0" },
       config: { secret: "dev" },
     },
     api: {
-      source: { type: "package", package: "@antelopejs/api", version: "~1.7.10" },
+      source: { type: "package", package: "@antelopejs/api", version: "~1.11.1" },
       config: { servers: [{ protocol: "http", port: 5010 }] },
     },
     "file-storage-local": {
-      source: { type: "package", package: "@antelopejs/file-storage-local", version: ">=0.2.3 <0.3.0" },
+      source: { type: "package", package: "@antelopejs/file-storage-local", version: ">=0.4.0 <0.5.0" },
       config: { storagePath: ".antelope/file-storage", defaultVisibility: "private" },
     },
   },

@@ -31,7 +31,7 @@ export function localModule(path: string): ProjectModule {
  */
 export function writeProjectConfig(
   modules: Record<string, ProjectModule>,
-  envOverrides: Record<string, string> = {},
+  envOverrides: Record<string, string | string[]> = {},
 ): Promise<void> {
   return writeFile(
     CONFIG_FILE,

@@ -61,7 +61,7 @@ export interface LogRelay {
   /** The cursor of the last line the browser received: the relay sends the lines after it. */
   readonly after: string | undefined;
   readonly out: PassThrough;
-  /** Aborts when the browser goes away. */
+  /** Aborts when the browser goes away, or once its reader may no longer read the logs. */
   readonly closed: AbortSignal;
 }
 
@@ -205,7 +205,8 @@ const READ_ENDS: Readonly<
  * It sends `live` (or `sleeping`, when every replica is scaled to zero) once
  * the Cloud accepts the read, then the lines, then ends `out`: after a
  * closing status, or with none when the stream dropped, which the browser
- * reads as a cue to reconnect. The browser leaving aborts the Cloud read.
+ * reads as a cue to reconnect. `closed` aborts the Cloud read, and ends `out`
+ * with no status.
  * Never throws.
  */
 export async function relayLogs(relay: LogRelay): Promise<void> {

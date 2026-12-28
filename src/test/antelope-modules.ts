@@ -6,22 +6,22 @@ export const TEST_MODULE_SOURCES = {
   dms: {
     type: "package",
     package: "@antelopejs/dms",
-    version: "~0.33.0",
+    version: "~0.34.0",
   },
   mongodb: {
     type: "package",
     package: "@antelopejs/mongodb",
-    version: "~1.10.0",
+    version: "~1.11.0",
   },
   postgres: {
     type: "package",
     package: "@antelopejs/postgres",
-    version: "~0.4.9",
+    version: "~0.5.0",
   },
   "event-store-database": {
     type: "package",
     package: "@antelopejs/event-store-database",
-    version: "~0.1.0",
+    version: "~0.2.0",
   },
   "auth-jwt": {
     type: "package",
@@ -31,16 +31,16 @@ export const TEST_MODULE_SOURCES = {
   api: {
     type: "package",
     package: "@antelopejs/api",
-    version: "~1.10.0",
+    version: "~1.11.1",
   },
   "file-storage-local": {
     type: "package",
     package: "@antelopejs/file-storage-local",
-    version: "^0.3.0",
+    version: "^0.4.0",
   },
   nodemailer: {
     type: "package",
     package: "@antelopejs/nodemailer",
-    version: "^0.1.0",
+    version: "^0.2.0",
   },
 } as const;

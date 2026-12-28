@@ -38,6 +38,11 @@ export function existingDraft(projectId: string): ProjectDraft {
 /** A planned project that the first apply creates. */
 export type NewProjectDraft = Extract<ProjectDraft, { kind: "new" }>;
 
+const stageCopySchema = z.object({ projectId: z.string(), stage: z.string() });
+
+/** A stage an apply copies from Production, in the project whose id is `projectId`. */
+export type StageCopy = z.infer<typeof stageCopySchema>;
+
 const appliedSchema = z.object({ at: z.date(), projectId: z.string() });
 
 /** When the plan was last applied, and the project it put online. */
@@ -84,6 +89,7 @@ const setupSchema = z.object({
   creationKey: z.string().nullable().default(null),
   repositoryNotVisible: unwritten(z.boolean(), false),
   failures: unwritten(z.array(failureSchema), []),
+  unfinishedCopies: unwritten(z.array(stageCopySchema), []),
 });
 
 /**
@@ -95,7 +101,8 @@ const setupSchema = z.object({
  * project, `null` until the first run asks for it and again once the plan or
  * the published project changes. `repositoryNotVisible` says the last apply
  * stopped because AntelopeJS Cloud cannot see the repository, until an apply
- * gets past it or the project changes.
+ * gets past it or the project changes. `unfinishedCopies` lists the stages
+ * an apply started to copy and has not seen get secrets of their own yet.
  */
 export type StoredSetup = z.infer<typeof setupSchema>;
 
@@ -131,6 +138,13 @@ export class SetupRow extends Table {
 
   @Field([{ step: "string", name: "string", status: "number", code: "string" }])
   declare failures: StoredFailure[];
+
+  @Field([{ projectId: "string", stage: "string" }])
+  declare unfinishedCopies: StageCopy[];
+}
+
+function isSameCopy(left: StageCopy, right: StageCopy): boolean {
+  return left.projectId === right.projectId && left.stage === right.stage;
 }
 
 /** Reads and writes the first-run setup of each tenant. */
@@ -240,6 +254,26 @@ export class SetupModel extends BasicDataModel(SetupRow, SETUPS_TABLE) {
         notOnPlan: [...notOnPlan],
         failures: [...failures],
       })
+      .run();
+  }
+
+  /** Whether an apply started this copy and has not seen it get secrets of its own. */
+  async isCopyUnfinished(tenantId: string, copy: StageCopy): Promise<boolean> {
+    const copies = (await this.read(tenantId))?.unfinishedCopies ?? [];
+    return copies.some((one) => isSameCopy(one, copy));
+  }
+
+  /** Records that an apply starts this copy, or that its secrets are its own. */
+  async markCopyUnfinished(
+    tenantId: string,
+    copy: StageCopy,
+    isUnfinished: boolean,
+  ): Promise<void> {
+    const copies = (await this.read(tenantId))?.unfinishedCopies ?? [];
+    const others = copies.filter((one) => !isSameCopy(one, copy));
+    await this.table
+      .get(tenantId)
+      .update({ unfinishedCopies: isUnfinished ? [...others, copy] : others })
       .run();
   }
 

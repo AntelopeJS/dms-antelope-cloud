@@ -15,6 +15,7 @@ import {
   RegisterPage,
 } from "@antelopejs/interface-dms/page";
 import { readCloud } from "../connection/cloud";
+import { readOwnerAccess, whileAllowed } from "../logs/access";
 import { relayLogs, startHealthRead } from "../logs/relay";
 import { navigationEntry } from "./navigation";
 import { queryText } from "./query";
@@ -48,6 +49,8 @@ export interface LogSources {
 }
 
 const HTTP_NOT_FOUND = 404;
+/** How often the access of the reader of an open log stream is checked. */
+const ACCESS_CHECK_MS = 15_000;
 const NO_SOURCES: LogSources = { environments: [] };
 
 function route(path: string): string {
@@ -112,6 +115,7 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
    * a `Last-Event-ID` header on its way here. A service the project does not
    * run answers 404 before any frame and before any Cloud log read. The
    * environment's health is read beside that check, and used once it passed.
+   * The open stream ends once its reader's session or owner role is gone.
    */
   @Get(LOGS_ROUTES.stream)
   async stream(
@@ -159,7 +163,11 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
       health,
       after: queryText(after),
       out,
-      closed: closed.signal,
+      closed: whileAllowed(
+        closed.signal,
+        () => readOwnerAccess(context),
+        ACCESS_CHECK_MS,
+      ),
     });
   }
 }

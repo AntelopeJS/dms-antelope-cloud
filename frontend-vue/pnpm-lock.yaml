@@ -17,7 +17,7 @@ importers:
     devDependencies:
       '@antelopejs/dms-eslint-plugin':
         specifier: ~0.0.7
-        version: 0.0.7(eslint@9.39.5)
+        version: 0.0.8(eslint@9.39.5)
       '@vitejs/plugin-vue':
         specifier: ^6.0.0
         version: 6.1.2(vite@7.3.7)(vue@3.5.48(typescript@5.9.3))
@@ -51,8 +51,8 @@ importers:
 
 packages:
 
-  '@antelopejs/dms-eslint-plugin@0.0.7':
-    resolution: {integrity: sha512-V1WBYz5finbRaOhsqa/ki6QjNW1qFxF5bDAU+fcp9q+pIs2biXQzi2NL21DT1JDxazT6/cZeAAZOkL+RANo/3Q==}
+  '@antelopejs/dms-eslint-plugin@0.0.8':
+    resolution: {integrity: sha512-tCdptEYE2Tr820OSymM2B8eh16Q5N4GnRExMfkNvgen4no4SKS4ZUL4fKcfV6vHE/ThtFqQTY4ymew+Oa5HKwA==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -270,10 +270,6 @@ packages:
     engines: {node: ^12.22.0 || ^14.17.0 || >=16.0.0}
     peerDependencies:
       eslint: ^6.0.0 || ^7.0.0 || >=8.0.0
-
-  '@eslint-community/regexpp@4.12.3':
-    resolution: {integrity: sha512-R76UKbvsqI68DJJVTVyqFKqU98CN4+B+acxNfEA2IFarSzP0SjtKf/3+fFiXzTyv5Fj3PxLkGHe2wnVWWMxobQ==}
-    engines: {node: ^12.0.0 || ^14.0.0 || >=16.0.0}
 
   '@eslint-community/regexpp@4.12.4':
     resolution: {integrity: sha512-1qH3WeISXHFS8P3QI0lntHlMrlfTh1OarxlRbPNDEkSCqoyXC3apBE7MDyRKOL8HpuW48aQtff30wvEFww/4ww==}
@@ -682,10 +678,6 @@ packages:
 
   brace-expansion@1.1.21:
     resolution: {integrity: sha512-9zeA+KLZNNzglF2TPKRQEDyx6Yby7daAkuy8MiPzpXPsYDWi/DRM8jmwUDxokQjYqBpv5DgPiwD4h4ZZSy1Ujw==}
-
-  brace-expansion@5.1.0:
-    resolution: {integrity: sha512-aa11Dv491GKnYqxaul3aRJ0szew7yMJMfZPnqD44NjGrZXoj62l41OEDDpdpC4eE2P88vBFfLuSyRhpG91NUvg==}
-    engines: {node: 20 || >=22}
 
   brace-expansion@5.1.6:
     resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
@@ -1465,7 +1457,7 @@ packages:
 
 snapshots:
 
-  '@antelopejs/dms-eslint-plugin@0.0.7(eslint@9.39.5)':
+  '@antelopejs/dms-eslint-plugin@0.0.8(eslint@9.39.5)':
     optionalDependencies:
       eslint: 9.39.5
 
@@ -1592,8 +1584,6 @@ snapshots:
     dependencies:
       eslint: 9.39.5
       eslint-visitor-keys: 3.4.3
-
-  '@eslint-community/regexpp@4.12.3': {}
 
   '@eslint-community/regexpp@4.12.4': {}
 
@@ -1997,10 +1987,6 @@ snapshots:
       balanced-match: 1.0.2
       concat-map: 0.0.1
 
-  brace-expansion@5.1.0:
-    dependencies:
-      balanced-match: 4.0.4
-
   brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
@@ -2143,7 +2129,7 @@ snapshots:
   eslint@9.39.5:
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@9.39.5)
-      '@eslint-community/regexpp': 4.12.3
+      '@eslint-community/regexpp': 4.12.4
       '@eslint/config-array': 0.21.2
       '@eslint/config-helpers': 0.4.2
       '@eslint/core': 0.17.0
@@ -2375,7 +2361,7 @@ snapshots:
 
   minimatch@10.2.6:
     dependencies:
-      brace-expansion: 5.1.0
+      brace-expansion: 5.1.6
 
   minimatch@11.0.27:
     dependencies:

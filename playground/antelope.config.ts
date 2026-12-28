@@ -64,7 +64,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/mongodb",
-        version: "~1.10.0",
+        version: "~1.11.0",
       },
       config: {
         url:
@@ -81,7 +81,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/event-store-database",
-        version: "~0.1.0",
+        version: "~0.2.0",
       },
     },
     "auth-jwt": {
@@ -96,7 +96,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/api",
-        version: "~1.10.0",
+        version: "~1.11.1",
       },
       config: {
         servers: [{ protocol: "http", port: Number(process.env.PORT ?? 5010) }],
@@ -108,7 +108,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/file-storage-local",
-        version: "^0.3.0",
+        version: "^0.4.0",
       },
       config: {
         storagePath: resolve(__dirname, ".antelope/file-storage"),
@@ -120,7 +120,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/nodemailer",
-        version: "^0.1.0",
+        version: "^0.2.0",
       },
       config: {
         host: process.env.SMTP_HOST ?? "127.0.0.1",

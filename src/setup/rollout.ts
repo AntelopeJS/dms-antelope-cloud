@@ -8,7 +8,11 @@ import {
   type CloudRefusals,
   refuseCloud,
 } from "../connection/refusals";
-import { COPY_REFUSALS, createEnvironment } from "../environments/copy";
+import {
+  COPY_REFUSALS,
+  createEnvironment,
+  finishCopy,
+} from "../environments/copy";
 import { defaultBranch } from "../environments/pipeline";
 import { convergeEnvironment } from "./converge";
 import type { RolloutItem } from "./items";
@@ -19,7 +23,7 @@ import {
   readEnvironmentLacks,
   readExpected,
 } from "./lacks";
-import type { ExtraStage, ProjectDraft } from "./store";
+import { type ExtraStage, type ProjectDraft, setups } from "./store";
 
 export type { RolloutItem, StorageItem } from "./items";
 
@@ -33,6 +37,12 @@ const STAGE_REFUSALS: CloudRefusals = {
 
 type StageOutcome = Extract<RolloutItem, { step: "environment" }>["outcome"];
 
+/**
+ * Creates the stage `name`, or takes the one `existing` lists. A copy is
+ * recorded before it is asked for, until its secrets are its own: one an
+ * earlier apply left with the secrets of Production, because its answer was
+ * lost or the server stopped, gets its own here.
+ */
 async function applyStage(
   connection: ActiveConnection,
   projectId: string,
@@ -40,8 +50,23 @@ async function applyStage(
   existing: readonly EnvironmentDetail[],
   cloneFrom: string | null,
 ): Promise<StageOutcome> {
-  if (existing.some((environment) => environment.name === name)) {
+  const tenantId = connection._id;
+  const copy = { projectId, stage: name };
+  const wasUnfinished = await setups().isCopyUnfinished(tenantId, copy);
+  const found = existing.find((environment) => environment.name === name);
+  if (found) {
+    if (wasUnfinished) {
+      await callOrRefuse(
+        connection,
+        (api) => finishCopy(api, projectId, found.id),
+        STAGE_REFUSALS,
+      );
+      await setups().markCopyUnfinished(tenantId, copy, false);
+    }
     return "existing";
+  }
+  if (cloneFrom !== null) {
+    await setups().markCopyUnfinished(tenantId, copy, true);
   }
   const created = await callCloud(connection, (api) =>
     createEnvironment(api, projectId, {
@@ -50,6 +75,11 @@ async function applyStage(
       cloneFrom,
     }),
   );
+  const createdNothing =
+    created.kind === "refused" && !COPY_REFUSALS.has(created.code);
+  if (created.kind === "ok" || (createdNothing && !wasUnfinished)) {
+    await setups().markCopyUnfinished(tenantId, copy, false);
+  }
   if (created.kind === "ok") return "created";
   if (created.kind === "refused" && created.code === ENVIRONMENT_LIMIT) {
     return "not_on_plan";
