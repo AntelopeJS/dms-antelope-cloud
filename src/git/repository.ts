@@ -233,18 +233,22 @@ export async function readOrigin(
   return url === null ? { kind: "missing" } : listOrigin(path, url, refs);
 }
 
+/** How long a page waits for a listing of origin, counted from its start. */
+const PAGE_WAIT_MS = 10_000;
+
 type OriginEntry = {
   readonly url: string;
   readonly listedAt: number;
   readonly state: Promise<OriginState>;
+  answeredAt?: number;
 };
 
 /**
- * What origin listed for each repository, kept for `maxAgeMs` so that pages
- * read every few seconds do not ask origin over the network each time. An
- * entry answers for the origin URL it was listed from only, and reads that
- * come while a listing runs share it. A listing origin did not answer is
- * dropped once it ends.
+ * What origin listed for each repository, kept for `maxAgeMs` after origin
+ * answered so that pages read every few seconds do not ask origin over the
+ * network each time. An entry answers for the origin URL it was listed from
+ * only, and reads that come while a listing runs share it, whatever its age.
+ * A listing origin did not answer is dropped once it ends.
  */
 export class OriginCache {
   private readonly entries = new Map<string, OriginEntry>();
@@ -254,17 +258,37 @@ export class OriginCache {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** What origin at `url` listed for the repository at `path` within `maxAgeMs`, else what `list` answers now. */
+  /**
+   * What origin at `url` answered for the repository at `path` within
+   * `maxAgeMs`, or the listing that still runs, else what `list` answers now.
+   * Once the listing has run for 10 s, it answers that origin did not answer,
+   * and the listing goes on for the next read.
+   */
   read(
     path: string,
     url: string,
     list: () => Promise<OriginState>,
   ): Promise<OriginState> {
     const entry = this.entries.get(path);
-    if (entry?.url === url && this.now() - entry.listedAt < this.maxAgeMs) {
-      return entry.state;
-    }
-    return this.refresh(path, url, list);
+    const { listedAt, state } =
+      entry?.url === url &&
+      (entry.answeredAt === undefined ||
+        this.now() - entry.answeredAt < this.maxAgeMs)
+        ? entry
+        : { listedAt: this.now(), state: this.refresh(path, url, list) };
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<OriginState>((answer) => {
+      timer = setTimeout(
+        answer,
+        Math.max(0, listedAt + PAGE_WAIT_MS - this.now()),
+        {
+          kind: "unreachable",
+          url: redactCredentials(url),
+          reason: `the page waited ${PAGE_WAIT_MS / 1_000} s`,
+        },
+      );
+    });
+    return Promise.race([state, late]).finally(() => clearTimeout(timer));
   }
 
   /** What `list` answers now, kept as the repository's latest listing when origin answers. */
@@ -274,13 +298,14 @@ export class OriginCache {
     list: () => Promise<OriginState>,
   ): Promise<OriginState> {
     const state = list();
-    const entry = { url, listedAt: this.now(), state };
+    const entry: OriginEntry = { url, listedAt: this.now(), state };
     this.entries.set(path, entry);
     const drop = (): void => {
       if (this.entries.get(path) === entry) this.forget(path);
     };
     void state.then(({ kind }) => {
       if (kind === "unreachable") drop();
+      else entry.answeredAt = this.now();
     }, drop);
     return state;
   }
