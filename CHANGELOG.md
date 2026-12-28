@@ -1,5 +1,73 @@
 # Changelog
 
+## v0.9.0
+
+[compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.8.0...v0.9.0)
+
+### 🚀 Enhancements
+
+- Move to dms 0.34, with the corrections of the review ([#218](https://github.com/AntelopeJS/dms-antelope-cloud/pull/218))
+
+### 🔥 Performance
+
+- **ci:** Stop waiting a second per sign-in in the backend tests ([#183](https://github.com/AntelopeJS/dms-antelope-cloud/pull/183))
+- **ci:** Run every e2e journey in four shards cut by recorded time ([#185](https://github.com/AntelopeJS/dms-antelope-cloud/pull/185))
+- **logs:** Open a log stream sooner ([#187](https://github.com/AntelopeJS/dms-antelope-cloud/pull/187))
+- **deployments:** Stop paging once the opened deployment is found ([#188](https://github.com/AntelopeJS/dms-antelope-cloud/pull/188))
+- **deployments:** Read one page per publish-steps poll ([#191](https://github.com/AntelopeJS/dms-antelope-cloud/pull/191))
+- **setup:** Read a project once to plan its environments ([#194](https://github.com/AntelopeJS/dms-antelope-cloud/pull/194))
+- **resources:** Read only the project and the plan for the publish note ([#195](https://github.com/AntelopeJS/dms-antelope-cloud/pull/195))
+- **deployments:** Read a deployment beside its services' histories ([#196](https://github.com/AntelopeJS/dms-antelope-cloud/pull/196))
+- **variables:** Open the Add and Remove dialogs on two requests ([#198](https://github.com/AntelopeJS/dms-antelope-cloud/pull/198))
+- **environments:** Rest while the browser tab is hidden ([#199](https://github.com/AntelopeJS/dms-antelope-cloud/pull/199))
+- **setup:** Read the project beside what its environments lack ([#203](https://github.com/AntelopeJS/dms-antelope-cloud/pull/203))
+- **publishing:** Stop reading the Cloud steps in a hidden tab ([#200](https://github.com/AntelopeJS/dms-antelope-cloud/pull/200))
+- **publishing:** Poll the publish chip without the environments ([#202](https://github.com/AntelopeJS/dms-antelope-cloud/pull/202))
+- **environments:** Take the app's volume from the settings already read ([#201](https://github.com/AntelopeJS/dms-antelope-cloud/pull/201))
+- **deployments:** Read the history beside the environments ([#205](https://github.com/AntelopeJS/dms-antelope-cloud/pull/205))
+- **variables:** Load the project config beside the AntelopeJS Cloud reads ([#206](https://github.com/AntelopeJS/dms-antelope-cloud/pull/206))
+- **setup:** Load the project config beside the AntelopeJS Cloud reads ([#207](https://github.com/AntelopeJS/dms-antelope-cloud/pull/207))
+- **versions:** Stop reading the commits no version page shows ([#192](https://github.com/AntelopeJS/dms-antelope-cloud/pull/192))
+- **logs:** Close the log stream of a tab hidden for 5 minutes ([#204](https://github.com/AntelopeJS/dms-antelope-cloud/pull/204))
+- **deployments:** Share one read between the table's four lists ([#193](https://github.com/AntelopeJS/dms-antelope-cloud/pull/193))
+- **environments:** Read the settings of the services beside their databases ([#214](https://github.com/AntelopeJS/dms-antelope-cloud/pull/214))
+- **environments:** Stop the table rereading while the sign-in is refused ([#213](https://github.com/AntelopeJS/dms-antelope-cloud/pull/213))
+- **pages:** Share one read between the blocks of Resources, Variables and setup ([#215](https://github.com/AntelopeJS/dms-antelope-cloud/pull/215))
+- **git:** Stop a page waiting past 10 s for a hanging origin ([#216](https://github.com/AntelopeJS/dms-antelope-cloud/pull/216))
+
+### 🩹 Fixes
+
+- Correct 43 defects found in a review of the module ([#184](https://github.com/AntelopeJS/dms-antelope-cloud/pull/184))
+- Keep sessions, setup plans and shared secrets through concurrent runs ([#186](https://github.com/AntelopeJS/dms-antelope-cloud/pull/186))
+- **deployments:** Apply the mode of each filter the table sends ([#208](https://github.com/AntelopeJS/dms-antelope-cloud/pull/208))
+- **resources:** Say AntelopeJS Cloud refused an apply or a rollback ([#209](https://github.com/AntelopeJS/dms-antelope-cloud/pull/209))
+- **setup:** Leave no half-written secret and no silently skipped first build ([#210](https://github.com/AntelopeJS/dms-antelope-cloud/pull/210))
+- **pages:** Show a new environment at once, and give true advice and time left ([#211](https://github.com/AntelopeJS/dms-antelope-cloud/pull/211))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#182](https://github.com/AntelopeJS/dms-antelope-cloud/pull/182))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/core to v1.27.1 ([#181](https://github.com/AntelopeJS/dms-antelope-cloud/pull/181))
+- **deps:** Update non-major dependencies ([#190](https://github.com/AntelopeJS/dms-antelope-cloud/pull/190))
+- **deps:** Update dependency @antelopejs/interface-api to v0.4.2 ([#189](https://github.com/AntelopeJS/dms-antelope-cloud/pull/189))
+- **deps:** Update pnpm to v10.34.10 ([#197](https://github.com/AntelopeJS/dms-antelope-cloud/pull/197))
+
+### ✅ Tests
+
+- **mock:** Give a pushed commit's deployment its environment's id and branch ([#212](https://github.com/AntelopeJS/dms-antelope-cloud/pull/212))
+- Purge duplicate tests, clock waits and a leak between tests ([#217](https://github.com/AntelopeJS/dms-antelope-cloud/pull/217))
+
+#### ⚠️ Breaking Changes
+
+- Move to dms 0.34, with the corrections of the review ([#218](https://github.com/AntelopeJS/dms-antelope-cloud/pull/218))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.8.0
 
 [compare changes](https://github.com/AntelopeJS/dms-antelope-cloud/compare/v0.7.1...v0.8.0)
