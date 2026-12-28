@@ -24,6 +24,7 @@ import {
   type Deployment,
   deployEnvironment,
   ORIGIN_UNREACHABLE,
+  REPOSITORY_UNREADABLE,
 } from "./deploy";
 import {
   type Expected,
@@ -50,8 +51,11 @@ const FILLING_STEPS: readonly StepName[] = [
 ];
 
 function deployItemOf(name: string, deployment: Deployment): RolloutItem {
-  if (deployment.kind === ORIGIN_UNREACHABLE) {
-    const code = ORIGIN_UNREACHABLE;
+  if (
+    deployment.kind === ORIGIN_UNREACHABLE ||
+    deployment.kind === REPOSITORY_UNREADABLE
+  ) {
+    const code = deployment.kind;
     return { step: "deploy", name, outcome: "failed", status: null, code };
   }
   return deployment.kind === "started"

@@ -113,11 +113,27 @@ function inSendOrder(values: readonly Sent[]): Sent[] {
   );
 }
 
+/** Asks AntelopeJS Cloud to remove a value, and says whether it answered: a refusal is an answer. */
+async function isRemovalAnswered(
+  api: CloudApi,
+  at: { readonly projectId: string; readonly environmentId: string },
+  { planned: { serviceId, key } }: Sent,
+): Promise<boolean> {
+  try {
+    await api.deleteVariable(at.projectId, at.environmentId, serviceId, key);
+    return true;
+  } catch (error) {
+    return error instanceof CloudApiError && error.status < HTTP_SERVER_ERROR;
+  }
+}
+
 /**
  * Takes back the members of a shared secret this run wrote, once another
  * member of it was refused: a half-written group would leave two services
- * with values nobody can match. A removal AntelopeJS Cloud refuses in turn
- * is left for the person, who sees both rows.
+ * with values nobody can match. Every member is asked for, and one whose
+ * removal got no usable answer is asked for once more. A removal AntelopeJS
+ * Cloud refuses, or does not answer twice, is left for the person, who sees
+ * both rows.
  */
 async function takeBack(
   api: CloudApi,
@@ -128,12 +144,8 @@ async function takeBack(
   const group = groupOf(refused);
   if (group === null) return;
   for (const one of written.filter((sent) => groupOf(sent) === group)) {
-    const { serviceId, key } = one.planned;
-    try {
-      await api.deleteVariable(at.projectId, at.environmentId, serviceId, key);
-    } catch (error) {
-      if (!(error instanceof CloudApiError)) throw error;
-    }
+    const isAnswered = await isRemovalAnswered(api, at, one);
+    if (!isAnswered) await isRemovalAnswered(api, at, one);
   }
 }
 

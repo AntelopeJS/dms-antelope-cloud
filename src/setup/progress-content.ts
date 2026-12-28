@@ -12,6 +12,7 @@ import {
   deployText,
   LINKED_SERVICES_NOT_DEPLOYED,
   ORIGIN_UNREACHABLE,
+  REPOSITORY_UNREADABLE,
 } from "./deploy";
 import type { EnvironmentLack } from "./lacks";
 import { lacksText, sourceText } from "./lacks-text";
@@ -50,7 +51,8 @@ const STEP_ACTIONS: ReadonlyMap<string, string> = new Map([
  * A step AntelopeJS Cloud did not accept, with the status and the error code
  * it answered, and the ceiling of the workspace's plan it named for a volume.
  * A first build refused while the databases it links to are not delivered
- * yet says so, and when to apply again, as does one origin did not answer for.
+ * yet says so, and when to apply again, as does one origin did not answer for
+ * and one git could not read the repository for.
  */
 export function failureText({
   step,
@@ -63,6 +65,9 @@ export function failureText({
   }
   if (code === ORIGIN_UNREACHABLE) {
     return `${environmentLabel(name)}: origin did not answer, so its first build could not start. Apply the plan again once it answers.`;
+  }
+  if (code === REPOSITORY_UNREADABLE) {
+    return `${environmentLabel(name)}: git could not read the repository this DMS publishes, so its first build could not start. Apply the plan again once git can read it.`;
   }
   const action = STEP_ACTIONS.get(step) ?? step;
   const ceiling = step === "storage" ? volumeRefusalText(code) : null;

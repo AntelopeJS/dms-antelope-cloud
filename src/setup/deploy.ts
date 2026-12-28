@@ -25,6 +25,11 @@ export const LINKED_SERVICES_NOT_DEPLOYED =
 /** The code a first build is recorded as failed with when origin does not answer. */
 export const ORIGIN_UNREACHABLE = "origin_unreachable";
 
+/** The code a first build is recorded as failed with when git cannot read the repository this DMS publishes. */
+export const REPOSITORY_UNREADABLE = "repository_unreadable";
+
+type Unread = typeof ORIGIN_UNREACHABLE | typeof REPOSITORY_UNREADABLE;
+
 /**
  * What the apply asks AntelopeJS Cloud to build for an environment whose
  * services it never deployed: the commit that `branch` holds on origin, and
@@ -41,23 +46,29 @@ export interface EnvironmentDeploy extends PlannedDeploy {
   readonly environment: string;
 }
 
+/** What a branch holds on origin, or the code of the failure that hides it. */
+type BranchTip =
+  | { readonly kind: "held"; readonly deploy: PlannedDeploy }
+  | { readonly kind: Unread };
+
 /**
  * What `branch` holds on the origin of the repository this DMS publishes:
  * `null` when origin holds no such branch, as before a first publish, which
- * then deploys it, and `unreachable` when origin does not answer.
+ * then deploys it.
  */
 async function readBranchTip(
   branch: string,
   origin: OriginRead,
-): Promise<PlannedDeploy | "unreachable" | null> {
+): Promise<BranchTip | null> {
   const read = await readRepository(cloudSettings().repositoryPath, origin);
-  if (read.kind !== "read") return null;
+  if (read.kind !== "read") return { kind: REPOSITORY_UNREADABLE };
   const { origin: state, releases } = read.snapshot;
-  if (state.kind === "unreachable") return "unreachable";
+  if (state.kind === "unreachable") return { kind: ORIGIN_UNREACHABLE };
   const commit = originObject(state, branchRef(branch));
   if (commit === undefined) return null;
   const release = releases.find((one) => one.commit === commit);
-  return { branch, commit, version: release ? `v${release.number}` : null };
+  const version = release ? `v${release.number}` : null;
+  return { kind: "held", deploy: { branch, commit, version } };
 }
 
 /** What the plan says of the deployment it asks AntelopeJS Cloud for. */
@@ -78,19 +89,21 @@ export async function plannedDeploy(
   );
   if (reading.branch === null || !(reading.undeployed || creates)) return null;
   const tip = await readBranchTip(reading.branch, origin);
-  return tip === "unreachable" ? null : tip;
+  return tip?.kind === "held" ? tip.deploy : null;
 }
 
 /**
  * What asking AntelopeJS Cloud to build an environment came to: it was asked
  * for `commit` (`started`), had been built already (`existing`), still lacks
- * what it needs to start (`not_ready`), or was not asked because origin does
- * not say what its branch holds (`origin_unreachable`).
+ * what it needs to start (`not_ready`), or was not asked because the commit
+ * its branch holds is not known: origin does not answer
+ * (`origin_unreachable`), or git cannot read the repository
+ * (`repository_unreadable`).
  */
 export type Deployment =
   | ({ readonly kind: "started" } & PlannedDeploy)
   | {
-      readonly kind: "existing" | "not_ready" | typeof ORIGIN_UNREACHABLE;
+      readonly kind: "existing" | "not_ready" | Unread;
     };
 
 /**
@@ -118,12 +131,11 @@ export async function deployEnvironment(
   );
   if (!reading.undeployed) return { kind: "existing" };
   if (reading.branch === null) return null;
-  const target = await readBranchTip(reading.branch, "fresh");
-  if (target === null) return null;
-  if (target === "unreachable") return { kind: ORIGIN_UNREACHABLE };
+  const tip = await readBranchTip(reading.branch, "fresh");
+  if (tip?.kind !== "held") return tip;
   if (blocking(reading.lacks).length > 0) return { kind: "not_ready" };
   await api.environments.promote(projectId, environmentId, {
-    commit: target.commit,
+    commit: tip.deploy.commit,
   });
-  return { kind: "started", ...target };
+  return { kind: "started", ...tip.deploy };
 }
