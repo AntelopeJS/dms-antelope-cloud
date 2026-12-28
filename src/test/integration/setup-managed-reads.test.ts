@@ -6,11 +6,14 @@ import {
   DEVELOPMENT_ENVIRONMENT,
   EMPTY_PRODUCTION,
   lacksOnThePlan,
+  OVERRIDES,
   removeVariable,
+  STARTER_MODULES,
   steps,
   withEmptyProduction,
 } from "../helpers/managed-production";
 import { postTo } from "../helpers/pages";
+import { holdConfigLoads } from "../helpers/project";
 import { PUBLISH_REQUEST, requestPublish } from "../helpers/publishing";
 import type { MockCloud } from "../mock-cloud";
 import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
@@ -97,6 +100,27 @@ describe("Reads of a managed project whose environments the plan filled", () => 
     assert.equal(value.refusal?.code, "environment_incomplete");
     assert.equal(lists, 2);
     assert.equal(projects, 1);
+  });
+});
+
+describe("Reads of the setup steps while the project's config loads", () => {
+  const cloud = withEmptyProduction();
+
+  it("lists the environments while the project's config loads, and loads it once for the steps", async () => {
+    const loads = await holdConfigLoads(STARTER_MODULES, OVERRIDES);
+
+    const reading = steps();
+    const [listed, started] = await eventually(
+      async () => [
+        cloud().requests.includes(READ_OF_ENVIRONMENTS),
+        await loads.started(),
+      ],
+      ([asked, count]) => asked === true && count === 1,
+    );
+    await loads.release();
+    await reading;
+
+    assert.deepEqual([listed, started, await loads.started()], [true, 1, 1]);
   });
 });
 
