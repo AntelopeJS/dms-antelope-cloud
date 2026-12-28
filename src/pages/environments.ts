@@ -210,7 +210,7 @@ const NEW_ENVIRONMENT: PageHeaderButton = {
 @RegisterPage()
 export class EnvironmentsPage extends PageController(
   "environments",
-  navigationEntry("environments"),
+  { ...navigationEntry("environments"), live: {} },
   DefaultLayout({ headerActions: [NEW_ENVIRONMENT] }),
 ) {
   static banner = Banner({

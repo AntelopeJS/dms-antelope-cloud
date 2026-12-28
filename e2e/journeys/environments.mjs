@@ -13,6 +13,7 @@ import {
   connectThroughApi,
   mock,
   mockRequests,
+  moduleRoute,
   ownerTab,
   repository,
   signIn,
@@ -23,8 +24,28 @@ import {
 
 const PROMOTION_REQUEST = `POST /api/cloud/projects/${PROJECT}/environments/env-production/promotion`;
 const FOLLOWED_DEPLOYMENT_TIMEOUT_MS = 15_000;
+/** Long enough for an event of the project to reach the page, which takes milliseconds. */
+const EVENT_ARRIVAL_MS = 1_000;
 /** The menu of a table row's actions that do not show inline, such as Delete. */
 const ROW_ACTIONS = /^(Row actions|Actions for .+)$/;
+
+/**
+ * Tells the page its browser tab went behind another one or came back, which
+ * Playwright's pages never do by themselves.
+ *
+ * @param {import("@playwright/test").Page} page The page
+ * @param {DocumentVisibilityState} state What the page sees
+ * @returns {Promise<void>}
+ */
+function setVisibility(page, state) {
+  return page.evaluate((value) => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+}
 
 /** @type {Journey[]} */
 export const journeys = [
@@ -158,6 +179,28 @@ export const journeys = [
         await expect(dialog).toBeHidden();
         await expect(environmentRow(page, "env/qa")).toContainText("Qa");
       });
+
+      await step(
+        ctx,
+        "in a hidden browser tab, the page does not read the environments when one is created, and reads them once when the tab shows again",
+        async () => {
+          await setVisibility(page, "hidden");
+          /** @type {string[]} */
+          const reads = [];
+          page.on("request", (request) => {
+            const { pathname } = new URL(request.url());
+            if (pathname.endsWith("/environments/rows")) reads.push(pathname);
+          });
+          await moduleRoute(ctx, "POST", "environments/create", {
+            name: "beta",
+          });
+          await page.waitForTimeout(EVENT_ARRIVAL_MS);
+          expect(reads).toHaveLength(0);
+          await setVisibility(page, "visible");
+          await expect(environmentRow(page, "env/beta")).toBeVisible();
+          expect(reads).toHaveLength(1);
+        },
+      );
 
       await step(
         ctx,
