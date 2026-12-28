@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { eventually } from "../helpers/connection";
 import {
   APP,
   apply,
@@ -6,6 +7,7 @@ import {
   EMPTY_PRODUCTION,
   lacksOnThePlan,
   removeVariable,
+  steps,
   withEmptyProduction,
 } from "../helpers/managed-production";
 import { postTo } from "../helpers/pages";
@@ -15,6 +17,7 @@ import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
 
 const READ_OF_PROJECT = `GET /api/cloud/projects/${PROJECT}`;
 const READ_OF_ENVIRONMENTS = `${READ_OF_PROJECT}/environments`;
+const READ_OF_LINK = `${READ_OF_PROJECT}/repository`;
 const TO_PRODUCTION = { ...PUBLISH_REQUEST, environment: "production" };
 const STAGES = ["preview", "staging"].map((name) => ({
   ...EMPTY_PRODUCTION,
@@ -82,6 +85,23 @@ describe("Reads of a managed project whose environments the plan filled", () => 
 
 describe("Reads of a managed project AntelopeJS Cloud answers in part", () => {
   const cloud = withEmptyProduction();
+
+  it("reads the project and its repository link at the same time, before AntelopeJS Cloud answers either", async () => {
+    const together = [READ_OF_PROJECT, READ_OF_LINK];
+    const release = cloud().holdAnswers((request) =>
+      together.includes(request),
+    );
+
+    const reading = steps();
+    const beforeAnswer = await eventually(
+      async () => [...cloud().requests],
+      (requests) => together.every((one) => requests.includes(one)),
+    );
+    release();
+    await reading;
+
+    assert.deepEqual([...beforeAnswer].sort(), together);
+  });
 
   it("plans a Production that does not exist without the read of the project", async () => {
     cloud().setEnvironments(PROJECT, [DEVELOPMENT_ENVIRONMENT]);

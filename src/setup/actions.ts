@@ -357,16 +357,20 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
     readProjectConfig(),
     readDashboardBuild(),
   ]);
+  const [projectFacts, cloudFacts] = await Promise.all([
+    resolveProject(stored, setup),
+    readCloudFacts(stored, setup, repository),
+  ]);
   const facts: SetupFacts = {
     connection: toView(stored, new Date()),
-    ...(await resolveProject(stored, setup)),
+    ...projectFacts,
     repository,
     appliedTo: setup?.applied?.projectId ?? null,
     address: appAddressOf(config),
     dashboard,
     storage: appStorageOf(config),
     failed: (setup?.failures.length ?? 0) > 0,
-    ...(await readCloudFacts(stored, setup, repository)),
+    ...cloudFacts,
   };
   return { facts, setup, steps: setupSteps(facts) };
 }

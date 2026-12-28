@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { signIn, withMockCloud } from "../helpers/connection";
+import { eventually, signIn, withMockCloud } from "../helpers/connection";
 import {
   apply,
   bannerSchema,
@@ -26,6 +26,8 @@ import type { MockCloud } from "../mock-cloud";
 import { openAddress } from "../mock-cloud-services";
 
 const PROJECT = "prj-acme-blog";
+const READ_OF_PROJECT = `GET /api/cloud/projects/${PROJECT}`;
+const READ_OF_ENVIRONMENTS = `${READ_OF_PROJECT}/environments`;
 const STAGES = ["production", "staging"] as const;
 
 async function planNewProject(): Promise<void> {
@@ -116,6 +118,28 @@ describe("First-run setup of a project it creates, from a DMS signed in to Antel
     assert.deepEqual(filled, ["Done", "Done", "Done", "Done", "Done", "Done"]);
     assert.deepEqual(lacking, [["Staging · MongoDB 8.0", "To create"]]);
     assert.notDeepEqual(await steps(), filled);
+  });
+
+  it("lists the environments while AntelopeJS Cloud still answers for the project", async () => {
+    await apply();
+    const together = [READ_OF_PROJECT, READ_OF_ENVIRONMENTS];
+    const earlier = cloud().requests.length;
+    const release = cloud().holdAnswers(
+      (request) => request === READ_OF_PROJECT,
+    );
+
+    const reading = steps();
+    const beforeAnswer = await eventually(
+      async () => cloud().requests.slice(earlier),
+      (requests) => together.every((one) => requests.includes(one)),
+    );
+    release();
+
+    assert.deepEqual(await reading, Array(6).fill("Done"));
+    assert.deepEqual(
+      together.filter((one) => !beforeAnswer.includes(one)),
+      [],
+    );
   });
 
   it("says on its last step that applying publishes no version, and where one is published", async () => {
