@@ -4,7 +4,8 @@ import { dropReadsInFlight } from "./shared-reads";
 /** The realtime topic the Connection page's blocks read their routes again on. */
 export const CONNECTION_TOPIC = "antelope-cloud.connection";
 
-const PROJECT_TOPIC = "antelope-cloud.project";
+/** The realtime topic of the project itself, its environments and its setup. */
+export const PROJECT_TOPIC = "antelope-cloud.project";
 
 /** The topics a page about the project follows: its connection and the project itself. */
 export const PROJECT_TOPICS = [CONNECTION_TOPIC, PROJECT_TOPIC];

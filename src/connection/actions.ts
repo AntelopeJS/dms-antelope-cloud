@@ -128,6 +128,7 @@ export async function chooseProject(
   await model.setProject(tenantId, project.value.id);
   await planChosenProject(tenantId, project.value.id);
   await announce(tenantId);
+  await announceProject(tenantId);
 }
 
 /**
