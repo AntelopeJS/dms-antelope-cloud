@@ -200,41 +200,44 @@ describe("Environments page refusals", () => {
     });
   }
 
-  for (const [status, code, text] of [
-    [
-      409,
-      "cloud.errors.promotion.commit_not_found",
-      "The repository no longer has this commit, so AntelopeJS Cloud cannot build it.",
-    ],
-    [
-      400,
-      "cloud.errors.promotion.invalid",
-      "AntelopeJS Cloud could not read this promotion.",
-    ],
-    [
-      409,
-      "cloud.errors.deploy.linked_services_not_deployed",
-      "AntelopeJS Cloud is still putting the databases of the next environment in place, so it cannot deploy there yet. Promote again in a minute or two.",
-    ],
-  ] as const) {
-    it(`says why AntelopeJS Cloud refused a promotion with ${code}`, async () => {
-      await linked(cloud());
-      await cloud().close();
-      const environments = [
-        environment("staging", { serving: deployed(5, STAGING_COMMIT) }),
-        environment("production", { isProtected: true, branch: null }),
-      ];
-      const standIn = createServer((request, response) => {
-        const listing = request.method === "GET";
-        response.writeHead(listing ? 200 : status, {
-          "content-type": "application/json",
-        });
-        response.end(JSON.stringify(listing ? { environments } : code));
+  it("says why AntelopeJS Cloud refused a promotion, by the code of the refusal", async () => {
+    const refusals = [
+      [
+        409,
+        "cloud.errors.promotion.commit_not_found",
+        "The repository no longer has this commit, so AntelopeJS Cloud cannot build it.",
+      ],
+      [
+        400,
+        "cloud.errors.promotion.invalid",
+        "AntelopeJS Cloud could not read this promotion.",
+      ],
+      [
+        409,
+        "cloud.errors.deploy.linked_services_not_deployed",
+        "AntelopeJS Cloud is still putting the databases of the next environment in place, so it cannot deploy there yet. Promote again in a minute or two.",
+      ],
+    ] as const;
+    let refused: readonly [number, string, string] = refusals[0];
+    await linked(cloud());
+    await cloud().close();
+    const environments = [
+      environment("staging", { serving: deployed(5, STAGING_COMMIT) }),
+      environment("production", { isProtected: true, branch: null }),
+    ];
+    const standIn = createServer((request, response) => {
+      const listing = request.method === "GET";
+      response.writeHead(listing ? 200 : refused[0], {
+        "content-type": "application/json",
       });
-      await new Promise<void>((resolve) =>
-        standIn.listen(MOCK_CLOUD_PORT, "127.0.0.1", resolve),
-      );
-      try {
+      response.end(JSON.stringify(listing ? { environments } : refused[1]));
+    });
+    await new Promise<void>((resolve) =>
+      standIn.listen(MOCK_CLOUD_PORT, "127.0.0.1", resolve),
+    );
+    try {
+      for (refused of refusals) {
+        const [status, code, text] = refused;
         const response = await postTo(
           "environments",
           "/promote?environment=env-staging",
@@ -242,14 +245,14 @@ describe("Environments page refusals", () => {
         const { message } = refusalSchema.parse(await response.json());
 
         assert.deepEqual(
-          [response.status, englishText(message)],
-          [status, text],
+          [code, response.status, englishText(message)],
+          [code, status, text],
         );
-      } finally {
-        await new Promise((resolve) => standIn.close(resolve));
       }
-    });
-  }
+    } finally {
+      await new Promise((resolve) => standIn.close(resolve));
+    }
+  });
 
   it("leaves a protected environment in place after refusing its deletion", async () => {
     await linked(cloud());

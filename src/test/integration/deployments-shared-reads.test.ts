@@ -39,6 +39,7 @@ const VARIABLE = { serviceId: "svc-production-web", key: "ADDED", value: "1" };
 
 const OTHER_TENANT = "antelope-cloud-shared-reads";
 const OTHER_PROJECT = "prj-other";
+const OTHER_HISTORY = `GET /api/cloud/projects/${OTHER_PROJECT}/deployments`;
 const OTHER_INTERVAL_S = 0.01;
 
 const connectedSchema = z.object({ connected: z.boolean() });
@@ -276,7 +277,7 @@ describe("Deployments list read by two workspaces at once", () => {
 
     const reads = Promise.all([idsFor(owner), idsFor(other)]);
     await reaches(cloud(), HISTORY, 1);
-    await sleep(ARRIVAL_MS);
+    await reaches(cloud(), OTHER_HISTORY, 1);
     release();
     const [own, others] = await reads;
 

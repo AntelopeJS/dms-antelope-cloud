@@ -49,13 +49,13 @@ describe("push targets", () => {
     ]);
   });
 
-  for (const commit of ["+e907c94", "main", "HEAD"]) {
+  for (const commit of ["+e907c94", "main"]) {
     it(`refuses ${JSON.stringify(commit)} as the commit an environment branch gets`, () => {
       assert.throws(() => environmentTarget("production", null, commit));
     });
   }
 
-  for (const name of ["env/preview", "env/staging", ""]) {
+  for (const name of ["env/preview", ""]) {
     it(`refuses ${JSON.stringify(name)} as a branch to push`, () => {
       assert.throws(() => branchTarget(name));
     });

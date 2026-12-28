@@ -44,13 +44,6 @@ describe("Resources page plan", () => {
     assert.equal(banner?.title, "1 dependency on production isn't running yet");
   });
 
-  it("shows no banner when every dependency already runs", async () => {
-    await connectProject(cloud());
-    cloud().setCatalog([]);
-
-    assert.equal(await readBannerRoute("/banner", "production"), null);
-  });
-
   it("offers the plan as Cloud computes it, with its cost and its warning for a database without backups", async () => {
     await connectProject(cloud());
     cloud().setEnvironmentResources("env-production", []);

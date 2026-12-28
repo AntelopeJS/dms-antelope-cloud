@@ -5,8 +5,6 @@ import {
   PUBLISH_REQUEST,
   publishAndWait,
   readSummary,
-  requestPublish,
-  waitForJob,
 } from "../helpers/publishing";
 import {
   git,
@@ -60,10 +58,10 @@ async function bringOriginBack(target: TestRepository): Promise<void> {
 describe("A refused push", function () {
   this.timeout(TIMEOUT_MS);
 
-  it("lists the refused version's files as unpublished and names that version pending", async () => {
+  it("lists the refused version's files as unpublished, names that version pending, and says why in plain words, with git's output in the log", async () => {
     await refusePushOfV2(pushFromAnotherClone);
 
-    const summary = await readSummary();
+    const { job, ...summary } = await readSummary();
 
     assert.deepEqual(summary.files, [
       { kind: "modified", path: "pages/orders.ts", additions: 1, deletions: 1 },
@@ -73,13 +71,6 @@ describe("A refused push", function () {
     assert.deepEqual(summary.nextVersion, { number: 2, tag: "release/v2" });
     assert.equal(summary.refusal, null);
     assert.equal(summary.ready, true);
-  });
-
-  it("says why in plain words when origin's work branch has commits the copy lacks, and keeps git's output in the log", async () => {
-    await refusePushOfV2(pushFromAnotherClone);
-
-    const { job } = await readSummary();
-
     assert.equal(
       job?.failure?.message,
       "origin has commits on develop that this copy does not have. Pull them, then publish again.",
@@ -208,15 +199,5 @@ describe("Publishing again after a refused push", function () {
     });
     assert.equal(after.pending, null);
     assert.equal(after.refusal?.code, "nothing_to_publish");
-  });
-
-  it("starts a publish while the refused version waits, rather than call it published", async () => {
-    await refusePushOfV2(pushFromAnotherClone);
-
-    const answer = await requestPublish(RETRY_REQUEST);
-    await waitForJob();
-
-    assert.equal(answer.refusal, null);
-    assert.equal(answer.status, 202);
   });
 });

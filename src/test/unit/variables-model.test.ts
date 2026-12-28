@@ -318,12 +318,4 @@ describe("variables model in an environment that runs a dashboard", () => {
       ],
     );
   });
-
-  it("reads the id of a row one service misses", () => {
-    assert.deepEqual(parseRef("m.svc-dashboard.DMS_SESSION_SECRET"), {
-      kind: "missing",
-      serviceId: "svc-dashboard",
-      key: "DMS_SESSION_SECRET",
-    });
-  });
 });

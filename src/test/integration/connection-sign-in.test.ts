@@ -9,17 +9,20 @@ import {
   readBanner,
   readItems,
   readState,
+  SIGN_IN_POLL_S,
   signIn,
+  startSignIn,
   titleOf,
   withMockCloud,
 } from "../helpers/connection";
 import { moduleDocuments, onlyOnMongo } from "../helpers/mongo";
+import { withHastenedTimers } from "../helpers/timers";
 import { MOCK_CLOUD_PORT } from "../stack";
 
 const MOCK_ORIGIN = `http://127.0.0.1:${MOCK_CLOUD_PORT}`;
-const ONE_POLL_AND_MORE_MS = 2_500;
+const MANY_POLLS_MS = 300;
 const ONE_MINUTE_MS = 60_000;
-const SLOW_DOWN_TEST_MS = 20_000;
+const SLOW_DOWN_S = 5;
 
 const storedSchema = z.array(z.object({ intervalS: z.number().optional() }));
 
@@ -55,7 +58,7 @@ describe("Connection page sign-in", () => {
   });
 
   it("signs the workspace in once the code is approved, and names it", async () => {
-    await postRoute("/connect");
+    await startSignIn(cloud());
     cloud().decideDevice("approve");
 
     const state = await eventually(readState, ({ connected }) => connected);
@@ -85,7 +88,7 @@ describe("Connection page sign-in", () => {
   it("reads a denied code as refused and an expired one as expired", async () => {
     const titles = [];
     for (const decision of ["deny", "expire"] as const) {
-      await postRoute("/connect");
+      await startSignIn(cloud());
       cloud().decideDevice(decision);
       const banner = await eventually(
         readBanner,
@@ -101,25 +104,12 @@ describe("Connection page sign-in", () => {
     assert.deepEqual(await readState(), { connected: false });
   });
 
-  it("polls 5 s slower once the cloud asks it to slow down, and still signs in", async function () {
-    this.timeout(SLOW_DOWN_TEST_MS);
-    cloud().slowDown(1);
-    await postRoute("/connect");
-
-    const interval = await eventually(storedInterval, (value) => value !== 1);
-    cloud().decideDevice("approve");
-    const state = await eventually(readState, ({ connected }) => connected);
-
-    assert.equal(interval, 6);
-    assert.deepEqual(state, { connected: true });
-  });
-
   it("forgets a cancelled sign-in, even when its code is approved later", async () => {
-    await postRoute("/connect");
+    await startSignIn(cloud());
 
     const cancel = await postRoute("/cancel");
     cloud().decideDevice("approve");
-    await sleep(ONE_POLL_AND_MORE_MS);
+    await sleep(MANY_POLLS_MS);
 
     assert.equal(cancel.status, 200);
     assert.deepEqual(await readState(), { connected: false });
@@ -145,5 +135,26 @@ describe("Connection page sign-in", () => {
     ]);
     assert.equal(again.status, 200);
     assert.equal((await readState()).emptyState?.title, "Your code");
+  });
+});
+
+describe("Connection page sign-in AntelopeJS Cloud asks to slow down", () => {
+  onlyOnMongo();
+  const cloud = withMockCloud();
+  withHastenedTimers();
+
+  it("polls 5 s slower, and still signs in", async () => {
+    cloud().slowDown(1);
+    await startSignIn(cloud());
+
+    const interval = await eventually(
+      storedInterval,
+      (value) => value !== SIGN_IN_POLL_S,
+    );
+    cloud().decideDevice("approve");
+    const state = await eventually(readState, ({ connected }) => connected);
+
+    assert.equal(interval, SIGN_IN_POLL_S + SLOW_DOWN_S);
+    assert.deepEqual(state, { connected: true });
   });
 });

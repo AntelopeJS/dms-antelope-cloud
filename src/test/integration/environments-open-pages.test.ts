@@ -8,6 +8,7 @@ import { callApi, ownerToken } from "../helpers/api";
 import { connectProject, withMockCloud } from "../helpers/connection";
 import { postTo } from "../helpers/pages";
 
+const PAGES = ["overview", "environments", "resources", "variables"];
 const TOPICS = /"realtimeTopic":(?:"[^"]+"|\[[^\]]*\])/gu;
 const TOPIC_NAME = /antelope-cloud\.[a-z]+/gu;
 
@@ -30,24 +31,28 @@ describe("Pages open while an environment is created or deleted", () => {
     unsubscribes = [];
   });
 
-  for (const page of ["overview", "environments", "resources", "variables"]) {
-    it(`has every live block of the ${page} page read the project again`, async () => {
-      await connectProject(cloud());
-      const blocks = await topicsOfBlocks(page);
-      const announced = new Set<string>();
-      unsubscribes = [...new Set(blocks.flat())].map((topic) =>
-        SubscribeMessage(topic, () => announced.add(topic)),
-      );
-      const missed = (): string[][] =>
-        blocks.filter((topics) => !topics.some((one) => announced.has(one)));
+  it("has every live block of the pages that show environments read the project again", async () => {
+    await connectProject(cloud());
+    const pages = await Promise.all(PAGES.map(topicsOfBlocks));
+    const announced = new Set<string>();
+    unsubscribes = [...new Set(pages.flat(2))].map((topic) =>
+      SubscribeMessage(topic, () => announced.add(topic)),
+    );
+    const missed = () =>
+      PAGES.map((page, index) => [
+        page,
+        pages[index].filter(
+          (topics) => !topics.some((one) => announced.has(one)),
+        ),
+      ]);
 
-      await postTo("environments", "/create", { name: "QA" });
-      const missedCreation = missed();
-      announced.clear();
-      await postTo("environments", "/delete?environment=env-preview");
+    await postTo("environments", "/create", { name: "QA" });
+    const missedCreation = missed();
+    announced.clear();
+    await postTo("environments", "/delete?environment=env-preview");
 
-      assert.ok(blocks.length > 0);
-      assert.deepEqual([missedCreation, missed()], [[], []]);
-    });
-  }
+    const none = PAGES.map((page) => [page, []]);
+    assert.ok(pages.every((blocks) => blocks.length > 0));
+    assert.deepEqual([missedCreation, missed()], [none, none]);
+  });
 });

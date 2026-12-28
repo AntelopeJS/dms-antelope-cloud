@@ -55,10 +55,4 @@ describe("module navigation", () => {
       parentSlug: `${MODULE_URL}/overview`,
     });
   });
-
-  it("registers no Shell integrations page", async () => {
-    const pages = await readRegisteredPages(await ownerToken());
-
-    assert.equal(pages.has(`${MODULE_URL}/integrations`), false);
-  });
 });

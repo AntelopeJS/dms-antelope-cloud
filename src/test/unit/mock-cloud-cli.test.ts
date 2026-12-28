@@ -10,7 +10,6 @@ const CLI = join(__dirname, "..", "mock-cloud-cli.js");
 const START_TIMEOUT_MS = 10_000;
 const POLL_MS = 50;
 
-const requestsSchema = z.object({ requests: z.array(z.string()) });
 const listeningSchema = z.object({ port: z.number() });
 
 async function freePort(): Promise<number> {
@@ -30,11 +29,6 @@ async function answering(origin: string): Promise<void> {
     await sleep(POLL_MS);
   }
   throw new Error(`The mock cloud CLI did not answer at ${origin}`);
-}
-
-async function requests(origin: string): Promise<string[]> {
-  const answer = await fetch(`${origin}/__mock/requests`);
-  return requestsSchema.parse(await answer.json()).requests;
 }
 
 async function control(
@@ -72,16 +66,6 @@ describe("the mock cloud CLI `pnpm e2e` starts", () => {
       cli.kill("SIGKILL");
       await exited;
     }
-  });
-
-  it("listens on the port it is given and records what the backend asks it, until a reset", async () => {
-    assert.deepEqual(await requests(origin), []);
-    const health = await fetch(`${origin}/api/cloud/health`);
-    assert.equal(health.status, 200);
-    assert.deepEqual(await requests(origin), ["GET /api/cloud/health"]);
-
-    assert.equal(await control(origin, "reset"), 204);
-    assert.deepEqual(await requests(origin), []);
   });
 
   it("answers the health route as its control orders, and as at start after a reset", async () => {

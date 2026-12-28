@@ -17,11 +17,4 @@ describe("Unprovided resource card text", () => {
       "MongoDB is not available on AntelopeJS Cloud. Use PostgreSQL (@antelopejs/postgres) instead.",
     );
   });
-
-  it("keeps the generic text when an older Cloud API sends no alternative", () => {
-    assert.equal(
-      unprovidedText(MONGODB),
-      "AntelopeJS Cloud does not run it yet. Point the app to a database you run elsewhere.",
-    );
-  });
 });

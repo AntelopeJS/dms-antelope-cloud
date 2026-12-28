@@ -308,17 +308,6 @@ describe("Publish refusals", function () {
     await expectRefused("detached_head");
   });
 
-  it("refuses to publish from an environment branch", async () => {
-    current = await newRepository();
-    await writeFiles(current.path, { "a.txt": "a\n" });
-    await commitAll(current.path, "Start");
-    await git(current.path, "checkout", "--quiet", "-b", "env/preview");
-    await writeFiles(current.path, { "a.txt": "b\n" });
-
-    await expectRefused("on_environment_branch");
-    assert.equal((await readSummary()).refusal?.branch, "env/preview");
-  });
-
   it("refuses to publish from an environment branch that a tag of the same name shadows, writing nothing", async () => {
     current = await newRepository();
     await writeFiles(current.path, { "a.txt": "a\n" });

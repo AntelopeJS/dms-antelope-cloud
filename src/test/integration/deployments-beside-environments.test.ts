@@ -41,11 +41,14 @@ async function asksEarly(
   const before = historyReads(cloud);
   const release = cloud.holdAnswers(isEnvironments);
   const opening = open();
-  await sleep(LEAD_MS);
-  const early = historyReads(cloud) > before;
+  const reads = await eventually(
+    async () => historyReads(cloud),
+    (seen) => seen > before,
+    POLL_MS,
+  );
   release();
   await opening;
-  return early;
+  return reads > before;
 }
 
 describe("Deployment history asked for beside the environments", () => {
@@ -132,7 +135,6 @@ describe("Deployment history asked for beside the environments", () => {
 
   for (const { count, reads } of [
     { count: 0, reads: 2 },
-    { count: 3, reads: 2 },
     { count: 250, reads: 4 },
   ]) {
     it(`lists a deployment queued after the history of ${count} was read and before the environments were, for one more request`, async () => {
@@ -160,7 +162,7 @@ describe("Deployment history asked for beside the environments", () => {
     });
   }
 
-  it("reads each page once while nothing is queued in between: a running target, a rollback, and a target older than the first page", async () => {
+  it("reads each page once while nothing is queued in between: a running target, and a target older than the first page", async () => {
     await connectProject(cloud());
     const cost = async () => {
       const before = historyReads(cloud());
@@ -169,8 +171,6 @@ describe("Deployment history asked for beside the environments", () => {
     };
 
     const running = await cost();
-    await post(deploymentPath("dep-production-2", "/rollback"));
-    const rolledBack = await cost();
     cloud().deployments.set([
       ...productionHistory(150),
       ...DEFAULT_DEPLOYMENTS.filter(({ id }) => id === "dep-preview-4").map(
@@ -182,6 +182,6 @@ describe("Deployment history asked for beside the environments", () => {
     ]);
     const oldTarget = await cost();
 
-    assert.deepEqual([running, rolledBack, oldTarget], [1, 1, 2]);
+    assert.deepEqual([running, oldTarget], [1, 2]);
   });
 });

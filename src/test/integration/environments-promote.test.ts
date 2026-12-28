@@ -401,8 +401,8 @@ describe("Environments page creation and deletion", () => {
   });
 });
 
-/** How much faster the time limits of the promotion under test run out: a minute in 2 s. */
-const SPEED = 30;
+/** How much faster the time limits of the promotion under test run out: a minute in 1 s. */
+const SPEED = 60;
 
 describe("Push of a promotion that takes more than a minute", function () {
   this.timeout(20_000);
@@ -423,7 +423,7 @@ describe("Push of a promotion that takes more than a minute", function () {
     const { path } = repository;
     const commit = commitId((await pushPipeline(path)).staging);
     assert.ok(commit);
-    await beforeOriginAnswers(repository, "receive-pack", "sleep 3");
+    await beforeOriginAnswers(repository, "receive-pack", "sleep 1.5");
 
     const move = await accelerated.run(true, () =>
       moveEnvironmentBranch(path, environmentName("production"), commit),

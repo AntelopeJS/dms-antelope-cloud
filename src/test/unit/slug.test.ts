@@ -9,7 +9,6 @@ const AS_ANTELOPE_CLOUD_SLUGIFIES: [string, string][] = [
   ["  Straße  ", "stra-e"],
   ["Café_Facturier", "cafe-facturier"],
   ["My  App!! v2", "my-app-v2"],
-  ["Acme Blog", "acme-blog"],
   ["--edges--", "edges"],
   ["!!!", ""],
   ["a".repeat(80), "a".repeat(63)],

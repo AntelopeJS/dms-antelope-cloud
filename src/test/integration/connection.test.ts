@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mock as spies } from "node:test";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { z } from "zod";
 import { callApi, memberToken, ownerToken, readJson } from "../helpers/api";
@@ -39,7 +40,10 @@ describe("Connection page status", () => {
     mock = await startMockCloud({ port: MOCK_CLOUD_PORT });
   });
 
-  afterEach(() => mock.close());
+  afterEach(() => {
+    spies.restoreAll();
+    return mock.close();
+  });
 
   it("reports the API online with its revision after one health call", async () => {
     mock.setHealth({ kind: "ok", revision: REVISION });
@@ -117,8 +121,9 @@ describe("Connection page status", () => {
     ]);
   });
 
-  it("reports the API unreachable when it never answers", async function () {
-    this.timeout(10_000);
+  it("reports the API unreachable when it never answers", async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    spies.method(AbortSignal, "timeout", (ms: number) => timeout(ms / 10));
     mock.setHealth({ kind: "silent" });
 
     const items = await readStatus();

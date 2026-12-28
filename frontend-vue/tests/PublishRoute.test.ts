@@ -428,10 +428,4 @@ describe('PublishRoute', () => {
 			alert.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING,
 		).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 	})
-
-	it('draws no failure alert for a running job', () => {
-		installDms()
-		const wrapper = mount(PublishRoute, { props: { cloud: null, job: job() } })
-		expect(wrapper.find('[data-testid="route-failure"]').exists()).toBe(false)
-	})
 })

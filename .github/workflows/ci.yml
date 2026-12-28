@@ -161,13 +161,15 @@ jobs:
           key: dms-e2e-frontend-${{ github.sha }}
           restore-keys: dms-e2e-frontend-
       - run: pnpm install --frozen-lockfile
-      - name: Install Chromium and its system packages
+      # The dashboard build cache never hits on 0.33.0, whose key holds the run's random folder. This applies the
+      # fix of AntelopeJS/dms#2088, which a later release holds: remove the step and the patch on that upgrade.
+      - name: Key the dashboard build on its sources
         run: |
-          if timeout 240 pnpm exec playwright install ${{ vars.RUNNER_CI == '' && '--with-deps' || '' }} --only-shell chromium; then
-            exit 0
+          if [ "$(jq -r .version node_modules/@antelopejs/dms/package.json)" = 0.33.0 ]; then
+            patch -p1 -d node_modules/@antelopejs/dms < e2e/dms-0.33.0-build-cache.patch
           fi
-          echo "::warning::Chromium's system packages did not install (the package mirrors of the runner did not answer): installing the browser alone"
-          pnpm exec playwright install --only-shell chromium
+      # Without `--with-deps`: the runner images hold every library the headless shell loads.
+      - run: pnpm exec playwright install --only-shell chromium
       - name: Run this shard of the @smoke journeys of a pull request without the ci:full label
         if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
         run: pnpm e2e --grep @smoke --shard=${{ matrix.shard }}/${{ strategy.job-total }}
