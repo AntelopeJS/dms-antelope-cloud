@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { eventually, signIn, withMockCloud } from "../helpers/connection";
 import {
@@ -25,6 +26,9 @@ const ROUTE_LIST = [
 const PROJECT_ROUTE = "GET /api/cloud/projects/prj-acme-shop/deployments";
 
 const ENVIRONMENTS_ROUTE = "GET /api/cloud/projects/prj-acme-shop/environments";
+
+/** Long enough for one answer to reach the module before another held one. */
+const LEAD_MS = 300;
 
 const publishStepsSchema = z.object({
   state: z.string(),
@@ -198,19 +202,13 @@ describe("Deployments list read while a deployment goes live", () => {
   it("keeps the deployment under way until the environment reads as serving it, never Superseded", async () => {
     await connectProject(cloud());
     cloud().deployments.advance("dep-preview-5", "switching");
-    cloud().failRequests({
-      when: (request) => {
-        if (request === PROJECT_ROUTE) {
-          cloud().deployments.advance("dep-preview-5", "succeeded");
-        }
-        return false;
-      },
-      status: 503,
-      code: null,
-    });
+    const release = cloud().holdRequests((one) => one === PROJECT_ROUTE);
 
-    const during = summaries(await readRows())[0];
-    cloud().failRequests(null);
+    const reading = readRows();
+    await sleep(LEAD_MS);
+    cloud().deployments.advance("dep-preview-5", "succeeded");
+    release();
+    const during = summaries(await reading)[0];
     const after = summaries(await readRows())[0];
 
     assert.deepEqual(

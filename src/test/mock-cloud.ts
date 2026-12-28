@@ -1,12 +1,6 @@
-import {
-  createServer,
-  type IncomingMessage,
-  type Server,
-  type ServerResponse,
-} from "node:http";
+import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
-import { setTimeout as sleep } from "node:timers/promises";
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import {
   cloudReply,
@@ -16,7 +10,7 @@ import {
   DEVICE_INTERVAL_S,
   type DeviceDecision,
   type HealthAnswer,
-  holdAnswers,
+  hold,
   type MockLatency,
   type MockProject,
   type MockRequest,
@@ -24,6 +18,7 @@ import {
   NO_LATENCY,
   type Reply,
   type RequestFailure,
+  untilReleased,
 } from "./mock-cloud-api";
 import { holdCreation, holdProjectCreations } from "./mock-cloud-projects";
 import { defaultNetwork } from "./mock-cloud-services";
@@ -49,7 +44,7 @@ import {
   deploymentControls,
   type MockDeployments,
 } from "./mock-cloud-deployments";
-import type { MockEvent } from "./mock-cloud-feed";
+import { send } from "./mock-cloud-answers";
 import {
   ENVIRONMENT_CONTROLS,
   type MockEnvironmentInput,
@@ -184,6 +179,12 @@ export interface MockCloud extends MockResources {
    */
   holdAnswers(when: (request: string) => boolean): () => void;
   /**
+   * Holds back the Cloud API requests that `when` says yes to, given their
+   * `"METHOD /path"`, unacted on, until the function it returns releases
+   * them all.
+   */
+  holdRequests(when: (request: string) => boolean): () => void;
+  /**
    * Holds each project creation it receives, unacted on, until the function
    * it returns releases them all.
    */
@@ -273,6 +274,7 @@ function initialState(origin: string): MockState {
     deployments: createDeploymentState(),
     lostAnswers: { count: 0, when: () => true },
     heldAnswers: undefined,
+    heldRequests: undefined,
     heldCreations: undefined,
     heldSlugs: [],
     keyedCreations: new Map(),
@@ -363,39 +365,6 @@ function isNetworkAddress(
   return typeof address === "object" && address !== null;
 }
 
-function sseFrame({ event, data, id }: MockEvent): string {
-  const idLine = id === undefined ? "" : `id: ${id}\n`;
-  return `event: ${event}\n${idLine}data: ${JSON.stringify(data)}\n\n`;
-}
-
-async function stream(
-  response: ServerResponse,
-  events: NonNullable<Reply["events"]>,
-): Promise<void> {
-  const closed = new AbortController();
-  response.once("close", () => closed.abort());
-  response.writeHead(200, {
-    "content-type": "text/event-stream",
-    "cache-control": "no-cache",
-  });
-  response.flushHeaders();
-  for await (const event of events(closed.signal)) {
-    if (closed.signal.aborted) break;
-    response.write(sseFrame(event));
-  }
-  response.end();
-}
-
-async function send(response: ServerResponse, reply: Reply): Promise<void> {
-  if (reply.delayMs) await sleep(reply.delayMs);
-  if (reply.events) return stream(response, reply.events);
-  response.writeHead(reply.status, {
-    "content-type": "application/json",
-    ...reply.headers,
-  });
-  response.end(reply.body ? JSON.stringify(reply.body) : reply.text);
-}
-
 async function control(
   state: MockState,
   key: string,
@@ -423,15 +392,15 @@ async function cloud(
     lastEventId: request.headersDistinct["last-event-id"]?.[0],
     idempotencyKey: request.headersDistinct["idempotency-key"]?.[0],
   };
+  const key = `${request.method} ${url.pathname}`;
   try {
-    if (`${request.method} ${url.pathname}` === PROJECT_CREATION) {
+    await untilReleased(state.heldRequests, key);
+    if (key === PROJECT_CREATION) {
       const inProgress = await holdCreation(state, routed);
       if (inProgress) return inProgress;
     }
     const reply = cloudReply(state, request.method ?? "GET", routed);
-    if (state.heldAnswers?.when(`${request.method} ${url.pathname}`)) {
-      await state.heldAnswers.released;
-    }
+    await untilReleased(state.heldAnswers, key);
     return reply;
   } catch {
     return BAD_REQUEST;
@@ -449,6 +418,7 @@ function environmentMethods(
   | "push"
   | "loseAnswers"
   | "holdAnswers"
+  | "holdRequests"
   | "holdProjectCreations"
   | "failRequests"
   | "environmentsOf"
@@ -479,9 +449,8 @@ function environmentMethods(
     loseAnswers(count, when = () => true) {
       state.lostAnswers = { count, when };
     },
-    holdAnswers(when) {
-      return holdAnswers(state, when);
-    },
+    holdAnswers: (when) => hold(state, "heldAnswers", when),
+    holdRequests: (when) => hold(state, "heldRequests", when),
     holdProjectCreations() {
       return holdProjectCreations(state);
     },

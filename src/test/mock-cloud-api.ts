@@ -109,6 +109,12 @@ interface MockDevice {
   redeemed: boolean;
 }
 
+/** What a test holds back: the requests `when` accepts, until `released` settles. */
+interface Held {
+  readonly when: (request: string) => boolean;
+  readonly released: Promise<void>;
+}
+
 /** Everything the mock remembers between requests. */
 export interface MockState {
   origin: string;
@@ -132,9 +138,9 @@ export interface MockState {
   /** How many of the next Cloud API requests that `when` accepts answer 502 once the mock acted on them. */
   lostAnswers: { count: number; when: (request: string) => boolean };
   /** The answers held back once decided, by the `"METHOD /path"` they answer, until `released` settles. */
-  heldAnswers:
-    | { when: (request: string) => boolean; released: Promise<void> }
-    | undefined;
+  heldAnswers: Held | undefined;
+  /** The requests held back unacted on, by their `"METHOD /path"`, until `released` settles. */
+  heldRequests: Held | undefined;
   /** Settles when held project creations go on, `undefined` while none are held. */
   heldCreations: Promise<void> | undefined;
   /** The slug of each held project creation. */
@@ -540,18 +546,30 @@ export function cloudReply(
   return LOST_ANSWER;
 }
 
-/** Holds back the answers `when` accepts, once decided, until the function it returns releases them. */
-export function holdAnswers(
+/** Waits until `held` lets `request` go on, given as its `"METHOD /path"`. */
+export async function untilReleased(
+  held: Held | undefined,
+  request: string,
+): Promise<void> {
+  if (held?.when(request)) await held.released;
+}
+
+/**
+ * Holds back what `when` accepts, answers once decided or requests before the
+ * mock acts on them, until the function it returns releases them.
+ */
+export function hold(
   state: MockState,
+  what: "heldAnswers" | "heldRequests",
   when: (request: string) => boolean,
 ): () => void {
   let settle: () => void = () => undefined;
   const released = new Promise<void>((resolve) => {
     settle = resolve;
   });
-  state.heldAnswers = { when, released };
+  state[what] = { when, released };
   return () => {
-    state.heldAnswers = undefined;
+    state[what] = undefined;
     settle();
   };
 }

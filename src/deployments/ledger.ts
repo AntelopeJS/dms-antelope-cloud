@@ -1,9 +1,9 @@
-import {
-  type CloudApi,
-  CloudApiError,
-  type DeploymentHistory,
-  type EnvironmentDetail,
-  type ProjectDeployment,
+import type {
+  CloudApi,
+  DeploymentHistory,
+  EnvironmentDetail,
+  ProjectDeployment,
+  ProjectDeploymentPage,
 } from "@antelopejs/cloud-sdk";
 import type {
   Deployment,
@@ -24,6 +24,11 @@ import {
   phaseOf,
   reachedStep,
 } from "./lifecycle";
+import {
+  PAGE_SIZE,
+  readEnvironmentsAndNewestPage,
+  readNewestPage,
+} from "./newest-page";
 import { deploymentRefusal } from "./refusals";
 
 interface DeploymentRecord {
@@ -50,10 +55,8 @@ interface EnvironmentSnapshot {
   readonly services: readonly ServiceSnapshot[];
 }
 
-const PAGE_SIZE = 100;
 const MAX_DEPLOYMENTS = 1_000;
 const SETTLED_LIMIT = 500;
-const HTTP_NOT_FOUND = 404;
 
 const settled = new Map<string, CloudStatus | "unknown">();
 
@@ -212,19 +215,17 @@ interface RecordList {
 
 /**
  * The project's deployments from the Cloud project route, newest first, up
- * to {@link MAX_DEPLOYMENTS}. Only the first page's refusal reaches the
- * caller. A later page that fails cuts the list short; one that adds no new
- * deployment, or a repeated cursor, ends it. With `untilId`, so does the page
- * that holds that deployment.
+ * to {@link MAX_DEPLOYMENTS}: those of `first`, then of the pages after it. A
+ * later page that fails cuts the list short; one that adds no new deployment,
+ * or a repeated cursor, ends it. With `untilId`, so does the page that holds
+ * that deployment.
  */
 async function routeRecords(
   api: CloudApi,
   projectId: string,
+  first: ProjectDeploymentPage,
   untilId?: string,
 ): Promise<RecordList> {
-  const first = await api.projectDeployments.list(projectId, {
-    limit: PAGE_SIZE,
-  });
   const records = first.deployments.map(fromRoute);
   const ids = new Set(records.map(({ id }) => id));
   const cursors = new Set<string>();
@@ -250,28 +251,27 @@ async function routeRecords(
   return { records, cutShort: false };
 }
 
-function isRouteMissing(
-  error: unknown,
-): error is CloudApiError & { status: typeof HTTP_NOT_FOUND } {
-  return error instanceof CloudApiError && error.status === HTTP_NOT_FOUND;
+interface ProjectRead extends RecordList {
+  readonly environments: readonly EnvironmentDetail[];
 }
 
-async function readRecords(
+async function readProject(
   api: CloudApi,
   projectId: string,
-  environments: readonly EnvironmentDetail[],
   history: HistoryReader,
   untilId?: string,
-): Promise<RecordList> {
-  try {
-    return await routeRecords(api, projectId, untilId);
-  } catch (error) {
-    if (!isRouteMissing(error)) throw error;
-  }
-  return {
-    records: await composedRecords(api, environments, history),
-    cutShort: false,
-  };
+): Promise<ProjectRead> {
+  const { environments, page } = await readEnvironmentsAndNewestPage(
+    api,
+    projectId,
+  );
+  const list = page
+    ? await routeRecords(api, projectId, page, untilId)
+    : {
+        records: await composedRecords(api, environments, history),
+        cutShort: false,
+      };
+  return { ...list, environments };
 }
 
 function dateOf(at: string | null): Date | null {
@@ -279,10 +279,11 @@ function dateOf(at: string | null): Date | null {
 }
 
 /**
- * Where a deployment stands among the environments read before its `status`.
- * One that went live between the two reads keeps the running status its
- * environment gave, so it is followed and read again: {@link phaseOf} alone
- * would call it superseded, since the environment does not serve it yet.
+ * Where a deployment stands among the environments, read before or after its
+ * `status`. One that went live between the two reads keeps the older, running
+ * status, so it is followed and read again. When the environments are the
+ * older read, {@link phaseOf} alone would call it superseded, since its
+ * environment does not serve it yet.
  */
 function phaseIn(
   { serving, target }: EnvironmentDetail,
@@ -334,11 +335,9 @@ export async function readDeployments(
   api: CloudApi,
   projectId: string,
 ): Promise<Deployment[]> {
-  const environments = await api.environments.list(projectId);
-  const { records } = await readRecords(
+  const { records, environments } = await readProject(
     api,
     projectId,
-    environments,
     historyReader(api),
   );
   return withEnvironments(records, environments);
@@ -354,15 +353,9 @@ export async function readNewestDeployments(
   projectId: string,
   environment: EnvironmentDetail,
 ): Promise<Deployment[]> {
-  try {
-    const page = await api.projectDeployments.list(projectId, {
-      environmentId: environment.id,
-      limit: PAGE_SIZE,
-    });
+  const page = await readNewestPage(api, projectId, environment.id);
+  if (page)
     return withEnvironments(page.deployments.map(fromRoute), [environment]);
-  } catch (error) {
-    if (!isRouteMissing(error)) throw error;
-  }
   const composed = await composedRecords(
     api,
     [environment],
@@ -477,12 +470,10 @@ async function findDeployment(
   projectId: string,
   deploymentId: string,
 ): Promise<FoundDeployment | null> {
-  const environments = await api.environments.list(projectId);
   const history = historyReader(api);
-  const { records, cutShort } = await readRecords(
+  const { records, cutShort, environments } = await readProject(
     api,
     projectId,
-    environments,
     history,
     deploymentId,
   );
