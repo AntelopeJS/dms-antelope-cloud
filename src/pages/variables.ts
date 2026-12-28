@@ -41,7 +41,12 @@ import {
   hardcodedSecrets,
   readProjectConfig,
 } from "../variables/project-config";
-import { readVariables, type VariablesRead } from "../variables/read";
+import {
+  readHeldRows,
+  readTargets,
+  readVariables,
+  type VariablesRead,
+} from "../variables/read";
 import { navigationEntry } from "./navigation";
 import { queryText } from "./query";
 
@@ -220,7 +225,9 @@ export class VariablesPage extends PageController(
   async readAddDialog(
     @Parameter("environment", "query") environment?: QueryValue,
   ): Promise<ConfirmDialogSerialized> {
-    return dialogs.addDialog(await this.read(), queryText(environment));
+    const shown = queryText(environment);
+    const read = await readTargets(await readConnection(this.tenantId), shown);
+    return dialogs.addDialog(read, shown);
   }
 
   @Post(VARIABLES_ROUTES.add)
@@ -249,7 +256,15 @@ export class VariablesPage extends PageController(
   async readRemoveDialog(
     @Parameter("ref") ref: string,
   ): Promise<ConfirmDialogSerialized> {
-    return dialogs.removeDialog(await this.read(), parseRef(ref));
+    const target = parseRef(ref);
+    const read =
+      target?.kind === "service"
+        ? await readHeldRows(
+            await readConnection(this.tenantId),
+            target.serviceId,
+          )
+        : await this.read();
+    return dialogs.removeDialog(read, target);
   }
 
   @Post(VARIABLES_ROUTES.remove)

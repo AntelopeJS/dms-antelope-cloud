@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { withMockCloud } from "../helpers/connection";
 import { englishText } from "../helpers/locale";
-import { connectProject, heldBy, postVariables } from "../helpers/variables";
+import {
+  connectProject,
+  heldBy,
+  postVariables,
+  readDialog,
+} from "../helpers/variables";
 import type { MockCloud } from "../mock-cloud";
 import { DEFAULT_PROJECTS } from "../mock-cloud-api";
 import type { MockVariable } from "../mock-cloud-variables";
@@ -220,6 +225,24 @@ describe("Variables page Add variable and refusals", () => {
     );
     assert.deepEqual(
       writes(cloud()).filter((request) => request.includes("/variables")),
+      [],
+    );
+  });
+
+  it("says a variable of another project's service is gone, and reads nothing of that project", async () => {
+    await connectProject(cloud());
+    cloud().setProjects([...DEFAULT_PROJECTS, OTHER_PROJECT]);
+
+    const dialog = await readDialog(
+      "/variables/s.svc-other-web.API_TOKEN/remove-dialog",
+    );
+
+    assert.deepEqual(
+      [dialog.title, dialog.blocked],
+      ["This variable is gone", true],
+    );
+    assert.deepEqual(
+      cloud().requests.filter((request) => request.includes("-other")),
       [],
     );
   });
