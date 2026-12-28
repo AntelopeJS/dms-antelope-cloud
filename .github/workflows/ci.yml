@@ -161,6 +161,13 @@ jobs:
           key: dms-e2e-frontend-${{ github.sha }}
           restore-keys: dms-e2e-frontend-
       - run: pnpm install --frozen-lockfile
+      # The dashboard build cache never hits on 0.33.0, whose key holds the run's random folder. This applies the
+      # fix of AntelopeJS/dms#2088, which a later release holds: remove the step and the patch on that upgrade.
+      - name: Key the dashboard build on its sources
+        run: |
+          if [ "$(jq -r .version node_modules/@antelopejs/dms/package.json)" = 0.33.0 ]; then
+            patch -p1 -d node_modules/@antelopejs/dms < e2e/dms-0.33.0-build-cache.patch
+          fi
       # Without `--with-deps`: the runner images hold every library the headless shell loads.
       - run: pnpm exec playwright install --only-shell chromium
       - name: Run this shard of the @smoke journeys of a pull request without the ci:full label
