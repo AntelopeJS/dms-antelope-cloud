@@ -42,9 +42,10 @@ import PublishRoute from './PublishRoute.vue'
  * read the same way, with its dialog open. Once such a publish pushed, the
  * dialog follows its AntelopeJS Cloud steps from `cloudStepsUrl` until they
  * end; a page that opens after the push, while AntelopeJS Cloud still
- * deploys, follows them again. While the DMS does not answer, the dialog says
- * it is reconnecting and keeps reading; steps that could not be read can be
- * followed again from a button.
+ * deploys, follows them again. A hidden tab reads no Cloud steps, and reads
+ * them once as soon as it shows again. While the DMS does not answer, the
+ * dialog says it is reconnecting and keeps reading; steps that could not be
+ * read can be followed again from a button.
  */
 const props = defineProps<{
 	summaryUrl: string
@@ -71,6 +72,8 @@ interface CloudFollow {
 	readonly url: string
 	readonly deadline: number
 	timer?: ReturnType<typeof setTimeout>
+	/** Makes the read that came due while the tab was hidden, once it shows. */
+	onShow?: () => void
 }
 
 const { $authFetch } = useAuthFetch()
@@ -178,6 +181,8 @@ onBeforeUnmount(() => {
 
 function stopFollowing(): void {
 	clearTimeout(follow.value?.timer)
+	if (follow.value?.onShow)
+		document.removeEventListener('visibilitychange', follow.value.onShow)
 	follow.value = null
 }
 
@@ -196,10 +201,18 @@ function loseCloud(why: keyof typeof CLOUD_LOST): void {
 	cloudLost.value = why
 }
 
+/** Reads the Cloud steps of a follow now, or once the tab shows when it is hidden. */
 async function readCloud(
 	current: CloudFollow,
 	failures: number,
 ): Promise<void> {
+	if (document.visibilityState === 'hidden') {
+		current.onShow = () => void readCloud(current, failures)
+		document.addEventListener('visibilitychange', current.onShow, {
+			once: true,
+		})
+		return
+	}
 	const answer = await readSteps(current.url)
 	if (follow.value !== current) return
 	continueCloud(current, answer, failures)
