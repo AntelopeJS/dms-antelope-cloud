@@ -11,6 +11,7 @@ import {
   type EnvironmentReading,
   type Expected,
   readEnvironment,
+  readProjectNow,
 } from "./lacks";
 
 /**
@@ -111,7 +112,7 @@ export async function deployEnvironment(
 ): Promise<Deployment | null> {
   const reading = await readEnvironment(
     api,
-    projectId,
+    await readProjectNow(api, projectId),
     environmentId,
     expected,
   );

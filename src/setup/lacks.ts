@@ -1,6 +1,7 @@
 import {
   type CloudApi,
   CloudApiError,
+  type EnvironmentDetail,
   type EnvironmentResource,
   type EnvironmentVariable,
   type ResourcePlan,
@@ -167,27 +168,55 @@ function expectsDashboard({ dashboard }: Expected): boolean {
 }
 
 /**
- * Reads what AntelopeJS Cloud holds for the environment `environmentId` of
- * the project, and for no other: its services, databases, variables and the
- * databases its modules would add.
- *
- * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer, or
- * of an environment the project lacks
+ * A project and its environments as AntelopeJS Cloud holds them now, read
+ * once for every environment one request looks at. A write to the project
+ * makes it out of date.
  */
-export async function readEnvironmentState(
+interface ProjectReading {
+  readonly projectId: string;
+  readonly environments: readonly EnvironmentDetail[];
+  /** The answer to the read of the project: its failure fails the read of an environment. */
+  readonly project: PromiseSettledResult<ProjectHosts>;
+}
+
+/**
+ * Reads the project and the list of its environments at the same time.
+ *
+ * @throws The `CloudApiError` of a list AntelopeJS Cloud does not answer
+ */
+export async function readProjectNow(
   api: CloudApi,
   projectId: string,
-  environmentId: string,
-  expected: Expected,
-): Promise<EnvironmentState> {
-  const [project, details] = await Promise.all([
+): Promise<ProjectReading> {
+  const [project, environments] = await Promise.allSettled([
     api.readProject(projectId),
     api.environments.list(projectId),
   ]);
+  if (environments.status === "rejected") throw environments.reason;
+  return { projectId, project, environments: environments.value };
+}
+
+/**
+ * Reads what AntelopeJS Cloud holds for the environment `environmentId` of
+ * the project `reading` is of, and for no other: its services, databases,
+ * variables and the databases its modules would add.
+ *
+ * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer, the
+ * one of the project included, or of an environment the project lacks
+ */
+export async function readEnvironmentState(
+  api: CloudApi,
+  reading: ProjectReading,
+  environmentId: string,
+  expected: Expected,
+): Promise<EnvironmentState> {
+  const { projectId } = reading;
+  if (reading.project.status === "rejected") throw reading.project.reason;
+  const project = reading.project.value;
   const environment = project.environments.find(
     ({ id }) => id === environmentId,
   );
-  const detail = details.find(({ id }) => id === environmentId);
+  const detail = reading.environments.find(({ id }) => id === environmentId);
   if (!environment || !detail) {
     throw new CloudApiError(404, "cloud.errors.project.unknown_environment");
   }
@@ -470,21 +499,21 @@ export interface EnvironmentReading {
 }
 
 /**
- * Reads what the environment `environmentId` of the project still lacks of
- * what the plan puts there, and whether AntelopeJS Cloud ever built its
- * services.
+ * Reads what the environment `environmentId` of the project `reading` is of
+ * still lacks of what the plan puts there, and whether AntelopeJS Cloud ever
+ * built its services.
  *
  * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer
  */
 export async function readEnvironment(
   api: CloudApi,
-  projectId: string,
+  reading: ProjectReading,
   environmentId: string,
   expected: Expected,
 ): Promise<EnvironmentReading> {
   const state = await readEnvironmentState(
     api,
-    projectId,
+    reading,
     environmentId,
     expected,
   );
@@ -496,7 +525,7 @@ export async function readEnvironment(
 }
 
 /**
- * Reads what the environment `environmentId` of the project still lacks of
+ * Reads the project, then what its environment `environmentId` still lacks of
  * what the plan puts there.
  *
  * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer
@@ -507,7 +536,8 @@ export async function readEnvironmentLacks(
   environmentId: string,
   expected: Expected,
 ): Promise<EnvironmentLack[]> {
-  return (await readEnvironment(api, projectId, environmentId, expected)).lacks;
+  const reading = await readProjectNow(api, projectId);
+  return (await readEnvironment(api, reading, environmentId, expected)).lacks;
 }
 
 const SOURCE_TEXTS = {
