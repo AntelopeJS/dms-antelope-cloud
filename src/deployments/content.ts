@@ -48,9 +48,15 @@ export interface DeploymentRows {
   readonly total: number;
 }
 
-/** The fields the Deployments table filters on, by `filter_<field>`. */
-export type RowFilters = Partial<
-  Record<"stage" | "environmentId" | "triggerKind", string>
+const FILTER_FIELDS = ["stage", "environmentId", "triggerKind"] as const;
+
+/**
+ * The filters the Deployments table sends on each field, by
+ * `filter_<field>=<mode>:<value>`: several on one field when the open tab or
+ * the page's URL filters it too.
+ */
+export type RowFilters = Readonly<
+  Record<(typeof FILTER_FIELDS)[number], readonly string[]>
 >;
 
 const SHORT_SHA = 7;
@@ -127,11 +133,30 @@ export function deploymentRow(
   };
 }
 
-/** The value a `filter_<field>=<mode>:<value>` query parameter compares, as a set of values. */
-function filterValues(raw: string | undefined): ReadonlySet<string> | null {
-  if (raw === undefined || raw === "") return null;
-  const separator = raw.indexOf(":");
-  return new Set(raw.slice(separator + 1).split(","));
+type Comparison = (text: string, value: string) => boolean;
+
+const isOneOf: Comparison = (text, value) => value.split(",").includes(text);
+
+const contains: Comparison = (text, value) =>
+  text.toLowerCase().includes(value.toLowerCase());
+
+/** The modes the DMS offers on a text column. No row leaves a filtered field empty. */
+const FILTER_MODES: ReadonlyMap<string, Comparison> = new Map([
+  ["is", isOneOf],
+  ["is_not", (text, value) => !isOneOf(text, value)],
+  ["contains", contains],
+  ["not_contains", (text, value) => !contains(text, value)],
+  ["is_empty", () => false],
+  ["is_not_empty", () => true],
+]);
+
+/** Whether `text` passes a filter: an empty one keeps every row, and one that names no known mode compares with `is`. */
+function passes(text: string, filter: string): boolean {
+  if (filter === "") return true;
+  const separator = filter.indexOf(":");
+  const mode = filter.slice(0, Math.max(separator, 0));
+  const compare = FILTER_MODES.get(mode) ?? isOneOf;
+  return compare(text, filter.slice(separator + 1));
 }
 
 /** The rows that pass every filter the table sent; the browser searches, sorts and pages them. */
@@ -139,13 +164,10 @@ export function selectRows(
   rows: readonly DeploymentRow[],
   filters: RowFilters,
 ): DeploymentRows {
-  const checks = [
-    { field: "stage", values: filterValues(filters.stage) },
-    { field: "environmentId", values: filterValues(filters.environmentId) },
-    { field: "triggerKind", values: filterValues(filters.triggerKind) },
-  ] as const;
   const results = rows.filter((row) =>
-    checks.every(({ field, values }) => values?.has(row[field]) ?? true),
+    FILTER_FIELDS.every((field) =>
+      filters[field].every((filter) => passes(row[field], filter)),
+    ),
   );
   return { results, total: results.length };
 }
