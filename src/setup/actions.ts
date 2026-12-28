@@ -272,11 +272,13 @@ async function readLacks(
   setup: StoredSetup | undefined,
   repository: string,
 ): Promise<SetupLacks> {
-  const expected = await readExpected(repository);
   const names = [PRODUCTION, ...(setup?.environments ?? [])];
   const refused: readonly string[] = setup?.notOnPlan ?? [];
   const read = await readCloud(stored, async (api) => {
-    const project = await readProjectNow(api, projectId);
+    const [project, expected] = await Promise.all([
+      readProjectNow(api, projectId),
+      readExpected(repository),
+    ]);
     const readings = names.map(async (name) => {
       const found = project.environments.find(
         (environment) => environment.name === name,
@@ -351,15 +353,16 @@ async function readCloudFacts(
  */
 export async function readSetupState(tenantId: string): Promise<SetupState> {
   const stored = await readConnection(tenantId);
-  const [setup, repository, config, dashboard] = await Promise.all([
+  const reading = readProjectConfig();
+  const [setup, repository, dashboard] = await Promise.all([
     readSetup(tenantId, stored),
     readPublishedRepository(),
-    readProjectConfig(),
     readDashboardBuild(),
   ]);
-  const [projectFacts, cloudFacts] = await Promise.all([
+  const [projectFacts, cloudFacts, config] = await Promise.all([
     resolveProject(stored, setup),
     readCloudFacts(stored, setup, repository),
+    reading,
   ]);
   const facts: SetupFacts = {
     connection: toView(stored, new Date()),
