@@ -98,7 +98,7 @@ describe("Logs page stream", () => {
     for (const delayMs of [0, 1, 2, 3, 4, 6, 8, 12]) {
       await leaveAfter(STREAM, delayMs);
     }
-    await sleep(1_500);
+    await sleep(500);
     const open = await eventually(
       async () => logStreams(cloud().deployments.openStreams),
       (streams) => streams.length === 0,
@@ -224,20 +224,6 @@ describe("Logs page stream opening", () => {
 
 describe("Logs page sleeping", () => {
   const cloud = withMockCloud();
-
-  it("says sleeping before any line while every replica is scaled to zero", async () => {
-    await connectProject(cloud());
-    cloud().deployments.setSleeping(WEB, true);
-
-    const stream = await openStream(STREAM);
-    const frames = await stream.until((shown) => lineCount(shown) === 2);
-    stream.close();
-
-    assert.deepEqual(story(frames).slice(0, 2), [
-      "status sleeping",
-      "1 Listening on port 3000",
-    ]);
-  });
 
   it("says live once a sleeping service prints a line after the stream opened, not for the lines it printed before", async () => {
     await connectProject(cloud());

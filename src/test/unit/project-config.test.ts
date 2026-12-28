@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import childProcess, { type SpawnOptions } from "node:child_process";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { mock } from "node:test";
 import {
   apiHttpPort,
   feedsOf,
@@ -275,6 +277,7 @@ async function cachedCopiesOf(project: string): Promise<string[]> {
 
 describe("project config file", function () {
   this.timeout(HANG_TEST_MS);
+  afterEach(() => mock.restoreAll());
 
   it("writes nothing while it reads the config, not even a transpiled copy", async () => {
     const project = await mkdtemp(join(tmpdir(), "antelope-cloud-config-"));
@@ -307,7 +310,19 @@ describe("project config file", function () {
     );
   });
 
-  it("gives up on a config that never finishes loading, even one that ignores SIGTERM", async () => {
+  it("gives up on a config that never finishes loading, even one that ignores SIGTERM", async function () {
+    this.timeout(10_000);
+    const { spawn } = childProcess;
+    mock.method(
+      childProcess,
+      "spawn",
+      (command: string, args: string[], options: SpawnOptions) =>
+        spawn(command, args, {
+          ...options,
+          timeout: (options.timeout ?? 0) / 10,
+        }),
+    );
+
     assert.deepEqual(
       await hardcodedIn(
         appConfig(

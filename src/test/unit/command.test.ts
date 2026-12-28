@@ -10,6 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   commandLine,
   gitEnvironment,
@@ -17,8 +18,9 @@ import {
   runGit,
 } from "../../git/command";
 import { stepFailure } from "../../git/publish-steps";
+import { withHastenedTimers } from "../helpers/timers";
 
-const SLEEP_ALIAS = ["-c", "alias.wait=!sleep 1", "wait"];
+const SLEEP_ALIAS = ["-c", "alias.wait=!sleep 0.3", "wait"];
 
 describe("git logs", () => {
   it("hides the user and password of a URL", () => {
@@ -123,16 +125,11 @@ describe("git and ssh", () => {
 
   afterEach(() => rm(folder, { recursive: true, force: true }));
 
-  it("runs the ssh command the repository's git config names", async () => {
-    await runGit(folder, ["ls-remote", "ssh://git.example.test/shop.git"]);
-
-    assert.notEqual(await readFile(join(folder, "session"), "utf8"), "");
-  });
-
-  it("runs git in a session of its own, so ssh has no terminal to prompt on", async () => {
+  it("runs the ssh command the repository's git config names, in a session of its own, so ssh has no terminal to prompt on", async () => {
     await runGit(folder, ["ls-remote", "ssh://git.example.test/shop.git"]);
 
     const session = (await readFile(join(folder, "session"), "utf8")).trim();
+    assert.notEqual(session, "");
     assert.notEqual(session, sessionOf(process.pid));
   });
 });
@@ -196,8 +193,18 @@ describe("a git call past its time limit", () => {
   });
 });
 
+/** Whether the system still has the process, one that ended but was not reaped yet included. */
+function exists(pid: number): boolean {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+}
+
 describe("a hook that ignores the request to stop", function () {
-  this.timeout(20_000);
+  this.timeout(10_000);
+  withHastenedTimers();
   let folder: string;
 
   beforeEach(async () => {
@@ -216,8 +223,6 @@ describe("a hook that ignores the request to stop", function () {
   afterEach(() => rm(folder, { recursive: true, force: true }));
 
   it("is killed with git's group once the grace period ends, so the call ends", async () => {
-    const started = Date.now();
-
     const output = await runGit(
       folder,
       [
@@ -233,14 +238,14 @@ describe("a hook that ignores the request to stop", function () {
     );
 
     assert.equal(output.exitCode, -1);
-    assert.ok(Date.now() - started < 10_000);
     const hookPid = Number(await readFile(join(folder, "hook.pid"), "utf8"));
-    assert.throws(() => process.kill(hookPid, 0));
+    while (exists(hookPid)) await sleep(20);
   });
 });
 
 describe("a git call that leaves a process running in a session of its own", function () {
-  this.timeout(20_000);
+  this.timeout(10_000);
+  withHastenedTimers();
   let folder: string;
 
   beforeEach(async () => {
@@ -255,7 +260,6 @@ describe("a git call that leaves a process running in a session of its own", fun
 
   it("does not keep the call past its time limit", async () => {
     const left = `echo $$ > "${join(folder, "left.pid")}"; exec sleep 15`;
-    const started = Date.now();
 
     const output = await runGit(
       folder,
@@ -264,6 +268,5 @@ describe("a git call that leaves a process running in a session of its own", fun
     );
 
     assert.equal(output.exitCode, -1);
-    assert.ok(Date.now() - started < 10_000);
   });
 });

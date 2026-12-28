@@ -9,7 +9,11 @@ import {
 } from "../../connection/device-flow";
 import { type Actor, ConnectionRow, connections } from "../../connection/store";
 import { existingDraft, SetupRow, setups } from "../../setup/store";
-import { eventually, withMockCloud } from "../helpers/connection";
+import {
+  eventually,
+  SIGN_IN_POLL_S,
+  withMockCloud,
+} from "../helpers/connection";
 import {
   clearModuleDocuments,
   insertModuleDocument,
@@ -77,6 +81,7 @@ describe("User data the module keeps", () => {
         });
         await resumeDeviceFlows();
         const actor = { userId, name: "Contract User" };
+        cloud().setNextDeviceInterval(SIGN_IN_POLL_S);
         await actions.connect(tenantId, actor);
         cloud().decideDevice("approve");
         const stored = await eventually(

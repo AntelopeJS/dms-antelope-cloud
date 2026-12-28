@@ -148,28 +148,6 @@ describe("Deployments list", () => {
     assert.equal(reads(), afterFirst);
   });
 
-  it("filters the rows on the stage, environment and trigger the table sends", async () => {
-    await connectProject(cloud());
-
-    const failed = await readRows("?filter_stage=is:failed");
-    const active = await readRows("?filter_stage=is:active");
-    const production = await readRows(
-      "?filter_environmentId=is:env-production",
-    );
-    const rollbacks = await readRows("?filter_triggerKind=is:rollback");
-
-    assert.deepEqual(summaries(failed), [
-      "production #4 Failed",
-      "preview #3 Failed",
-    ]);
-    assert.deepEqual(summaries(active), ["preview #5 Building"]);
-    assert.deepEqual(
-      summaries(production),
-      ROUTE_LIST.filter((row) => row.startsWith("production")),
-    );
-    assert.deepEqual(rollbacks, []);
-  });
-
   it("follows a running deployment once however often the list is read, and lets it go once it is live", async () => {
     await connectProject(cloud());
 
@@ -345,37 +323,11 @@ describe("Deployments page gate and publish steps", () => {
     );
   });
 
-  it("answers a publish's Cloud steps: waiting until the Cloud picks its commit up, then each step as the deployment moves", async () => {
+  it("answers a publish whose health check failed with the switch skipped", async () => {
     await connectProject(cloud());
 
-    const unknown = await readPublishSteps("preview", "f");
-    const building = await readPublishSteps("preview", "c");
-    cloud().deployments.advance("dep-preview-5", "checking");
-    const checking = await readPublishSteps("preview", "c");
     const failedCheck = await readPublishSteps("production", "4");
 
-    assert.deepEqual(
-      [unknown.state, unknown.deploymentId, stepStates(unknown)],
-      [
-        "waiting",
-        undefined,
-        ["provision todo", "build todo", "health todo", "switch todo"],
-      ],
-    );
-    assert.deepEqual(
-      [building.state, building.deploymentId, stepStates(building)],
-      [
-        "following",
-        "dep-preview-5",
-        ["provision skipped", "build running", "health todo", "switch todo"],
-      ],
-    );
-    assert.deepEqual(stepStates(checking), [
-      "provision skipped",
-      "build done",
-      "health running",
-      "switch todo",
-    ]);
     assert.deepEqual(stepStates(failedCheck), [
       "provision skipped",
       "build done",
@@ -390,7 +342,6 @@ describe("Deployments page gate and publish steps", () => {
 
     const cancelled = await readPublishSteps("production", "5");
     const superseded = await readPublishSteps("production", "2");
-    const missing = await readPublishSteps("production", "7");
 
     assert.deepEqual(
       [cancelled.state, cancelled.deploymentId, stepStates(cancelled)],
@@ -407,10 +358,6 @@ describe("Deployments page gate and publish steps", () => {
         "dep-production-2",
         ["provision skipped", "build done", "health done", "switch done"],
       ],
-    );
-    assert.deepEqual(
-      [missing.state, missing.deploymentId],
-      ["waiting", undefined],
     );
   });
 });

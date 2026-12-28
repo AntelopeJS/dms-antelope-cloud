@@ -12,6 +12,7 @@ import {
   beforeOriginAnswers,
   emptyProject,
   git,
+  heldBy,
   installHook,
   newRepository,
   originBranch,
@@ -200,13 +201,15 @@ describe("Environments page promotion refusals", () => {
 
   it("refuses a promotion while a publish runs, and moves nothing", async () => {
     await writeFiles(repository.path, { "pages/quotes.ts": "quotes\n" });
-    await installHook(repository, "pre-commit", "sleep 1");
+    const gate = heldBy(repository);
+    await installHook(repository, "pre-commit", gate.wait);
     const publish = await requestPublish({
       ...PUBLISH_REQUEST,
       environment: "staging",
     });
 
     const refused = await promoteFrom("env-staging");
+    await gate.open();
     await waitForJob();
 
     assert.deepEqual(

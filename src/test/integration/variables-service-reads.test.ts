@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { callApi, ownerToken } from "../helpers/api";
-import { postRoute, signIn, withMockCloud } from "../helpers/connection";
+import {
+  eventually,
+  postRoute,
+  signIn,
+  withMockCloud,
+} from "../helpers/connection";
 import { packageModule, withProjectModules } from "../helpers/project";
 import { newGitHubRepository } from "../helpers/repository";
 import { RUNNING_MONGODB } from "../helpers/resources";
@@ -113,8 +118,10 @@ describe("Variables page reading the services of an environment that runs a data
     );
 
     const reading = pageAnswer();
-    await sleep(HELD_MS);
-    const asked = cloud().requests.includes(APP_SETTINGS);
+    const asked = await eventually(
+      async () => cloud().requests.includes(APP_SETTINGS),
+      Boolean,
+    );
     release();
     await reading;
 

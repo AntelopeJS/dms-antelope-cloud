@@ -15,7 +15,11 @@ import {
 import { connections } from "../../connection/store";
 import { existingDraft, setups } from "../../setup/store";
 import { ownerToken } from "../helpers/api";
-import { eventually, withMockCloud } from "../helpers/connection";
+import {
+  eventually,
+  SIGN_IN_POLL_S,
+  withMockCloud,
+} from "../helpers/connection";
 import { clearModuleDocuments, onlyOnMongo } from "../helpers/mongo";
 import { TEST_MODULE_OPTIONS } from "../stack";
 
@@ -24,7 +28,7 @@ const LEFT = "tenant-lifecycle-left";
 const KEPT = "tenant-lifecycle-kept";
 const LEAVING = { userId: "user-leaving", name: "Leaving Owner" };
 const STAYING = { userId: "user-staying", name: "Staying Owner" };
-const SETTLE_MS = 2_500;
+const MANY_POLLS_MS = 300;
 
 async function stateOf(tenantId: string): Promise<string | undefined> {
   return (await connections().read(tenantId))?.state;
@@ -53,8 +57,13 @@ describe("What the module keeps once a workspace or an owner is gone", () => {
     await clearModuleDocuments();
   });
 
-  async function connected(tenantId: string): Promise<void> {
+  async function connect(tenantId: string): Promise<void> {
+    cloud().setNextDeviceInterval(SIGN_IN_POLL_S);
     await actions.connect(tenantId, LEAVING);
+  }
+
+  async function connected(tenantId: string): Promise<void> {
+    await connect(tenantId);
     cloud().decideDevice("approve");
     const state = await eventually(
       () => stateOf(tenantId),
@@ -111,11 +120,12 @@ describe("What the module keeps once a workspace or an owner is gone", () => {
 
   for (const [name, leave] of leavings) {
     it(`ends the pending sign-in of an owner who ${name}, so its code connects nothing`, async () => {
-      await actions.connect(LEFT, LEAVING);
+      await connect(LEFT);
+      assert.equal(await stateOf(LEFT), "pending");
 
       await leave();
       cloud().decideDevice("approve");
-      await sleep(SETTLE_MS);
+      await sleep(MANY_POLLS_MS);
 
       assert.equal(await stateOf(LEFT), undefined);
     });

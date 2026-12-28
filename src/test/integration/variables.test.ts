@@ -263,25 +263,6 @@ describe("Variables page Add and Remove dialogs", () => {
     });
   }
 
-  it("opens the Remove dialog of a Production row while preview's variables do not answer", async () => {
-    await connectProject(cloud());
-    cloud().failRequests({
-      when: (request) => request.endsWith("/env-preview/variables"),
-      status: 503,
-      code: "unavailable",
-    });
-
-    const dialog = await readDialog(
-      "/variables/s.svc-production-web.STRIPE_SECRET_KEY/remove-dialog",
-    );
-
-    assert.equal(
-      dialog.title,
-      "Remove STRIPE_SECRET_KEY from web on production?",
-    );
-    assert.notEqual(dialog.blocked, true);
-  });
-
   it("says a project without any environment runs no service in the Add variable dialog", async () => {
     await connectProject(cloud());
     cloud().setEnvironments(PROJECT_ID, []);

@@ -3,10 +3,12 @@ import { z } from "zod";
 import { type MockCloud, startMockCloud } from "../mock-cloud";
 import { MOCK_CLOUD_PORT } from "../stack";
 import type { PostBody } from "./api";
+import { stopHostFollowers } from "./host";
 import { postTo, readRoute, routePath } from "./pages";
 
-const POLL_MS = 100;
-const SIGN_IN_POLL_S = 0.01;
+const POLL_MS = 20;
+/** How often a sign-in that {@link startSignIn} started is polled, in seconds. */
+export const SIGN_IN_POLL_S = 0.01;
 const MS_PER_S = 1_000;
 const WAIT_MS = 8_000;
 const SLOW_TEST_MS = 10_000;
@@ -155,14 +157,19 @@ export function titleOf(banner: BannerAnswer): string | null {
 }
 
 /**
- * Starts a sign-in and approves it on the mock, then waits until the page
- * reads it. Its device code asks for a poll every {@link SIGN_IN_POLL_S}, so
- * a test that only needs a signed-in workspace does not wait a whole second.
+ * Starts a sign-in whose device code asks for a poll every
+ * {@link SIGN_IN_POLL_S}, so a test does not wait the whole second of the
+ * other codes for the module to read what the mock decided.
  */
-export async function signIn(mock: MockCloud): Promise<void> {
+export async function startSignIn(mock: MockCloud): Promise<void> {
   mock.setNextDeviceInterval(SIGN_IN_POLL_S);
   const connect = await postRoute("/connect");
   if (!connect.ok) throw new Error(`Connect answered ${connect.status}`);
+}
+
+/** Starts a sign-in and approves it on the mock, then waits until the page reads it. */
+export async function signIn(mock: MockCloud): Promise<void> {
+  await startSignIn(mock);
   mock.decideDevice("approve");
   const state = await eventually(
     readState,
@@ -174,8 +181,8 @@ export async function signIn(mock: MockCloud): Promise<void> {
 
 /**
  * Runs a mock cloud for each test of the suite, at the address the module
- * under test calls, and signs the workspace out after each test. Gives the
- * running mock.
+ * under test calls. After each test, stops the followers of the promotions it
+ * made and signs the workspace out. Gives the running mock.
  */
 export function withMockCloud(): () => MockCloud {
   let mock: MockCloud | undefined;
@@ -184,6 +191,7 @@ export function withMockCloud(): () => MockCloud {
     mock = await startMockCloud({ port: MOCK_CLOUD_PORT });
   });
   afterEach(async () => {
+    stopHostFollowers();
     await postRoute("/sign-out");
     await mock?.close();
   });

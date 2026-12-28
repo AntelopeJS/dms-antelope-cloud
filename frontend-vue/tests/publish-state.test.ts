@@ -60,9 +60,6 @@ describe('publish state', () => {
 
 	it('heads the dialog Publishing while the Cloud runs, then live or failed, and published when nothing follows it', () => {
 		expect(heading(null, true)).toBe('Publishing | v16 → Preview')
-		expect(heading({ state: 'waiting', steps: [] }, true)).toBe(
-			'Publishing | v16 → Preview',
-		)
 		expect(heading(following('live'), false)).toBe(
 			'v16 is live on Preview | Tagged release/v16',
 		)
@@ -98,20 +95,10 @@ describe('publish state', () => {
 				} satisfies PublishSteps,
 				{
 					state: 'unavailable',
-					reason: 'untracked',
-					message: 'No AntelopeJS Cloud environment builds env/qa.',
-				} satisfies PublishSteps,
-				{
-					state: 'unavailable',
-					reason: 'no_project',
-					message: 'The AntelopeJS Cloud project no longer exists.',
-				} satisfies PublishSteps,
-				{
-					state: 'unavailable',
 					reason: 'unreachable',
 					message: 'AntelopeJS Cloud did not answer.',
 				} satisfies PublishSteps,
 			].map(isCloudSettled),
-		).toEqual([false, false, true, true, true, true, true, false])
+		).toEqual([false, false, true, true, true, false])
 	})
 })

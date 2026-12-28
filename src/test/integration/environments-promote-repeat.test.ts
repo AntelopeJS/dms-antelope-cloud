@@ -9,12 +9,14 @@ import {
   signIn,
   withMockCloud,
 } from "../helpers/connection";
+import { configureHost } from "../helpers/host";
 import { englishText } from "../helpers/locale";
 import { postTo } from "../helpers/pages";
 import { PUBLISH_REQUEST, requestPublish } from "../helpers/publishing";
 import {
   beforeOriginAnswers,
   git,
+  heldBy,
   installHook,
   newRepository,
   type PipelineCommits,
@@ -24,12 +26,14 @@ import {
   writeFiles,
 } from "../helpers/repository";
 import type { MockEnvironmentInput } from "../mock-cloud";
+import { TEST_FOLLOW_INTERVAL_MS } from "../stack";
 
 const PROJECT = "prj-acme-shop";
 const PROMOTION_REQUEST = `POST /api/cloud/projects/${PROJECT}/environments/env-production/promotion`;
 const PRODUCTION_REF = "refs/heads/env/production";
-/** Three clicks this far apart outlast the 5 s follower limit the harness sets, while two do not. */
-const CLICK_GAP_MS = 3_000;
+const FOLLOW_LIMIT_MS = 1_000;
+/** Three clicks this far apart outlast {@link FOLLOW_LIMIT_MS}, while two do not. */
+const CLICK_GAP_MS = 600;
 
 const ALREADY_SERVING_TEXT =
   "409 The next environment already serves this version, so there is nothing to promote.";
@@ -241,6 +245,8 @@ describe("Environments page promotion beside another promotion or a publish", ()
     cloud().setEnvironments(PROJECT, stagingThenProduction(commits));
   });
 
+  afterEach(() => configureHost());
+
   it("answers both clicks of a double-clicked promotion, puts the commit on origin, and asks AntelopeJS Cloud for no build before the push reaches it", async () => {
     const answers = await Promise.all([promoteStaging(), promoteStaging()]);
 
@@ -254,8 +260,13 @@ describe("Environments page promotion beside another promotion or a publish", ()
     );
   });
 
-  it("asks AntelopeJS Cloud for the build once the first push's follower ran out, however often the owner clicked since", async function () {
-    this.timeout(30_000);
+  it("asks AntelopeJS Cloud for the build once the first push's follower ran out, however often the owner clicked since", async () => {
+    configureHost({
+      promotionFollow: {
+        intervalMs: TEST_FOLLOW_INTERVAL_MS,
+        limitMs: FOLLOW_LIMIT_MS,
+      },
+    });
     const answers = [await promoteStaging()];
     await sleep(CLICK_GAP_MS);
     answers.push(await promoteStaging());
@@ -270,10 +281,11 @@ describe("Environments page promotion beside another promotion or a publish", ()
 
   it("refuses a publish asked for while a promotion reads origin, and the promotion goes through", async () => {
     const reading = join(repository.path, ".git", "promotion-reads-origin");
+    const gate = heldBy(repository);
     await beforeOriginAnswers(
       repository,
       "upload-pack",
-      `touch "${reading}"\nsleep 2`,
+      `touch "${reading}"\n${gate.wait}`,
     );
     await writeFiles(repository.path, { "pages/quotes.ts": "quotes\n" });
 
@@ -290,6 +302,7 @@ describe("Environments page promotion beside another promotion or a publish", ()
       ...PUBLISH_REQUEST,
       environment: "staging",
     });
+    await gate.open();
 
     assert.deepEqual(
       [

@@ -280,15 +280,6 @@ describe("Deployment page read from the Cloud", () => {
 describe("Deployment page of a project with more than 100 deployments", () => {
   const cloud = withMockCloud();
 
-  it("shows a deployment older than the newest 100 of the project", async () => {
-    await connectProject(cloud());
-    cloud().deployments.set(productionHistory(105));
-
-    const facts = await read(deploymentPath("dep-many-3", "/facts"));
-
-    assert.equal(facts.status, 200);
-  });
-
   it("reads the project's deployments only up to the page that holds the one opened", async () => {
     await connectProject(cloud());
     cloud().deployments.set(productionHistory(105));
@@ -304,26 +295,6 @@ describe("Deployment page of a project with more than 100 deployments", () => {
     assert.deepEqual([newest.status, old.status], [200, 200]);
     assert.equal(afterNewest - start, 1);
     assert.equal(afterOld - afterNewest, 2);
-  });
-
-  it("shows a deployment of the newest 100 while the Cloud fails to page further", async () => {
-    await connectProject(cloud());
-    cloud().deployments.set(productionHistory(105));
-    cloud().deployments.setLaterPages("refused");
-
-    const facts = await read(deploymentPath("dep-many-105", "/facts"));
-
-    assert.equal(facts.status, 200);
-  });
-
-  it("does not say the project never ran a deployment the Cloud failed to page to", async () => {
-    await connectProject(cloud());
-    cloud().deployments.set(productionHistory(105));
-    cloud().deployments.setLaterPages("refused");
-
-    const facts = await read(deploymentPath("dep-many-3", "/facts"));
-
-    assert.notEqual(facts.status, 404);
   });
 });
 

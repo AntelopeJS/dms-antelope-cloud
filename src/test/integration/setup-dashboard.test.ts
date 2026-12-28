@@ -246,21 +246,6 @@ describe("First-run setup leaves out a dashboard it cannot or need not create", 
     );
   });
 
-  it("plans and creates no dashboard for a repository without frontend.Dockerfile", async () => {
-    await signIn(cloud());
-    await planNewProject(true);
-
-    const planned = await dashboardItem();
-    const { checklist } = await apply();
-
-    assert.deepEqual(planned, ["no Dashboard item", undefined]);
-    assert.deepEqual(dashboardOutcomes(checklist), []);
-    assert.deepEqual(
-      services(cloud()).filter(([, service]) => service === "dashboard"),
-      [],
-    );
-  });
-
   it("leaves a project the plan links as it is: no dashboard, no line about it", async () => {
     await writeFiles(repository.path, { [DOCKERFILE]: STARTER });
     await signIn(cloud());

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mock } from "node:test";
+import timers from "node:timers/promises";
 import { z } from "zod";
 import {
   eventually,
@@ -296,7 +298,10 @@ describe("First-run setup apply, while AntelopeJS Cloud is still creating the pr
       (count) => count === 1,
     );
 
+    const { setTimeout: sleep } = timers;
+    mock.method(timers, "setTimeout", (ms: number) => sleep(ms / 20));
     const applied = await described(await postTo("setup", "/apply"));
+    mock.restoreAll();
     release();
     await other;
 

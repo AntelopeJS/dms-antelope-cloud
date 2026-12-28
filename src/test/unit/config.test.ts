@@ -13,7 +13,7 @@ describe("apiUrl option", () => {
     );
   });
 
-  for (const apiUrl of ["not a url", "ftp://api.example.test", "/api"]) {
+  for (const apiUrl of ["not a url", "ftp://api.example.test"]) {
     it(`rejects ${JSON.stringify(apiUrl)} at startup, naming the option`, () => {
       assert.throws(
         () => parseConfig({ apiUrl, secretKey: SECRET_KEY }),

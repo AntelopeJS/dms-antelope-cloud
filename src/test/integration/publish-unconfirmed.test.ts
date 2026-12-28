@@ -9,7 +9,11 @@ import {
   removeProjectConfig,
   writeProjectConfig,
 } from "../helpers/project";
-import { PUBLISH_REQUEST, requestPublish } from "../helpers/publishing";
+import {
+  PUBLISH_REQUEST,
+  requestPublish,
+  waitForJob,
+} from "../helpers/publishing";
 import {
   commitAll,
   git,
@@ -112,24 +116,25 @@ describe("Publish to a Production of a managed project that AntelopeJS Cloud can
   });
   afterEach(removeProjectConfig);
 
-  for (const { name, status, code, said } of FAILURES) {
-    it(`refuses before any git write when AntelopeJS Cloud ${name} mid-check, and says it could not confirm`, async () => {
+  it("refuses before any git write whatever AntelopeJS Cloud answers mid-check, and says it could not confirm", async () => {
+    const before = await gitState(repository);
+
+    for (const { name, status, code, said } of FAILURES) {
       failVariables(cloud, status, code);
-      const before = await gitState(repository);
 
       const refused = await requestPublish(PRODUCTION);
 
-      assert.equal(refused.status, 409);
-      assert.equal(refused.refusal?.code, "environment_unconfirmed");
+      assert.equal(refused.status, 409, name);
+      assert.equal(refused.refusal?.code, "environment_unconfirmed", name);
       assert.match(
         refused.refusal?.message ?? "",
         /could not confirm that Production can start.*Nothing was pushed\. Try again/s,
       );
       assert.match(refused.refusal?.message ?? "", said);
-      assert.deepEqual(await gitState(repository), before);
-      assert.equal(await originBranch(repository.path, "env/production"), null);
-    });
-  }
+      assert.deepEqual(await gitState(repository), before, name);
+    }
+    assert.equal(await originBranch(repository.path, "env/production"), null);
+  });
 
   it("publishes again once AntelopeJS Cloud answers", async () => {
     failVariables(cloud, 503, null);
@@ -137,6 +142,7 @@ describe("Publish to a Production of a managed project that AntelopeJS Cloud can
     cloud().failRequests(null);
 
     const started = await requestPublish(PRODUCTION);
+    await waitForJob();
 
     assert.equal(refused.status, 409);
     assert.equal(started.status, 202);

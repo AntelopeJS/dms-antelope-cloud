@@ -202,8 +202,7 @@ describe('ChangedFiles', () => {
 	})
 
 	it('shows nothing until the first answer arrives', () => {
-		const stub = installDms()
-		stub.data.value = null
+		installDms()
 		const wrapper = mount(ChangedFiles, { props: { fetchUrl: '/api/files' } })
 		expect(wrapper.find('[data-testid="changed-files-empty"]').exists()).toBe(
 			false,

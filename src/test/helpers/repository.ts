@@ -244,6 +244,22 @@ export async function installHook(
   await chmod(file, 0o755);
 }
 
+/** Where a script of the repository waits until the test lets it go on. */
+interface Gate {
+  /** The shell line that waits. */
+  readonly wait: string;
+  open(): Promise<void>;
+}
+
+/** A closed gate for the hooks and origin scripts of `repository`. */
+export function heldBy(repository: TestRepository): Gate {
+  const file = join(repository.path, ".git", "gate-open");
+  return {
+    wait: `while [ ! -e "${file}" ]; do sleep 0.02; done`,
+    open: () => writeFile(file, ""),
+  };
+}
+
 /**
  * Runs `script` each time the module's repository reaches origin, before
  * origin answers: `upload-pack` serves its reads of origin, `receive-pack`

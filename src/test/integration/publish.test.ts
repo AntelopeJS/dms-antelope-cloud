@@ -15,6 +15,7 @@ import {
   cloneOrigin,
   commitAll,
   git,
+  heldBy,
   installHook,
   newRepository,
   pushFromAnotherClone,
@@ -405,11 +406,13 @@ describe("Publish requests", function () {
   beforeEach(newProject);
 
   it("refuses a second publish while one runs", async () => {
-    await installHook(repository, "pre-commit", "sleep 1");
+    const gate = heldBy(repository);
+    await installHook(repository, "pre-commit", gate.wait);
 
     const first = await requestPublish(PUBLISH_REQUEST);
     const second = await requestPublish(PUBLISH_REQUEST);
     const summary = await readSummary();
+    await gate.open();
     const job = await waitForJob();
 
     assert.equal(first.status, 202);
