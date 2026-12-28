@@ -18,7 +18,9 @@ import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
 const READ_OF_PROJECT = `GET /api/cloud/projects/${PROJECT}`;
 const READ_OF_ENVIRONMENTS = `${READ_OF_PROJECT}/environments`;
 const READ_OF_LINK = `${READ_OF_PROJECT}/repository`;
+const READ_OF_APP_SETTINGS = `GET /api/cloud/services/${APP}/settings`;
 const TO_PRODUCTION = { ...PUBLISH_REQUEST, environment: "production" };
+const SETTINGS = /^GET \/api\/cloud\/services\/([^/]+)\/settings$/;
 const STAGES = ["preview", "staging"].map((name) => ({
   ...EMPTY_PRODUCTION,
   id: `env-${name}`,
@@ -27,11 +29,16 @@ const STAGES = ["preview", "staging"].map((name) => ({
   isProtected: false,
 }));
 
-/** How many times the mock was asked for the list of environments and for the project while `run` ran. */
+/** How many times the mock was asked for the list of environments and for the project while `run` ran, and the services whose settings it was asked for, sorted. */
 async function readsDuring<T>(
   cloud: MockCloud,
   run: () => Promise<T>,
-): Promise<{ value: T; lists: number; projects: number }> {
+): Promise<{
+  value: T;
+  lists: number;
+  projects: number;
+  settings: string[];
+}> {
   const earlier = cloud.requests.length;
   const value = await run();
   const made = cloud.requests.slice(earlier);
@@ -39,13 +46,16 @@ async function readsDuring<T>(
     value,
     lists: made.filter((request) => request === READ_OF_ENVIRONMENTS).length,
     projects: made.filter((request) => request === READ_OF_PROJECT).length,
+    settings: made
+      .flatMap((request) => SETTINGS.exec(request)?.slice(1) ?? [])
+      .sort(),
   };
 }
 
 describe("Reads of a managed project whose environments the plan filled", () => {
   const cloud = withEmptyProduction();
 
-  it("lists the environments once for a plan of Production, Preview and Staging", async () => {
+  it("lists the environments once and asks once for the settings of each app and dashboard for a plan of Production, Preview and Staging", async () => {
     cloud().setEnvironments(PROJECT, [
       DEVELOPMENT_ENVIRONMENT,
       EMPTY_PRODUCTION,
@@ -58,7 +68,7 @@ describe("Reads of a managed project whose environments the plan filled", () => 
     assert.equal(planned.status, 200, await planned.clone().text());
     await apply();
 
-    const { value, lists, projects } = await readsDuring(
+    const { value, lists, projects, settings } = await readsDuring(
       cloud(),
       lacksOnThePlan,
     );
@@ -66,6 +76,13 @@ describe("Reads of a managed project whose environments the plan filled", () => 
     assert.deepEqual(value, []);
     assert.equal(lists, 1);
     assert.ok(projects <= 2, `The plan read the project ${projects} times`);
+    assert.deepEqual(
+      settings,
+      ["preview", "production", "staging"].flatMap((name) => [
+        `svc-env-${name}-app`,
+        `svc-env-${name}-dashboard`,
+      ]),
+    );
   });
 
   it("lists the environments once and reads the project once to refuse a publish, beside the list the publish starts with", async () => {
@@ -121,6 +138,39 @@ describe("Reads of a managed project AntelopeJS Cloud answers in part", () => {
   it("refuses a publish with what AntelopeJS Cloud answered to a failed read of the project", async () => {
     cloud().failRequests({
       when: (request) => request === READ_OF_PROJECT,
+      status: 503,
+      code: "cloud.errors.unavailable",
+    });
+
+    const { status, refusal } = await requestPublish(TO_PRODUCTION);
+
+    assert.equal(status, 409);
+    assert.equal(refusal?.code, "environment_unconfirmed");
+    assert.match(
+      refusal?.message ?? "",
+      /answered 503 cloud\.errors\.unavailable/,
+    );
+  });
+
+  it("plans a volume for an app whose settings AntelopeJS Cloud refuses to read", async () => {
+    await apply();
+    const read = await lacksOnThePlan();
+    cloud().failRequests({
+      when: (request) => request === READ_OF_APP_SETTINGS,
+      status: 403,
+      code: "cloud.errors.access.forbidden",
+    });
+
+    const refused = await lacksOnThePlan();
+
+    assert.deepEqual(read, []);
+    assert.deepEqual(refused, [["Production · App volume", "To attach"]]);
+  });
+
+  it("refuses a publish with what AntelopeJS Cloud answered to a failed read of the app's settings", async () => {
+    await apply();
+    cloud().failRequests({
+      when: (request) => request === READ_OF_APP_SETTINGS,
       status: 503,
       code: "cloud.errors.unavailable",
     });

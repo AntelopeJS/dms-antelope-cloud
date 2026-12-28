@@ -40,7 +40,6 @@ import {
   readProjectConfig,
   unneededVariables,
 } from "../variables/project-config";
-import { volumeOf } from "../variables/read";
 import { type AppStorage, appStorageOf } from "./storage";
 import { FILES_VOLUME } from "./volume";
 
@@ -152,8 +151,6 @@ interface EnvironmentState {
   readonly roles: ServiceRoles;
   /** What applying the project's modules creates, `null` for none to apply. */
   readonly plan: ResourcePlan | null;
-  /** Where its one app mounts its volume, `null` for none, or no app. */
-  readonly appVolume: string | null;
   /** The `envOverrides` keys no service of it reads. */
   readonly unneeded: ReadonlySet<string>;
   /** The branch it builds, `null` when it builds none. */
@@ -231,10 +228,6 @@ export async function readEnvironmentState(
     environment.services,
     new Set(resources.map(({ serviceId }) => serviceId)),
   );
-  const app = appOf(roles);
-  const { storage } = expected;
-  const appVolume =
-    storage.kind === "local_disk" ? await volumeOf(api, app) : null;
   const unneeded = unneededVariables(expected.config, detail.branch);
   const undeployed = detail.services.some(
     ({ id, servingRevisionId, targetRevisionId }) =>
@@ -249,7 +242,6 @@ export async function readEnvironmentState(
     variables,
     roles,
     plan,
-    appVolume,
     branch: detail.branch,
     undeployed,
     unneeded,
@@ -333,7 +325,7 @@ function decidedRead(
     app !== null &&
     expected.storage.kind === "local_disk"
       ? FILES_VOLUME.mountPath
-      : state.appVolume;
+      : roles.appVolume;
   return {
     app,
     dashboard,
@@ -448,7 +440,7 @@ function serviceLacks(
     ) {
       lacks.push({ kind: "app_address" });
     }
-    if (expected.storage.kind === "local_disk" && state.appVolume === null) {
+    if (expected.storage.kind === "local_disk" && roles.appVolume === null) {
       lacks.push({ kind: "app_volume" });
     }
   }
