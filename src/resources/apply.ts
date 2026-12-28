@@ -12,7 +12,7 @@ import {
   refuse,
 } from "../connection/refusals";
 import { announce } from "../connection/announce";
-import { readCloud } from "../connection/cloud";
+import { callCloud } from "../connection/cloud";
 import {
   type ProjectConfig,
   readProjectConfig,
@@ -167,7 +167,7 @@ export async function applyResources(
     readProjectModules(),
     readProjectConfig(),
   ]);
-  const outcome = await readCloud(stored, async (api): Promise<ApplyAnswer> => {
+  const outcome = await callCloud(stored, async (api): Promise<ApplyAnswer> => {
     const project = await api.readProject(projectId);
     const environment = pickEnvironment(project.environments, requested);
     if (!environment) return { kind: "missing" };
