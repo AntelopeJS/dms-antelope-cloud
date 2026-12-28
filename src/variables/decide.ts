@@ -12,7 +12,7 @@ import {
 } from "./actions";
 import { inTurn } from "../turns";
 import { type DecidedPlan, type PlannedValue, secretGroupOf } from "./decided";
-import type { ProjectConfig } from "./project-config";
+import { type ProjectConfig, readProjectConfig } from "./project-config";
 import { readVariables, type VariablesRead } from "./read";
 
 const MESSAGE_KEY_PREFIX = "$dms_antelope_cloud.errors.";
@@ -232,10 +232,13 @@ export function inVariablesTurn<T>(
  * project the tenant publishes: the addresses of its app and its dashboard,
  * the header AntelopeJS Cloud's gateway sets, and the secrets the project
  * owns, generated here and sent as secrets. The plan is computed from a new
- * read, so a variable a service holds by then is left as it is. A generated
- * secret is never logged nor stored, and none is answered but the setup
- * token, once. When a write is refused, the tenant's open pages read again,
- * to show the values set before it.
+ * read, so a variable a service holds by then is left as it is. The project's
+ * config is loaded before that read lists the variables, so the list is not
+ * left waiting for the config: a variable another person or server sets in
+ * the meantime is not replaced. A generated secret is never logged nor
+ * stored, and none is answered but the setup token, once. When a write is
+ * refused, the tenant's open pages read again, to show the values set before
+ * it.
  *
  * @param environment The environment, by id or by name
  * @throws The refusal of a tenant without a project, of an environment the
@@ -255,6 +258,7 @@ async function setMissing(
   tenantId: string,
   environment: string,
 ): Promise<DecidedAnswer> {
+  await readProjectConfig();
   const read = await readVariables(await readConnection(tenantId));
   if (read.kind !== "ok") throw refuse(unreadable(read));
   const decided = read.decided.find(
