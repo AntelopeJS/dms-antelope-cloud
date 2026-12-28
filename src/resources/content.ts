@@ -5,7 +5,7 @@ import type {
 import type { NavCardItem } from "@antelopejs/interface-dms/base/nav-card-grid";
 import type { Connection, Unfed } from "./connect";
 import { dependencies } from "./format";
-import type { ResourcesRead } from "./read";
+import type { NextPlan, ResourcesRead } from "./read";
 import { environmentRoute, RESOURCES_ROUTES, resourcesPageUrl } from "./routes";
 
 function reviewPlan(environment: string): BannerButtonAction {
@@ -124,10 +124,10 @@ export function resourcesBanner(read: ResourcesRead): BannerContent | null {
  * the publish form: the databases the plan creates, named after the modules
  * that need them, with a link to review the plan. Publishing never creates
  * them: AntelopeJS Cloud does when the plan is applied, unless it refuses the
- * plan. `null` when the version needs nothing more.
+ * plan. `null` when the version needs nothing more, or no plan was read.
  */
-export function publishNote(read: ResourcesRead): BannerContent | null {
-  if (read.kind !== "ok" || read.plan.create.length === 0) return null;
+export function publishNote(read: NextPlan | undefined): BannerContent | null {
+  if (!read || read.plan.create.length === 0) return null;
   const { create, canApply } = read.plan;
   const { name } = read.environment;
   const labels = create.map(({ label }) => label).join(", ");
