@@ -33,6 +33,10 @@ export async function send(
 ): Promise<void> {
   if (reply.delayMs) await sleep(reply.delayMs);
   if (reply.events) return stream(response, reply.events);
+  if (reply.isDropped) {
+    response.destroy();
+    return;
+  }
   response.writeHead(reply.status, {
     "content-type": "application/json",
     ...reply.headers,

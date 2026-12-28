@@ -11,6 +11,7 @@ import {
   type DeviceDecision,
   type HealthAnswer,
   hold,
+  type LostAnswer,
   type MockLatency,
   type MockProject,
   type MockRequest,
@@ -167,11 +168,16 @@ export interface MockCloud extends MockResources {
    */
   push(branch: string, commit: string): void;
   /**
-   * Acts on each of the next `count` Cloud API requests, then answers it 502:
-   * answers lost on their way back. With `when`, only the requests it says
-   * yes to, given their `"METHOD /path"`, count and lose their answer.
+   * Acts on each of the next `count` Cloud API requests, then answers it 502,
+   * or drops its connection when `as` is `dropped`: answers lost on their way
+   * back. With `when`, only the requests it says yes to, given their
+   * `"METHOD /path"`, count and lose their answer.
    */
-  loseAnswers(count: number, when?: (request: string) => boolean): void;
+  loseAnswers(
+    count: number,
+    when?: (request: string) => boolean,
+    as?: LostAnswer,
+  ): void;
   /**
    * Holds back the answers to the Cloud API requests that `when` says yes
    * to, given their `"METHOD /path"`, once it decided them, until the
@@ -272,7 +278,7 @@ function initialState(origin: string): MockState {
     resources: createResourcesState(),
     variables: defaultVariables(),
     deployments: createDeploymentState(),
-    lostAnswers: { count: 0, when: () => true },
+    lostAnswers: { count: 0, when: () => true, as: "bad_gateway" },
     heldAnswers: undefined,
     heldRequests: undefined,
     heldCreations: undefined,
@@ -446,8 +452,8 @@ function environmentMethods(
     push(branch, commit) {
       pushBranch(state, branch, commit);
     },
-    loseAnswers(count, when = () => true) {
-      state.lostAnswers = { count, when };
+    loseAnswers(count, when = () => true, as = "bad_gateway") {
+      state.lostAnswers = { count, when, as };
     },
     holdAnswers: (when) => hold(state, "heldAnswers", when),
     holdRequests: (when) => hold(state, "heldRequests", when),

@@ -10,6 +10,9 @@ import { heldBy, postVariables, PROJECT_ID } from "../helpers/variables";
 
 const ENVIRONMENT = "env-live";
 const ACTION = `/decided?environment=${ENVIRONMENT}`;
+const SERVICES = `/api/cloud/projects/${PROJECT_ID}/environments/${ENVIRONMENT}/services`;
+const DASHBOARD_WRITE = `PUT ${SERVICES}/svc-${ENVIRONMENT}-dashboard/variables/DMS_BOOTSTRAP_SECRET`;
+const APP_REMOVAL = `DELETE ${SERVICES}/svc-${ENVIRONMENT}-api/variables/BOOTSTRAP_SECRET`;
 
 describe("Variables page sets a secret two services share", () => {
   const cloud = withMockCloud();
@@ -80,4 +83,30 @@ describe("Variables page sets a secret two services share", () => {
       assert.equal(app, dashboard);
     });
   }
+
+  it("on neither when the connection drops on the dashboard's write, then on the app's removal", async () => {
+    cloud().loseAnswers(
+      2,
+      (request) => request === DASHBOARD_WRITE || request === APP_REMOVAL,
+      "dropped",
+    );
+
+    const lost = await postVariables(ACTION);
+
+    assert.deepEqual([lost.status, shared()], [502, [undefined, undefined]]);
+  });
+
+  it("on neither when AntelopeJS Cloud is unavailable the first time it is asked to remove the app's", async () => {
+    cloud().loseAnswers(1, (request) => request === DASHBOARD_WRITE);
+    cloud().failRequests({
+      when: (request, earlier) =>
+        request === APP_REMOVAL && !earlier.includes(APP_REMOVAL),
+      status: 503,
+      code: null,
+    });
+
+    const lost = await postVariables(ACTION);
+
+    assert.deepEqual([lost.status, shared()], [502, [undefined, undefined]]);
+  });
 });
