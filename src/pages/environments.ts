@@ -21,7 +21,11 @@ import {
 } from "@antelopejs/interface-dms/base/table-view";
 import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
-import { announceProject, PROJECT_TOPICS } from "../connection/announce";
+import {
+  announceProject,
+  PROJECT_TOPIC,
+  PROJECT_TOPICS,
+} from "../connection/announce";
 import { readConnection, type CurrentConnection } from "../connection/current";
 import { toView } from "../connection/view";
 import {
@@ -67,7 +71,7 @@ const text = new DefaultDataTypes.StringType();
 
 const ENVIRONMENTS_TABLE = tableViewFromSource({
   fetchUrl: environmentsRoute(ENVIRONMENTS_ROUTES.rows),
-  realtimeTopic: PROJECT_TOPICS,
+  realtimeTopic: PROJECT_TOPIC,
   labelKey: "label",
   columns: {
     order: { name: "#", type: text, order: 0, size: 56 },
