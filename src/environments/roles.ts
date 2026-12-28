@@ -85,6 +85,12 @@ export interface ServiceRoles {
   readonly apps: readonly string[];
   /** The dashboard, `null` when the environment runs none. */
   readonly dashboard: string | null;
+  /**
+   * Where the one app mounts its volume: `null` for no app or several, for an
+   * app without a volume, and for one whose settings AntelopeJS Cloud refuses
+   * to read.
+   */
+  readonly appVolume: string | null;
 }
 
 /**
@@ -94,20 +100,30 @@ export interface ServiceRoles {
  */
 type NamedDockerfile = string | null | undefined;
 
-async function dockerfileOf(
+/** What the roles take from the settings of a service. */
+interface SettingsRead {
+  readonly dockerfile: NamedDockerfile;
+  /** Where it mounts its volume, `null` for none or when AntelopeJS Cloud does not say. */
+  readonly volume: string | null;
+}
+
+async function settingsOf(
   api: CloudApi,
   serviceId: string,
-): Promise<NamedDockerfile> {
+): Promise<SettingsRead> {
   try {
-    const { source } = await api.serviceSettings(serviceId);
-    return source?.dockerfilePath;
+    const { source, volumes } = await api.serviceSettings(serviceId);
+    return {
+      dockerfile: source?.dockerfilePath,
+      volume: volumes?.[0]?.mountPath ?? null,
+    };
   } catch (error) {
     const isUnreadable =
       error instanceof CloudApiError &&
       error.status !== HTTP_UNAUTHORIZED &&
       error.status < HTTP_SERVER_ERROR;
     if (!isUnreadable) throw error;
-    return undefined;
+    return { dockerfile: undefined, volume: null };
   }
 }
 
@@ -160,9 +176,10 @@ export function dashboardAmong(
 }
 
 /**
- * What each of `services` is, given the databases among them. The Dockerfile
- * of every service that is not a database is read, since the one that
- * builds the dashboard is not the app even when it is alone.
+ * What each of `services` is, given the databases among them. The settings of
+ * every service that is not a database are read once, for its Dockerfile,
+ * since the one that builds the dashboard is not the app even when it is
+ * alone, and for its volume.
  *
  * @param databases The ids of the databases AntelopeJS Cloud runs for the environment
  * @throws The `CloudApiError` of a read AntelopeJS Cloud does not answer, or
@@ -178,14 +195,16 @@ export async function rolesAmong(
     others.map(async ({ id, name }) => ({
       id,
       name,
-      dockerfile: await dockerfileOf(api, id),
+      ...(await settingsOf(api, id)),
     })),
   );
   const dashboard = dashboardAmong(candidates);
+  const apps = candidates.filter(({ id }) => id !== dashboard);
   return {
     databases,
-    apps: others.flatMap(({ id }) => (id === dashboard ? [] : [id])),
+    apps: apps.map(({ id }) => id),
     dashboard,
+    appVolume: apps.length === 1 ? apps[0].volume : null,
   };
 }
 

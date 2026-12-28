@@ -1,12 +1,23 @@
 import assert from "node:assert/strict";
+import { CloudApi } from "@antelopejs/cloud-sdk";
 import type { Dashboards } from "../../dashboard/actions";
 import type { EnvironmentAddresses } from "../../dashboard/service";
 import { environmentRows } from "../../environments/content";
-import { appOf, dashboardAmong } from "../../environments/roles";
+import { appOf, dashboardAmong, rolesAmong } from "../../environments/roles";
 import { environment } from "../helpers/environments";
 
 const API = { id: "svc-app", name: "app" };
 const DASHBOARD = { id: "svc-dashboard", name: "dashboard" };
+
+/** A Cloud API that answers `volumes`, when given, in the settings of every service, none built by a Dockerfile. */
+function answering(volumes?: { mountPath: string }[]): CloudApi {
+  const source = { type: "upload", repository: null, dockerfilePath: null };
+  return new CloudApi({
+    token: "test-token",
+    baseUrl: "https://cloud.example.test",
+    fetch: async () => Response.json({ source, volumes }),
+  });
+}
 
 describe("What the services of an environment are", () => {
   it("takes one service alone for the app, unless the dashboard's Dockerfile builds it", () => {
@@ -104,11 +115,34 @@ describe("What the services of an environment are", () => {
   });
 
   it("names the app only when the environment runs one", () => {
-    const databases = new Set<string>();
+    const others = { databases: new Set<string>(), appVolume: null };
 
-    assert.equal(appOf({ databases, apps: ["a"], dashboard: "d" }), "a");
-    assert.equal(appOf({ databases, apps: [], dashboard: null }), null);
-    assert.equal(appOf({ databases, apps: ["a", "b"], dashboard: null }), null);
+    assert.equal(appOf({ ...others, apps: ["a"], dashboard: "d" }), "a");
+    assert.equal(appOf({ ...others, apps: [], dashboard: null }), null);
+    assert.equal(appOf({ ...others, apps: ["a", "b"], dashboard: null }), null);
+  });
+});
+
+describe("What AntelopeJS Cloud's settings say of the services of an environment", () => {
+  it("gives the volume of the one app, and none for two", async () => {
+    const mountPath = "/srv/uploads";
+    const api = answering([{ mountPath }]);
+    const worker = { id: "svc-worker", name: "worker" };
+
+    const alone = await rolesAmong(api, [API], new Set());
+    const beside = await rolesAmong(api, [API, worker], new Set());
+
+    assert.deepEqual([alone.apps, alone.appVolume], [[API.id], mountPath]);
+    assert.deepEqual(
+      [beside.apps, beside.appVolume],
+      [[API.id, worker.id], null],
+    );
+  });
+
+  it("tells the services apart when the settings name no volumes field", async () => {
+    const { apps, appVolume } = await rolesAmong(answering(), [API], new Set());
+
+    assert.deepEqual([apps, appVolume], [[API.id], null]);
   });
 });
 

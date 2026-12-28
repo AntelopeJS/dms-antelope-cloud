@@ -1,9 +1,8 @@
-import { type CloudApi, CloudApiError } from "@antelopejs/cloud-sdk";
+import type { CloudApi } from "@antelopejs/cloud-sdk";
 import { type CloudRead, readCloud } from "../connection/cloud";
 import type { CurrentConnection } from "../connection/current";
 import { readDashboardBuild } from "../dashboard/dockerfile";
-import { appOf, rolesAmong, type ServiceRoles } from "../environments/roles";
-import { appStorageOf } from "../setup/storage";
+import { rolesAmong, type ServiceRoles } from "../environments/roles";
 import { plannedConnections } from "../resources/connect";
 import {
   type DecidedFacts,
@@ -23,9 +22,6 @@ import {
   readProjectConfig,
   unneededVariables,
 } from "./project-config";
-
-const HTTP_UNAUTHORIZED = 401;
-const HTTP_SERVER_ERROR = 500;
 
 /** What AntelopeJS Cloud can decide for an environment of the project. */
 export interface EnvironmentDecided {
@@ -81,46 +77,13 @@ interface Listed extends EnvironmentVariables {
   readonly roles: ServiceRoles;
   readonly addresses: ReadonlyMap<string, string>;
   readonly resources: Resources;
-  /** Where its one app mounts its volume, `null` for none or when not read. */
-  readonly appVolume: string | null;
 }
 
-/**
- * Where the app mounts its volume: `null` for no app, no volume, or settings
- * AntelopeJS Cloud refuses to read, so the folder is left to the person.
- *
- * @throws The `CloudApiError` of a read answered with a refused token or a
- * server error
- */
-export async function volumeOf(
-  api: CloudApi,
-  serviceId: string | null,
-): Promise<string | null> {
-  if (serviceId === null) return null;
-  try {
-    const [volume] = (await api.serviceSettings(serviceId)).volumes;
-    return volume?.mountPath ?? null;
-  } catch (error) {
-    const isRefused =
-      error instanceof CloudApiError &&
-      error.status !== HTTP_UNAUTHORIZED &&
-      error.status < HTTP_SERVER_ERROR;
-    if (!isRefused) throw error;
-    return null;
-  }
-}
-
-/**
- * Reads an environment for the page.
- *
- * @param readsVolume Whether the project keeps files on its app's disk, so
- * that the volume of the app is read
- */
+/** Reads an environment for the page. */
 async function listEnvironment(
   api: CloudApi,
   projectId: string,
   { id, name, services }: ProjectEnvironment,
-  readsVolume: boolean,
   unneeded: ReadonlySet<string>,
 ): Promise<Listed> {
   const [{ variables }, { resources }] = await Promise.all([
@@ -145,7 +108,6 @@ async function listEnvironment(
     unneeded,
     roles,
     resources,
-    appVolume: readsVolume ? await volumeOf(api, appOf(roles)) : null,
     addresses: new Map(
       services.flatMap(({ id: serviceId, primaryHost }) =>
         primaryHost ? [[serviceId, `https://${primaryHost}`]] : [],
@@ -169,7 +131,7 @@ function factsOf(
   config: ProjectConfig,
   expectsDashboard: boolean,
 ): DecidedFacts {
-  const { apps, dashboard } = listed.roles;
+  const { apps, dashboard, appVolume } = listed.roles;
   const { resources, variables } = listed;
   const { missing } = plannedConnections(
     { resources, serviceIds: apps, variables },
@@ -179,7 +141,7 @@ function factsOf(
     app: apps.length === 1 ? serviceOf(listed, apps[0]) : null,
     dashboard: serviceOf(listed, dashboard),
     expectsDashboard,
-    appVolume: listed.appVolume,
+    appVolume,
     unneeded: listed.unneeded ?? new Set(),
     held: new Set(variables.map(({ serviceId, key }) => `${serviceId} ${key}`)),
     followable: new Set(
@@ -200,7 +162,6 @@ export async function readVariables(
   const { projectId } = stored;
   if (projectId === null) return { kind: "no_project" };
   const config = await readProjectConfig();
-  const readsVolume = appStorageOf(config).kind === "local_disk";
   const [listed, build] = await Promise.all([
     readCloud(stored, async (api) => {
       const [{ environments }, details] = await Promise.all([
@@ -213,7 +174,6 @@ export async function readVariables(
             api,
             projectId,
             environment,
-            readsVolume,
             unneededVariables(
               config,
               details.find(({ id }) => id === environment.id)?.branch ?? null,
