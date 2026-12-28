@@ -118,6 +118,7 @@ export async function readResources(
   const { projectId } = stored;
   if (projectId === null) return { kind: "no_project" };
   const modules = await readProjectModules();
+  const config = readProjectConfig();
   const view = await readCloud(stored, (api) =>
     readEnvironment(api, projectId, requested, modules.packages),
   );
@@ -128,7 +129,7 @@ export async function readResources(
   return {
     ...environment,
     modules,
-    connections: plannedConnections(facts, await readProjectConfig()),
+    connections: plannedConnections(facts, await config),
   };
 }
 

@@ -71,9 +71,10 @@ type Resources = Awaited<
 
 /**
  * An environment as the page reads it: its variables, its services' roles,
- * where they answer, and the databases it runs.
+ * where they answer, the databases it runs, and the branch it tracks.
  */
 interface Listed extends EnvironmentVariables {
+  readonly branch: string | null;
   readonly roles: ServiceRoles;
   readonly addresses: ReadonlyMap<string, string>;
   readonly resources: Resources;
@@ -84,7 +85,7 @@ async function listEnvironment(
   api: CloudApi,
   projectId: string,
   { id, name, services }: ProjectEnvironment,
-  unneeded: ReadonlySet<string>,
+  branch: string | null,
 ): Promise<Listed> {
   const [{ variables }, { resources }] = await Promise.all([
     api.listVariables(projectId, id),
@@ -105,7 +106,7 @@ async function listEnvironment(
       })),
     },
     variables,
-    unneeded,
+    branch,
     roles,
     resources,
     addresses: new Map(
@@ -161,8 +162,7 @@ export async function readVariables(
   if (stored?.state !== "connected") return { kind: "disconnected" };
   const { projectId } = stored;
   if (projectId === null) return { kind: "no_project" };
-  const config = await readProjectConfig();
-  const [listed, build] = await Promise.all([
+  const [listed, build, config] = await Promise.all([
     readCloud(stored, async (api) => {
       const [{ environments }, details] = await Promise.all([
         api.readProject(projectId),
@@ -174,22 +174,24 @@ export async function readVariables(
             api,
             projectId,
             environment,
-            unneededVariables(
-              config,
-              details.find(({ id }) => id === environment.id)?.branch ?? null,
-            ),
+            details.find(({ id }) => id === environment.id)?.branch ?? null,
           ),
         ),
       );
     }),
     readDashboardBuild(),
+    readProjectConfig(),
   ]);
   if (listed.kind !== "ok") return listed;
+  const each = listed.value.map((one) => ({
+    ...one,
+    unneeded: unneededVariables(config, one.branch),
+  }));
   return {
     kind: "ok",
-    environments: listed.value.map(({ environment }) => environment),
-    rows: deriveRows(listed.value, feedsOf(config.envOverrides)),
-    decided: listed.value.map((one) => ({
+    environments: each.map(({ environment }) => environment),
+    rows: deriveRows(each, feedsOf(config.envOverrides)),
+    decided: each.map((one) => ({
       environmentId: one.environment.id,
       environmentName: one.environment.name,
       plan: planDecided(factsOf(one, config, build !== null), config),
