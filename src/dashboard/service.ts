@@ -21,8 +21,14 @@ import { DASHBOARD_DOCKERFILE } from "./dockerfile";
  */
 export type DashboardOutcome = "created" | "opened" | "existing";
 
-/** How a page refuses a failed creation or opening of a dashboard. */
-export const DASHBOARD_REFUSALS: CloudRefusals = {
+/** What AntelopeJS Cloud answers a service past what the workspace's plan includes in an environment. */
+export const SERVICE_LIMIT = "cloud.errors.limits.services_per_environment";
+
+/**
+ * The refusals of a dashboard that stop the setup. {@link SERVICE_LIMIT} is
+ * not one: only the first build needs the dashboard.
+ */
+export const DASHBOARD_SETUP_REFUSALS = {
   missing: unprocessable("unknown_environment"),
   codes: new Map([
     [
@@ -38,10 +44,6 @@ export const DASHBOARD_REFUSALS: CloudRefusals = {
       conflict("dashboard_name_taken"),
     ],
     [
-      "cloud.errors.limits.services_per_environment",
-      conflict("dashboard_service_limit"),
-    ],
-    [
       "cloud.errors.projects.repository_not_granted",
       unprocessable("dashboard_repository_not_visible"),
     ],
@@ -54,6 +56,15 @@ export const DASHBOARD_REFUSALS: CloudRefusals = {
       conflict("dashboard_needs_port"),
     ],
     ["cloud.errors.settings.preview_read_only", conflict("preview_read_only")],
+  ]),
+} satisfies CloudRefusals;
+
+/** How a page refuses a failed creation or opening of a dashboard. */
+export const DASHBOARD_REFUSALS: CloudRefusals = {
+  ...DASHBOARD_SETUP_REFUSALS,
+  codes: new Map([
+    ...DASHBOARD_SETUP_REFUSALS.codes,
+    [SERVICE_LIMIT, conflict("dashboard_service_limit")],
   ]),
 };
 
