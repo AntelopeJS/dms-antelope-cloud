@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { MockRequest, MockState, Reply } from "./mock-cloud-api";
+import type { SignedInRoute } from "./mock-cloud-deployment-routes";
 import {
   type AnsweringRoute,
   type CloudEnvironment,
@@ -7,8 +8,9 @@ import {
   type CloudService,
   PROJECT_PATH,
   projectOf,
+  refusal,
 } from "./mock-cloud-environments";
-import { openAddress, type ServiceRoute } from "./mock-cloud-services";
+import { locate, openAddress } from "./mock-cloud-services";
 import { settingsVolumes, VOLUME_LIMITS } from "./mock-cloud-volumes";
 
 /**
@@ -43,10 +45,6 @@ const MIN_PORT = 1024;
 const MAX_PORT = 65_535;
 const NOT_FOUND: Reply = { status: 404, body: { error: "not_found" } };
 
-function refused(status: number, code: string): Reply {
-  return { status, text: JSON.stringify(code) };
-}
-
 /**
  * The host a service answers on, `null` when the internet does not reach it:
  * the environment's address for its first open service, as AntelopeJS Cloud
@@ -68,19 +66,6 @@ export function serviceHost(
   return new URL(address).host;
 }
 
-function located(
-  state: MockState,
-  serviceId: string,
-): CloudService | undefined {
-  for (const { environments } of state.projects) {
-    for (const { services } of environments) {
-      const service = services.find(({ id }) => id === serviceId);
-      if (service) return service;
-    }
-  }
-  return undefined;
-}
-
 function sourceOf(service: CloudService, answers: DockerfileAnswers): object {
   const source = {
     type: service.repository === null ? "upload" : "repository",
@@ -92,11 +77,11 @@ function sourceOf(service: CloudService, answers: DockerfileAnswers): object {
 }
 
 function settings(state: MockState, serviceId: string): Reply {
-  const service = located(state, serviceId);
+  const service = locate(state, serviceId)?.service;
   if (!service) return NOT_FOUND;
   const { dockerfileAnswers } = state.network;
   if (dockerfileAnswers === "refused") {
-    return refused(403, "cloud.errors.access.forbidden");
+    return refusal(403, "cloud.errors.access.forbidden");
   }
   return {
     status: 200,
@@ -115,7 +100,7 @@ function settings(state: MockState, serviceId: string): Reply {
 }
 
 /** The Cloud API route that reads the settings of a service. */
-export const SETTINGS_ROUTES: ServiceRoute[] = [
+export const SETTINGS_ROUTES: SignedInRoute[] = [
   {
     method: "GET",
     path: /^\/api\/cloud\/services\/([^/]+)\/settings$/,
@@ -156,10 +141,10 @@ function creationRefusal(
   { name, appName, source, port, isPublic }: NewService,
 ): Reply | null {
   if (environment.services.some((service) => service.name === name)) {
-    return refused(409, "cloud.errors.settings.service_name_taken");
+    return refusal(409, "cloud.errors.settings.service_name_taken");
   }
   if (isAppNameTaken(state, appName)) {
-    return refused(409, "cloud.errors.services.app_name_taken");
+    return refusal(409, "cloud.errors.services.app_name_taken");
   }
   const isGranted =
     source.type !== "repository" ||
@@ -167,18 +152,18 @@ function creationRefusal(
       (granted) => granted.toLowerCase() === source.repository.toLowerCase(),
     );
   if (!isGranted) {
-    return refused(403, "cloud.errors.projects.repository_not_granted");
+    return refusal(403, "cloud.errors.projects.repository_not_granted");
   }
   const hasPort = port !== null && port !== undefined;
   if (hasPort && (port < MIN_PORT || port > MAX_PORT)) {
-    return refused(400, "cloud.errors.settings.invalid_port");
+    return refusal(400, "cloud.errors.settings.invalid_port");
   }
   if (isPublic === true && !hasPort) {
-    return refused(400, "cloud.errors.settings.public_needs_port");
+    return refusal(400, "cloud.errors.settings.public_needs_port");
   }
   const { exposureRefusal } = state.network;
   return isPublic === true && exposureRefusal !== null
-    ? refused(409, exposureRefusal)
+    ? refusal(409, exposureRefusal)
     : null;
 }
 
@@ -189,8 +174,8 @@ function createService(
   body: string,
 ): Reply {
   const request = newServiceSchema.parse(JSON.parse(body));
-  const refusal = creationRefusal(state, environment, request);
-  if (refusal) return refusal;
+  const denied = creationRefusal(state, environment, request);
+  if (denied) return denied;
   const { name, appName, source, port, isPublic } = request;
   const id = `svc-${environment.id}-${name}`;
   const service: CloudService = {

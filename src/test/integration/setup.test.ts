@@ -87,6 +87,13 @@ async function apply(): Promise<Response> {
   return postTo("setup", "/apply");
 }
 
+async function planAcmeBlog(): Promise<void> {
+  await postTo("setup", "/plan/new-project", {
+    slug: "acme-blog",
+    region: "eu-central",
+  });
+}
+
 describe("First-run setup apply", () => {
   const cloud = withMockCloud();
 
@@ -172,10 +179,7 @@ describe("First-run setup apply", () => {
 
   it("stops at a repository GitHub does not grant before creating anything, then a retry puts the project online", async () => {
     await signIn(cloud());
-    await postTo("setup", "/plan/new-project", {
-      slug: "acme-blog",
-      region: "eu-central",
-    });
+    await planAcmeBlog();
     cloud().grantRepositories([]);
 
     const refused = await apply();
@@ -227,10 +231,7 @@ describe("First-run setup on a plan, in dialogs and refusals", () => {
   it("ends with Production only on a plan that allows one environment, and says so", async () => {
     await signIn(cloud());
     cloud().setEnvironmentAllowance(1);
-    await postTo("setup", "/plan/new-project", {
-      slug: "acme-blog",
-      region: "eu-central",
-    });
+    await planAcmeBlog();
     await postTo("setup", "/plan/stages", { preview: true, staging: true });
 
     const applied = await apply();
@@ -265,10 +266,7 @@ describe("First-run setup on a plan, in dialogs and refusals", () => {
 
   it("refuses a malformed choice of environments and keeps the ones chosen", async () => {
     await signIn(cloud());
-    await postTo("setup", "/plan/new-project", {
-      slug: "acme-blog",
-      region: "eu-central",
-    });
+    await planAcmeBlog();
     await postTo("setup", "/plan/stages", { preview: false, staging: true });
 
     const refused = await postTo("setup", "/plan/stages", { staging: "yes" });
@@ -357,10 +355,7 @@ describe("First-run setup on a plan that has room for one stage of two", () => {
   it("says Staging is left out, and not that Production receives the publishes Preview now does", async () => {
     await signIn(cloud());
     cloud().setEnvironmentAllowance(2);
-    await postTo("setup", "/plan/new-project", {
-      slug: "acme-blog",
-      region: "eu-central",
-    });
+    await planAcmeBlog();
     await postTo("setup", "/plan/stages", { preview: true, staging: true });
 
     const applied = await apply();
@@ -385,10 +380,7 @@ describe("First-run setup Apply plan dialog", () => {
 
   it("asks before applying in a dialog that says what applying does, then lands on the Overview", async () => {
     await signIn(cloud());
-    await postTo("setup", "/plan/new-project", {
-      slug: "acme-blog",
-      region: "eu-central",
-    });
+    await planAcmeBlog();
 
     const plan = await readRoute("setup", "/step", applyBannerSchema);
     const applyAction = plan?.actions.find(

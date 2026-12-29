@@ -3,7 +3,6 @@ import { z } from "zod";
 import type { MockCloud } from "../mock-cloud";
 import type { MockVariable, VariablesState } from "../mock-cloud-variables";
 import { callApi, ownerToken } from "./api";
-import { postRoute, signIn } from "./connection";
 
 const PAGE_SLUG = "/modules/antelope-cloud/variables";
 
@@ -21,12 +20,6 @@ export const PAGE_ROUTES = [
   "/list",
   "/add-dialog",
 ] as const;
-
-export async function connectProject(mock: MockCloud): Promise<void> {
-  await signIn(mock);
-  const chosen = await postRoute("/project", { projectId: PROJECT_ID });
-  if (!chosen.ok) throw new Error(`Choose project answered ${chosen.status}`);
-}
 
 /**
  * Changes how the mock holds and answers its variables: the fields `patch`
@@ -142,4 +135,23 @@ export function readDialog(
   route: string,
 ): Promise<z.infer<typeof dialogSchema>> {
   return readRoute(route, dialogSchema);
+}
+
+/**
+ * Every text answer of the Variables page, `extraRoutes`, and each row's value
+ * and remove dialogs.
+ */
+export async function pageAnswers(
+  extraRoutes: readonly string[] = [],
+): Promise<string[]> {
+  const rows = await listRows();
+  const routes = [
+    ...PAGE_ROUTES,
+    ...extraRoutes,
+    ...rows.flatMap(({ ref }) => [
+      `/variables/${ref}/value-dialog`,
+      `/variables/${ref}/remove-dialog`,
+    ]),
+  ];
+  return Promise.all(routes.map(readText));
 }

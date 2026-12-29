@@ -7,13 +7,14 @@ import {
   held,
   lacksOnThePlan,
   OVERRIDES,
+  planNewProject,
   secretOf,
   STARTER_CATALOG,
   STARTER_DOCKERFILE,
   STARTER_MODULES,
   steps,
 } from "../helpers/managed-production";
-import { postTo, readRoute } from "../helpers/pages";
+import { readRoute } from "../helpers/pages";
 import { removeProjectConfig, writeProjectConfig } from "../helpers/project";
 import { PUBLISH_REQUEST, requestPublish } from "../helpers/publishing";
 import {
@@ -29,14 +30,6 @@ const PROJECT = "prj-acme-blog";
 const READ_OF_PROJECT = `GET /api/cloud/projects/${PROJECT}`;
 const READ_OF_ENVIRONMENTS = `${READ_OF_PROJECT}/environments`;
 const STAGES = ["production", "staging"] as const;
-
-async function planNewProject(): Promise<void> {
-  await postTo("setup", "/plan/new-project", {
-    slug: "acme-blog",
-    region: "eu-central",
-  });
-  await postTo("setup", "/plan/stages", { preview: false, staging: true });
-}
 
 function environmentId(cloud: MockCloud, name: string): string {
   const found = cloud.environmentsOf(PROJECT).find((one) => one.name === name);

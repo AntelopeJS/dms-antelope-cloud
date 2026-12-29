@@ -53,7 +53,6 @@ export interface MockDeployment {
   buildFailure?: string;
   /** The key AntelopeJS Cloud ends it with when it failed for a reason of the Cloud's own; a made-up one when absent. */
   failureKey?: string;
-  queuePosition?: number;
 }
 
 /** A line a service printed; `null` in a feed ends the stream for good. */
@@ -109,8 +108,8 @@ export type LaterPages =
   | "ignored";
 
 /**
- * In-process control of the deployments half, `MockCloud.deployments`. The
- * e2e run reaches the same controls under `/__mock/deployments/`.
+ * In-process control of the deployments half, `MockCloud.deployments`. Some of
+ * its write controls are also reached over HTTP under `/__mock/deployments/`.
  */
 export interface MockDeployments {
   /** Replaces the deployments; serving and running revisions follow from the succeeded ones. */
@@ -315,7 +314,6 @@ function advance(
   const deployment = findDeployment(state, deploymentId);
   if (!deployment) throw new Error(`No mock deployment ${deploymentId}`);
   deployment.status = status;
-  deployment.queuePosition = undefined;
   if (TERMINAL.has(status)) deployment.finishedAt = new Date().toISOString();
   if (status === "succeeded") goLive(state, deployment);
   feedOf(state.progress, deploymentId).push(status);

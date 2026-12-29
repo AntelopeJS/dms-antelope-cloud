@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { withMockCloud } from "../helpers/connection";
+import { connectProject, withMockCloud } from "../helpers/connection";
 import {
-  connectProject,
   deploymentPath,
   deploymentsPath,
   logsPath,

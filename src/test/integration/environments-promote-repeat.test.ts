@@ -9,6 +9,7 @@ import {
   signIn,
   withMockCloud,
 } from "../helpers/connection";
+import { stagingThenProduction } from "../helpers/environments";
 import { configureHost } from "../helpers/host";
 import { englishText } from "../helpers/locale";
 import { postTo } from "../helpers/pages";
@@ -40,29 +41,6 @@ const ALREADY_SERVING_TEXT =
 
 const refusalSchema = z.object({ message: z.string() });
 
-function stagingThenProduction(
-  commits: PipelineCommits,
-  production: Partial<MockEnvironmentInput> = {},
-): MockEnvironmentInput[] {
-  return [
-    {
-      id: "env-staging",
-      name: "staging",
-      branch: "env/staging",
-      serving: { number: 5, commit: commits.staging },
-    },
-    {
-      id: "env-production",
-      name: "production",
-      branch: "env/production",
-      isProtected: true,
-      serving: { number: 2, commit: commits.production },
-      services: ["web"],
-      ...production,
-    },
-  ];
-}
-
 async function described(response: Response): Promise<string> {
   const body = await response.text();
   const refusal = refusalSchema.safeParse(
@@ -73,16 +51,16 @@ async function described(response: Response): Promise<string> {
     : `${response.status}`;
 }
 
+async function promoteStaging(): Promise<string> {
+  return described(
+    await postTo("environments", "/promote?environment=env-staging"),
+  );
+}
+
 describe("Environments page promotion of a commit origin's branch holds already", () => {
   const cloud = withMockCloud();
   let repository: TestRepository;
   let commits: PipelineCommits;
-
-  async function promoteStaging(): Promise<string> {
-    return described(
-      await postTo("environments", "/promote?environment=env-staging"),
-    );
-  }
 
   function productionServes(): string | null | undefined {
     return cloud()
@@ -171,12 +149,6 @@ describe("Environments page promotion of a commit to a stage that tracks no bran
   const cloud = withMockCloud();
   let commits: PipelineCommits;
 
-  async function promoteStaging(): Promise<string> {
-    return described(
-      await postTo("environments", "/promote?environment=env-staging"),
-    );
-  }
-
   function promotionRequests(): number {
     return cloud().requests.filter((request) => request === PROMOTION_REQUEST)
       .length;
@@ -230,12 +202,6 @@ describe("Environments page promotion beside another promotion or a publish", ()
   const cloud = withMockCloud();
   let repository: TestRepository;
   let commits: PipelineCommits;
-
-  async function promoteStaging(): Promise<string> {
-    return described(
-      await postTo("environments", "/promote?environment=env-staging"),
-    );
-  }
 
   beforeEach(async () => {
     repository = await newRepository();

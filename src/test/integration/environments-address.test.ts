@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { postRoute, signIn, withMockCloud } from "../helpers/connection";
-import { englishText } from "../helpers/locale";
-import { postTo, readRoute } from "../helpers/pages";
+import { postTo, readRoute, refusalOf } from "../helpers/pages";
 import {
   apiModule,
   PROJECT_MODULES,
@@ -29,8 +28,6 @@ const rowsSchema = z.object({
   ),
 });
 
-const refusalSchema = z.object({ message: z.string() });
-
 async function linked(cloud: MockCloud, services: string[]): Promise<void> {
   await signIn(cloud);
   cloud.setEnvironments(PROJECT, [{ id: CLOSED, name: "preview", services }]);
@@ -47,11 +44,6 @@ function readDialog(): Promise<z.infer<typeof dialogSchema>> {
 
 function giveAddress(): Promise<Response> {
   return postTo("environments", `/address?environment=${CLOSED}`);
-}
-
-async function refusalOf(response: Response): Promise<[number, string]> {
-  const { message } = refusalSchema.parse(await response.json());
-  return [response.status, englishText(message) ?? message];
 }
 
 function network(cloud: MockCloud): unknown[][] {

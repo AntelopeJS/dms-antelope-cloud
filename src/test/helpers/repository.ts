@@ -292,3 +292,12 @@ export async function refObject(
   const output = await git(cwd, "for-each-ref", "--format=%(objectname)", ref);
   return output === "" ? null : output;
 }
+
+/** Every ref origin holds and every ref the work tree holds: what a git write would change. */
+export async function gitState(repository: TestRepository): Promise<string[]> {
+  return [
+    await git(repository.path, "ls-remote", "origin"),
+    await git(repository.path, "for-each-ref"),
+    await git(repository.path, "status", "--porcelain"),
+  ];
+}

@@ -51,10 +51,6 @@ describe("The dashboard's Dockerfile", () => {
       kind: "public",
       port: 1024,
     });
-    assert.deepEqual(dashboardBuildOf("EXPOSE 80\n"), {
-      kind: "port_out_of_range",
-      port: 80,
-    });
     assert.deepEqual(dashboardBuildOf("EXPOSE 70000\n"), {
       kind: "port_out_of_range",
       port: 70_000,

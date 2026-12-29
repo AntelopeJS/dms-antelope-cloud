@@ -2,8 +2,20 @@ import assert from "node:assert/strict";
 import { SubscribeMessage } from "@antelopejs/interface-dms/realtime";
 import { z } from "zod";
 import { PROJECT_TOPICS } from "../../connection/announce";
-import { eventually, signIn, withMockCloud } from "../helpers/connection";
+import {
+  eventually,
+  itemsSchema,
+  signIn,
+  withMockCloud,
+} from "../helpers/connection";
 import { englishText } from "../helpers/locale";
+import {
+  API_PORT,
+  apply,
+  type ApplyChecklist,
+  bannerSchema,
+  planNewProject,
+} from "../helpers/managed-production";
 import { postTo, readRoute } from "../helpers/pages";
 import {
   apiModule,
@@ -16,46 +28,10 @@ import type { MockCloud } from "../mock-cloud";
 
 const PROJECT = "prj-acme-blog";
 const LINKED = "prj-acme-shop";
-const API_PORT = 5010;
 const SERVICE_WRITE = /^(PUT|POST) \/api\/cloud\/services\//;
 const CREATE_STAGE = `POST /api/cloud/projects/${PROJECT}/environments`;
 
-const answerSchema = z.object({
-  checklist: z.array(
-    z.object({ step: z.string(), outcome: z.string() }).passthrough(),
-  ),
-  warning: z.string().optional(),
-});
-
-const itemsSchema = z.object({
-  items: z.array(
-    z.object({
-      label: z.string(),
-      value: z.string(),
-      tone: z.string().optional(),
-    }),
-  ),
-});
-
-const bannerSchema = z
-  .object({ title: z.string(), description: z.string().optional() })
-  .nullable();
-
 const refusalSchema = z.object({ message: z.string() });
-
-async function planNewProject(staging: boolean): Promise<void> {
-  await postTo("setup", "/plan/new-project", {
-    slug: "acme-blog",
-    region: "eu-central",
-  });
-  await postTo("setup", "/plan/stages", { preview: false, staging });
-}
-
-async function apply(): Promise<z.infer<typeof answerSchema>> {
-  const applied = await postTo("setup", "/apply");
-  assert.equal(applied.status, 200, await applied.clone().text());
-  return answerSchema.parse(await applied.json());
-}
 
 async function addressItem(): Promise<[string, string | undefined]> {
   const { items } = await readRoute("setup", "/plan", itemsSchema);
@@ -63,9 +39,7 @@ async function addressItem(): Promise<[string, string | undefined]> {
   return [item?.value ?? "no Address item", item?.tone];
 }
 
-function addressOutcomes(
-  checklist: z.infer<typeof answerSchema>["checklist"],
-): unknown[][] {
+function addressOutcomes(checklist: ApplyChecklist): unknown[][] {
   return checklist
     .filter(({ step }) => step === "address")
     .map(({ name, port, outcome }) => [name, port, outcome]);

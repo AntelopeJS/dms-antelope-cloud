@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
-import { eventually, withMockCloud } from "../helpers/connection";
-import { connectProject, logsPath, read } from "../helpers/deployments";
+import {
+  connectProject,
+  eventually,
+  withMockCloud,
+} from "../helpers/connection";
+import { logsPath, read } from "../helpers/deployments";
 import { englishText } from "../helpers/locale";
 import { leaveAfter, openStream, type SseFrame } from "../helpers/sse";
 

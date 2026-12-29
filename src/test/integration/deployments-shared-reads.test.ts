@@ -6,11 +6,11 @@ import { DEPLOYMENTS_TOPIC } from "../../deployments/follow";
 import { callApi, ownerToken, ownerTokenFor } from "../helpers/api";
 import {
   connectionPath,
+  connectProject,
   eventually,
   withMockCloud,
 } from "../helpers/connection";
 import {
-  connectProject,
   deploymentsPath,
   productionHistory,
   PROJECT_ID,

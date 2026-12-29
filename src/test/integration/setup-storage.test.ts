@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { signIn, withMockCloud } from "../helpers/connection";
-import { postTo, readRoute } from "../helpers/pages";
+import { itemsSchema, signIn, withMockCloud } from "../helpers/connection";
+import {
+  apply,
+  type ApplyChecklist,
+  planNewProject,
+  stepBanner as banner,
+} from "../helpers/managed-production";
+import { readRoute } from "../helpers/pages";
 import {
   apiModule,
   packageModule,
@@ -27,17 +33,6 @@ const STORAGE_OVERRIDES = {
 const VOLUME_LIMIT = "cloud.errors.limits.volumes_per_workspace";
 const TIER_REFUSAL = "cloud.errors.settings.tier.storage";
 
-const itemsSchema = z.object({
-  items: z.array(
-    z.object({
-      label: z.string(),
-      value: z.string(),
-      tone: z.string().optional(),
-      detail: z.string().optional(),
-    }),
-  ),
-});
-
 const dialogSchema = z.object({
   impact: z.array(z.object({ label: z.string() })).default([]),
 });
@@ -52,46 +47,12 @@ async function decidedLines(cloud: MockCloud): Promise<string[]> {
   return impact.map(({ label }) => label);
 }
 
-const answerSchema = z.object({
-  checklist: z.array(z.object({ step: z.string() }).passthrough()),
-  warning: z.string().optional(),
-});
-
-async function planNewProject(staging: boolean): Promise<void> {
-  await postTo("setup", "/plan/new-project", {
-    slug: "acme-blog",
-    region: "eu-central",
-  });
-  await postTo("setup", "/plan/stages", { preview: false, staging });
-}
-
-const bannerSchema = z
-  .object({
-    title: z.string(),
-    actions: z.array(z.object({ label: z.string() })),
-  })
-  .nullable();
-
-/** The title of First-run setup's banner and the labels of its actions. */
-async function banner(): Promise<[string, string[]] | null> {
-  const shown = await readRoute("setup", "/step", bannerSchema);
-  return shown && [shown.title, shown.actions.map(({ label }) => label)];
-}
-
 async function storageItem() {
   const { items } = await readRoute("setup", "/plan", itemsSchema);
   return items.find(({ label }) => label === "Storage");
 }
 
-async function apply(): Promise<z.infer<typeof answerSchema>> {
-  const applied = await postTo("setup", "/apply");
-  assert.equal(applied.status, 200, await applied.clone().text());
-  return answerSchema.parse(await applied.json());
-}
-
-function storageSteps(
-  checklist: z.infer<typeof answerSchema>["checklist"],
-): unknown[] {
+function storageSteps(checklist: ApplyChecklist): unknown[] {
   return checklist.filter(({ step }) => step === "storage");
 }
 

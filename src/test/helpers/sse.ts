@@ -12,7 +12,6 @@ export interface SseFrame {
 
 /** A server-sent event stream of the DMS API, read as the owner. */
 export interface SseStream {
-  readonly status: number;
   /** Every frame received so far, comment frames left out. */
   readonly frames: readonly SseFrame[];
   /** Whether the server ended the response. */
@@ -95,7 +94,6 @@ export async function openStream(
     return [...frames];
   };
   return {
-    status: response.status,
     frames,
     get ended() {
       return ended;
@@ -122,11 +120,4 @@ export async function leaveAfter(path: string, delayMs: number): Promise<void> {
   }).catch(() => undefined);
   await sleep(delayMs);
   controller.abort();
-}
-
-/** Each frame as `event id data`, the shape the tests compare. */
-export function shown(frames: readonly SseFrame[]): string[] {
-  return frames.map(({ event, id, data }) =>
-    [event, id, data].filter((part) => part !== null).join(" "),
-  );
 }

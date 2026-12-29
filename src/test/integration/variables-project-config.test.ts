@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
-import { eventually, signIn, withMockCloud } from "../helpers/connection";
+import {
+  connectProject,
+  eventually,
+  signIn,
+  withMockCloud,
+} from "../helpers/connection";
 import { postTo } from "../helpers/pages";
 import {
   apiModule,
@@ -12,7 +17,6 @@ import {
   writeProjectConfig,
 } from "../helpers/project";
 import {
-  connectProject,
   heldBy,
   postVariables,
   PROJECT_ID,

@@ -85,7 +85,7 @@ function history(state: MockState, serviceId: string) {
         id: `build-${deployment.id}`,
         deploymentId: deployment.id,
         status: deployment.status === "queued" ? "queued" : "running",
-        queuePosition: deployment.queuePosition ?? null,
+        queuePosition: null,
         createdAt: deployment.createdAt,
       })),
     desiredRevisionId: deployments.desired.get(serviceId) ?? null,

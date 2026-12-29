@@ -7,7 +7,7 @@ import {
   type ResourcesState,
   resourceControlSchemas,
 } from "./mock-cloud-resources";
-import { type VariablesState, variableRoutes } from "./mock-cloud-variables";
+import { VARIABLE_ROUTES, type VariablesState } from "./mock-cloud-variables";
 import {
   DEPLOYMENT_ROUTES,
   type SignedInRoute,
@@ -15,7 +15,6 @@ import {
 import type { MockDeploymentState } from "./mock-cloud-deployments";
 import type { MockEvent } from "./mock-cloud-feed";
 import {
-  type AnsweringRoute,
   type CloudProject,
   ENVIRONMENT_ROUTES,
 } from "./mock-cloud-environments";
@@ -424,30 +423,29 @@ function attachDatabases(
 }
 
 function resourceRoute(route: ResourceRoute): CloudRoute {
-  return {
+  return signedInRoute({
     method: route.method,
     path: route.path,
-    answer: (state, request, [projectId, environmentId]) =>
-      signedIn(state, request, () => {
-        const environment = state.projects
-          .find(({ id }) => id === projectId)
-          ?.environments.find(({ id }) => id === environmentId);
-        if (!environment) return NOT_FOUND;
-        const { id, name, services } = environment;
-        return route.answer(
-          state.resources,
-          {
-            id,
-            name,
-            services: services.filter(({ managed }) => managed !== true).length,
-            attach(created) {
-              attachDatabases(state, projectId, id, created);
-            },
+    answer: (state, request, [projectId, environmentId]) => {
+      const environment = state.projects
+        .find(({ id }) => id === projectId)
+        ?.environments.find(({ id }) => id === environmentId);
+      if (!environment) return NOT_FOUND;
+      const { id, name, services } = environment;
+      return route.answer(
+        state.resources,
+        {
+          id,
+          name,
+          services: services.filter(({ managed }) => managed !== true).length,
+          attach(created) {
+            attachDatabases(state, projectId, id, created);
           },
-          request.body,
-        );
-      }),
-  };
+        },
+        request.body,
+      );
+    },
+  });
 }
 
 const CLOUD_ROUTES: CloudRoute[] = [
@@ -466,37 +464,32 @@ const CLOUD_ROUTES: CloudRoute[] = [
     path: /^\/api\/cloud\/cli\/token$/,
     answer: (state, request) => tokenReply(state, request.body),
   },
-  {
+  signedInRoute({
     method: "GET",
     path: /^\/api\/cloud\/projects\/$/,
-    answer: (state, request) =>
-      signedIn(state, request, () => ({
-        status: 200,
-        body: {
-          projects: state.projects.map(({ id, slug, status }) => ({
-            id,
-            slug,
-            status,
-          })),
-        },
-      })),
-  },
-  {
+    answer: (state) => ({
+      status: 200,
+      body: {
+        projects: state.projects.map(({ id, slug, status }) => ({
+          id,
+          slug,
+          status,
+        })),
+      },
+    }),
+  }),
+  signedInRoute({
     method: "GET",
     path: /^\/api\/cloud\/projects\/([^/]+)$/,
-    answer: (state, request, [projectId]) =>
-      signedIn(state, request, () => projectReply(state, projectId)),
-  },
+    answer: (state, _request, [projectId]) => projectReply(state, projectId),
+  }),
   ...RESOURCE_ROUTES.map(resourceRoute),
-  ...variableRoutes(signedIn),
-  ...[...PROJECT_ROUTES, ...ENVIRONMENT_ROUTES, ...SERVICE_CREATION_ROUTES].map(
-    ({ method, path, answer }: AnsweringRoute): CloudRoute => ({
-      method,
-      path,
-      answer: (state, request, match) =>
-        signedIn(state, request, () => answer(state, request, match)),
-    }),
-  ),
+  ...[
+    ...VARIABLE_ROUTES,
+    ...PROJECT_ROUTES,
+    ...ENVIRONMENT_ROUTES,
+    ...SERVICE_CREATION_ROUTES,
+  ].map(signedInRoute),
 ];
 
 function signedInRoute(route: SignedInRoute): CloudRoute {

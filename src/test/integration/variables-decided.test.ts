@@ -21,18 +21,16 @@ import {
   apiModule,
   packageModule,
   PROJECT_MODULES,
-  removeProjectConfig,
-  writeProjectConfig,
+  withProjectModules,
 } from "../helpers/project";
 import { newGitHubRepository, writeFiles } from "../helpers/repository";
 import {
   listRows,
-  PAGE_ROUTES,
+  pageAnswers,
   patchVariables,
   postVariables,
   readBanner,
   readRoute,
-  readText,
   variablesPath,
 } from "../helpers/variables";
 import type { MockCloud } from "../mock-cloud";
@@ -98,11 +96,6 @@ async function online(cloud: MockCloud, dashboard = true): Promise<void> {
   }
 }
 
-function withDmsProject(): void {
-  beforeEach(() => writeProjectConfig(MODULES, OVERRIDES));
-  afterEach(removeProjectConfig);
-}
-
 /** The id of the dashboard, read from the row of a variable only it reads. */
 async function dashboardId(): Promise<string> {
   const key = "DMS_SESSION_SECRET";
@@ -133,19 +126,6 @@ function secrets(cloud: MockCloud, services: readonly string[]): string[] {
   );
 }
 
-async function pageAnswers(): Promise<string[]> {
-  const rows = await listRows();
-  const routes = [
-    ...PAGE_ROUTES,
-    DIALOG,
-    ...rows.flatMap(({ ref }) => [
-      `/variables/${ref}/value-dialog`,
-      `/variables/${ref}/remove-dialog`,
-    ]),
-  ];
-  return Promise.all(routes.map(readText));
-}
-
 async function refusalOf(response: Response): Promise<[number, string]> {
   const { message } = refusalSchema.parse(await response.json());
   return [response.status, englishText(message) ?? message];
@@ -154,7 +134,7 @@ async function refusalOf(response: Response): Promise<[number, string]> {
 describe("Variables page sets what AntelopeJS Cloud can decide", () => {
   onlyOnMongo();
   const cloud = withMockCloud();
-  withDmsProject();
+  withProjectModules(MODULES, OVERRIDES);
 
   it("lists what each service misses, and offers one action for the environment", async () => {
     await online(cloud());
@@ -227,7 +207,7 @@ describe("Variables page sets what AntelopeJS Cloud can decide", () => {
 describe("Variables page generates the secrets a project owns", () => {
   onlyOnMongo();
   const cloud = withMockCloud();
-  withDmsProject();
+  withProjectModules(MODULES, OVERRIDES);
 
   it("sets the addresses and generated secrets on the app and the dashboard, the shared secret the same on both, and answers the setup token", async () => {
     await online(cloud());
@@ -331,7 +311,7 @@ describe("Variables page generates the secrets a project owns", () => {
 describe("Variables page keeps what a service holds and what it generates", () => {
   onlyOnMongo();
   const cloud = withMockCloud();
-  withDmsProject();
+  withProjectModules(MODULES, OVERRIDES);
 
   it("never replaces a value a service holds, and generates no setup token beside one", async () => {
     await online(cloud());
@@ -368,7 +348,7 @@ describe("Variables page keeps what a service holds and what it generates", () =
 describe("Variables page sets a decided value once", () => {
   onlyOnMongo();
   const cloud = withMockCloud();
-  withDmsProject();
+  withProjectModules(MODULES, OVERRIDES);
 
   it("has nothing left to set once it ran, and says so instead of generating again", async () => {
     await online(cloud());
@@ -464,7 +444,7 @@ describe("Variables page sets a decided value once", () => {
 describe("Variables page keeps generated secrets to AntelopeJS Cloud", () => {
   onlyOnMongo();
   const cloud = withMockCloud();
-  withDmsProject();
+  withProjectModules(MODULES, OVERRIDES);
 
   it("answers the setup token once and no other generated value, prints none, and stores none", async () => {
     const { result, lines } = await capturingOutput(async () => {
@@ -476,7 +456,7 @@ describe("Variables page keeps generated secrets to AntelopeJS Cloud", () => {
       await patchVariables(cloud(), { revealSecrets: true });
       const again = await (await postVariables(ACTION)).text();
       return {
-        answers: [action, again, ...(await pageAnswers())],
+        answers: [action, again, ...(await pageAnswers([DIALOG]))],
         generated: secrets(cloud(), [APP, dashboard]),
         token: held(cloud(), APP).get("DMS_SETUP_TOKEN") ?? "",
         storeBefore,
@@ -514,7 +494,7 @@ describe("Variables page keeps generated secrets to AntelopeJS Cloud", () => {
 describe("Variables page refuses what it cannot decide", () => {
   onlyOnMongo();
   const cloud = withMockCloud();
-  withDmsProject();
+  withProjectModules(MODULES, OVERRIDES);
 
   it("refuses an environment the project lacks, and words it in the dialog", async () => {
     await online(cloud());

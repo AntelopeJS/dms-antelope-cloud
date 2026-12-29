@@ -1,32 +1,16 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { callApi, memberToken } from "../helpers/api";
-import { withMockCloud } from "../helpers/connection";
+import { connectProject, withMockCloud } from "../helpers/connection";
 import { capturingOutput } from "../helpers/output";
 import {
-  connectProject,
   heldBy,
-  listRows,
   PAGE_ROUTES,
+  pageAnswers,
   patchVariables,
   postVariables,
-  readText,
   variablesPath,
 } from "../helpers/variables";
-
-async function pageAnswers(): Promise<string[]> {
-  const rows = await listRows();
-  const routes = [
-    ...PAGE_ROUTES,
-    "/list?filter_environmentName=is:production",
-    "/list?search=STRIPE",
-    ...rows.flatMap(({ ref }) => [
-      `/variables/${ref}/value-dialog`,
-      `/variables/${ref}/remove-dialog`,
-    ]),
-  ];
-  return Promise.all(routes.map(readText));
-}
 
 describe("Variables page secrets", () => {
   const cloud = withMockCloud();
@@ -59,7 +43,10 @@ describe("Variables page secrets", () => {
       await patchVariables(cloud(), { revealSecrets: true });
       return [
         ...(await Promise.all(writes.map((response) => response.text()))),
-        ...(await pageAnswers()),
+        ...(await pageAnswers([
+          "/list?filter_environmentName=is:production",
+          "/list?search=STRIPE",
+        ])),
       ];
     });
 
