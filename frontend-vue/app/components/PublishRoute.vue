@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type {
-	PublishJob,
-	PublishStep,
-	PublishSteps,
-	StepState,
-} from '../types/publishing'
+import type { PublishJob, PublishSteps, StepState } from '../types/publishing'
 import {
-	type CloudStepView,
 	cloudStepViews,
 	failureTitle,
 	isSavedLocally,
@@ -25,7 +19,32 @@ import {
  */
 const props = defineProps<{ job: PublishJob; cloud: PublishSteps | null }>()
 
-const cloudSteps = computed(() => cloudStepViews(props.job, props.cloud))
+const groups = computed(() => [
+	{
+		prefix: 'route-step',
+		testid: undefined,
+		spinner: 'route-spinner',
+		detailClass: 'font-label',
+		icon: 'i-ph-git-branch-light',
+		heading: 'In your repository',
+		steps: props.job.steps.map((step) => ({
+			...step,
+			icon: markIcon(step.state, STEP_ICONS[step.id]),
+		})),
+	},
+	{
+		prefix: 'route-cloud',
+		testid: 'route-cloud-group',
+		spinner: 'route-cloud-spinner',
+		detailClass: '',
+		icon: 'i-ph-cloud-light',
+		heading: 'On AntelopeJS Cloud',
+		steps: cloudStepViews(props.job, props.cloud).map((step) => ({
+			...step,
+			icon: markIcon(step.state, step.icon),
+		})),
+	},
+])
 const cloudFailure = computed(() =>
 	props.cloud?.state === 'following' && props.cloud.failure
 		? { ...props.cloud.failure, url: props.cloud.deploymentUrl }
@@ -39,14 +58,6 @@ const isFailed = computed(
 
 function markIcon(state: StepState, idle: string): string {
 	return state === 'todo' || state === 'running' ? idle : STATE_ICONS[state]
-}
-
-function stepIcon(step: PublishStep): string {
-	return markIcon(step.state, STEP_ICONS[step.id])
-}
-
-function cloudIcon(step: CloudStepView): string {
-	return markIcon(step.state, step.icon)
 }
 
 const STEP_TONES: Record<StepState, string> = {
@@ -68,18 +79,23 @@ const MARK_TONES: Record<StepState, string> = {
 
 <template>
 	<div class="flex min-w-0 flex-col gap-3 text-sm">
-		<div class="flex flex-col gap-2">
+		<div
+			v-for="group in groups"
+			:key="group.prefix"
+			class="flex flex-col gap-2"
+			:data-testid="group.testid"
+		>
 			<span class="text-muted flex items-center gap-1.5 text-xs font-medium">
-				<UIcon name="i-ph-git-branch-light" class="size-3.5" />
-				In your repository
+				<UIcon :name="group.icon" class="size-3.5" />
+				{{ group.heading }}
 			</span>
 			<ol class="m-0 grid list-none grid-cols-2 gap-2 p-0">
 				<li
-					v-for="step in props.job.steps"
+					v-for="step in group.steps"
 					:key="step.id"
 					class="border-default bg-default border-thin flex min-w-0 items-start gap-2 rounded-md p-2.5"
 					:class="STEP_TONES[step.state]"
-					:data-testid="`route-step-${step.id}`"
+					:data-testid="`${group.prefix}-${step.id}`"
 					:data-state="step.state"
 				>
 					<span
@@ -90,62 +106,25 @@ const MARK_TONES: Record<StepState, string> = {
 							v-if="step.state === 'running'"
 							name="i-ph-circle-notch"
 							class="size-3.5 animate-spin"
-							data-testid="route-spinner"
+							:data-testid="group.spinner"
 						/>
-						<UIcon v-else :name="stepIcon(step)" class="size-3.5" />
+						<UIcon v-else :name="step.icon" class="size-3.5" />
 					</span>
 					<span class="min-w-0 text-xs leading-tight">
 						<b class="text-highlighted block truncate font-semibold">
 							{{ step.title }}
 						</b>
 						<small
-							class="text-dimmed text-2xs font-label mt-0.5 block truncate"
+							class="text-dimmed text-2xs mt-0.5 block truncate"
+							:class="group.detailClass"
 						>
 							{{ step.detail }}
 						</small>
 					</span>
 				</li>
 			</ol>
-		</div>
-
-		<div class="flex flex-col gap-2" data-testid="route-cloud-group">
-			<span class="text-muted flex items-center gap-1.5 text-xs font-medium">
-				<UIcon name="i-ph-cloud-light" class="size-3.5" />
-				On AntelopeJS Cloud
-			</span>
-			<ol class="m-0 grid list-none grid-cols-2 gap-2 p-0">
-				<li
-					v-for="step in cloudSteps"
-					:key="step.id"
-					class="border-default bg-default border-thin flex min-w-0 items-start gap-2 rounded-md p-2.5"
-					:class="STEP_TONES[step.state]"
-					:data-testid="`route-cloud-${step.id}`"
-					:data-state="step.state"
-				>
-					<span
-						class="rounded-pill border-thin grid size-5.5 shrink-0 place-items-center text-xs"
-						:class="MARK_TONES[step.state]"
-					>
-						<UIcon
-							v-if="step.state === 'running'"
-							name="i-ph-circle-notch"
-							class="size-3.5 animate-spin"
-							data-testid="route-cloud-spinner"
-						/>
-						<UIcon v-else :name="cloudIcon(step)" class="size-3.5" />
-					</span>
-					<span class="min-w-0 text-xs leading-tight">
-						<b class="text-highlighted block truncate font-semibold">
-							{{ step.title }}
-						</b>
-						<small class="text-dimmed text-2xs mt-0.5 block truncate">
-							{{ step.detail }}
-						</small>
-					</span>
-				</li>
-			</ol>
 			<p
-				v-if="props.cloud?.state === 'unavailable'"
+				v-if="group.testid && props.cloud?.state === 'unavailable'"
 				class="text-muted m-0 text-xs"
 				data-testid="route-cloud-unavailable"
 			>

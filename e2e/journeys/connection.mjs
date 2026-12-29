@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { E2E_PROJECT, MOCK_CLOUD_ORIGIN } from "../stack.mjs";
 import {
+  applyFrom,
   managedMock,
   mock,
   mockRequests,
@@ -369,13 +370,7 @@ export const journeys = [
             ctx,
             "applying the plan finishes on the managed project and lands on the Overview",
             async () => {
-              await page.getByRole("button", { name: "Apply plan" }).click();
-              const dialog = page.getByRole("dialog");
-              await expect(dialog.getByText("Apply the plan?")).toBeVisible();
-              await dialog.getByRole("button", { name: "Apply plan" }).click();
-              await expect(page).toHaveURL(
-                /\/modules\/antelope-cloud\/overview$/u,
-              );
+              await applyFrom(page);
               await expect(valueOf(page, "Project")).toContainText("acme-shop");
               await expect(
                 page.getByRole("link", { name: "Open first-run setup" }),

@@ -9,6 +9,7 @@ import {
   STARTER_NEEDS,
 } from "../starter.mjs";
 import {
+  applyFrom,
   dashboardUrl,
   managedMock,
   mock,
@@ -68,19 +69,13 @@ const MANAGED_ENVIRONMENTS = {
 
 /** The MongoDB Cloud gave the development environment, which publishes `MONGO_URL`. */
 const DEVELOPMENT_DATABASE = {
+  ...MONGODB,
   serviceId: `svc-${DEVELOPMENT_ID}-mongodb`,
   name: "mongodb",
   appName: "mongodb-development",
-  engine: "mongodb",
-  mode: "single",
-  label: "MongoDB",
-  version: "8.0",
   volumeGb: 5,
-  instances: 1,
-  backups: true,
   connectionVariable: "MONGO_URL",
   monthlyCost: null,
-  module: "@antelopejs/mongodb",
 };
 
 /** What the plan puts in Production, by the label of its row. */
@@ -145,23 +140,6 @@ async function expectProductionPlan(tab) {
   }
   await expect(page.getByText(/ANTELOPE_CLOUD_/)).toHaveCount(0);
   await expect(page.getByText(/^Development ·/)).toHaveCount(0);
-}
-
-/**
- * Applies the plan from the button of First-run setup's banner named `label`,
- * and lands on the Overview.
- *
- * @param {Page} page The owner's page
- * @param {string} label The banner's button
- * @returns {Promise<void>}
- */
-async function applyFrom(page, label) {
-  await page.getByRole("button", { name: label }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Apply plan" })
-    .click();
-  await expect(page).toHaveURL(/\/modules\/antelope-cloud\/overview$/u);
 }
 
 /**

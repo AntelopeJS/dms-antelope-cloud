@@ -85,16 +85,7 @@ The DMS site publishes the guide from [`docs/`](./docs).
 
 ## Contributing
 
-Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request. It covers the playground, the tests, the stubbed pages and the package release. Use the Node.js version that `.nvmrc` names, pnpm and Docker Compose:
-
-```bash
-pnpm install
-pnpm services:up    # MongoDB and a local mail inbox
-pnpm dev            # backend on http://localhost:5010
-pnpm frontend:dev   # dashboard on http://localhost:3001, in a second terminal
-pnpm run checks     # typecheck, lint, format, knip, frontend tests, size, suppressions, sync
-pnpm test:backend   # backend tests on an in-memory MongoDB
-```
+Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request. It covers the playground, the tests, the stubbed pages and the package release. Use the Node.js version that `.nvmrc` names, pnpm and Docker Compose.
 
 No test calls a real AntelopeJS Cloud. [`src/test/README.md`](./src/test/README.md) describes the mock API the tests use. The repository is public, and [`pnpm leaks`](./scripts/README.md) fails on a non-production cloud host.
 

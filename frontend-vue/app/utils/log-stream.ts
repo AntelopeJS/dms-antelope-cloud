@@ -1,10 +1,8 @@
+import type { LogLineView } from './log-line'
+
 /** A line as the relay sends it, with the Cloud cursor it came with. */
-export interface LogEntry {
+export interface LogEntry extends LogLineView {
 	readonly cursor: string
-	readonly at: string
-	readonly level: string
-	readonly message: string
-	readonly instance: string | null
 }
 
 /** The relay's stream statuses, as `src/logs/relay.ts` sends them. */

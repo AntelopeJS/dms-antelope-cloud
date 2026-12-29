@@ -11,7 +11,6 @@ const TEST_FOLDER = "dist-test/test";
 /** The files `ajs module test` runs from its test folder. */
 const TEST_FILE = /\.(test|spec)\.(js|ts)$/;
 
-/** Seconds each backend test file took, keyed by its path under `src/test` without the extension. */
 const TIMES_FILE = new URL("backend-shard-times.json", import.meta.url);
 
 /** Seconds a test file took in a recorded run, keyed by its path under `src/test` without the extension. */

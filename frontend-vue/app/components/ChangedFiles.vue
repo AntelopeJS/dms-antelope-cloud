@@ -25,24 +25,14 @@ import {
  * read rather than `route.params`, which another caller of `useDmsRoute`
  * without a pattern empties.
  */
-const props = withDefaults(
-	defineProps<{
-		fetchUrl?: string
-		field?: string
-		limit?: number
-		reviewHref?: string
-		routePattern?: string
-		files?: ChangedFile[]
-	}>(),
-	{
-		fetchUrl: undefined,
-		field: 'files',
-		limit: undefined,
-		reviewHref: undefined,
-		routePattern: undefined,
-		files: undefined,
-	},
-)
+const props = defineProps<{
+	fetchUrl?: string
+	field?: string
+	limit?: number
+	reviewHref?: string
+	routePattern?: string
+	files?: ChangedFile[]
+}>()
 
 const route = props.routePattern ? useDmsRoute(props.routePattern) : null
 const url = computed(() => {
@@ -61,7 +51,7 @@ const isUnread = computed(
 	() => !props.files && (Boolean(error.value) || areFilesUnread(data.value)),
 )
 const allFiles = computed<ChangedFile[]>(
-	() => props.files ?? readFilesField(data.value, props.field),
+	() => props.files ?? readFilesField(data.value, props.field ?? 'files'),
 )
 const groups = computed(() => groupChangedFiles(allFiles.value, props.limit))
 const hiddenCount = computed(() =>

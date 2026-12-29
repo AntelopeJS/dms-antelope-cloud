@@ -224,13 +224,12 @@ describe('the summary polling', () => {
 		await vi.advanceTimersByTimeAsync(15_000)
 		expect(stub.refresh).toHaveBeenCalledTimes(3)
 
-		stub.clear.mockClear()
+		stub.clear.mockReset().mockImplementation(() => (stub.data.value = null))
 		stub.loggedIn.value = false
 		await vi.advanceTimersByTimeAsync(0)
 		expect(stub.clear).toHaveBeenCalledTimes(1)
 		await vi.advanceTimersByTimeAsync(120_000)
 		expect(stub.refresh).toHaveBeenCalledTimes(3)
-		stub.data.value = null
 		expect(action.isVisible()).toBe(false)
 	})
 

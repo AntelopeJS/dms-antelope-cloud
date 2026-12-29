@@ -1,13 +1,15 @@
 import { expect } from "@playwright/test";
-import { PRODUCTION_COMMIT, PROJECT, TALL_VIEWPORT } from "../../pipeline.mjs";
+import { PRODUCTION_ONLY, PROJECT, TALL_VIEWPORT } from "../../pipeline.mjs";
 import { LIVE_UPDATE, WORK_BRANCH } from "../../publish.mjs";
 import { E2E_PROJECT } from "../../stack.mjs";
 import {
+  applyFrom,
   connectThroughApi,
   deploymentRow,
   mock,
   openDeployments,
   ownerTab,
+  planAcmeBlog,
   repository,
   sidebarLink,
   signIn,
@@ -41,27 +43,12 @@ async function prepareGitHubProject() {
  * @returns {Promise<void>}
  */
 async function setUpWithStaging(page) {
-  await page.getByRole("link", { name: "Start the first-run setup" }).click();
-  await page.getByRole("button", { name: "Connect" }).click();
-  await expect(page.getByText("MOCK-CODE")).toBeVisible();
-  await mock("device", { decision: "approve" });
-  await page.getByRole("button", { name: "Create a project" }).click();
-  const planning = page.getByRole("dialog");
-  await planning
-    .getByRole("textbox", { name: "Project name" })
-    .fill("acme-blog");
-  await planning.getByRole("button", { name: "Plan this project" }).click();
-  await expect(page.getByText("Review the plan, then apply it")).toBeVisible();
+  await planAcmeBlog(page);
   await page.getByRole("button", { name: "Choose environments" }).click();
   const choosing = page.getByRole("dialog");
   await choosing.getByText("Staging · env/staging").click();
   await choosing.getByRole("button", { name: "Save environments" }).click();
-  await page.getByRole("button", { name: "Apply plan" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Apply plan" })
-    .click();
-  await expect(page).toHaveURL(/\/modules\/antelope-cloud\/overview$/u);
+  await applyFrom(page);
 }
 
 /**
@@ -89,21 +76,6 @@ async function publishTo(page, stage, branch) {
   });
   await page.keyboard.press("Escape");
 }
-
-const PRODUCTION_ONLY = {
-  projectId: PROJECT,
-  environments: [
-    {
-      id: "env-production",
-      name: "production",
-      branch: "env/production",
-      url: "https://production.acme-shop.example.test",
-      isProtected: true,
-      serving: { number: 2, commit: PRODUCTION_COMMIT },
-      services: ["web"],
-    },
-  ],
-};
 
 /**
  * The publish journeys that choose the environment the push goes to, by the

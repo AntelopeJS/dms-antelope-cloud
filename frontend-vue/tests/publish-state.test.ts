@@ -5,33 +5,16 @@ import {
 	isCloudSettled,
 	publishHeading,
 } from '../app/utils/publish-state'
-import { job, step } from './helpers/dms'
+import { job } from './helpers/dms'
+import { following, PUSHED } from './helpers/publish-form'
 
-const PUSHED = job({
-	status: 'succeeded',
-	commit: '4be81a2'.padEnd(40, '0'),
-	steps: [
-		step('commit', 'done'),
-		step('tag', 'done'),
-		step('move', 'done'),
-		step('push', 'done'),
-	],
-})
-
-function following(outcome: 'running' | 'live' | 'failed'): PublishSteps {
-	return {
-		state: 'following',
-		deploymentId: 'dep-preview-6',
-		deploymentUrl: '/modules/antelope-cloud/deployment/dep-preview-6',
-		steps: [
-			{ id: 'provision', status: 'skipped' },
-			{ id: 'build', status: outcome === 'running' ? 'running' : 'done' },
-			{ id: 'health', status: outcome === 'failed' ? 'failed' : 'todo' },
-			{ id: 'switch', status: 'todo' },
-		],
-		outcome,
-		failure: null,
-	}
+function followed(outcome: 'running' | 'live' | 'failed'): PublishSteps {
+	return following(outcome, [
+		'skipped',
+		outcome === 'running' ? 'running' : 'done',
+		outcome === 'failed' ? 'failed' : 'todo',
+		'todo',
+	])
 }
 
 function heading(cloud: PublishSteps | null, isFollowing: boolean): string {
@@ -41,7 +24,7 @@ function heading(cloud: PublishSteps | null, isFollowing: boolean): string {
 
 describe('publish state', () => {
 	it('places each Cloud step where the Cloud reports it, in route order, whatever order it answers in', () => {
-		const cloud = following('running')
+		const cloud = followed('running')
 		const reversed: PublishSteps = {
 			...cloud,
 			steps: [...cloud.steps].reverse(),
@@ -60,10 +43,10 @@ describe('publish state', () => {
 
 	it('heads the dialog Publishing while the Cloud runs, then live or failed, and published when nothing follows it', () => {
 		expect(heading(null, true)).toBe('Publishing | v16 → Preview')
-		expect(heading(following('live'), false)).toBe(
+		expect(heading(followed('live'), false)).toBe(
 			'v16 is live on Preview | Tagged release/v16',
 		)
-		expect(heading(following('failed'), false)).toBe(
+		expect(heading(followed('failed'), false)).toBe(
 			'v16 failed on Preview | Tagged release/v16',
 		)
 		expect(heading(null, false)).toBe(
@@ -71,12 +54,12 @@ describe('publish state', () => {
 		)
 	})
 
-	it('keeps the git heading while the git steps run or after they failed', () => {
+	it('keeps the git heading while the git steps run', () => {
 		const running = job()
-		expect(publishHeading(running, following('live'), true).title).toBe(
+		expect(publishHeading(running, followed('live'), true).title).toBe(
 			'Publishing',
 		)
-		expect(publishHeading(running, following('live'), true).description).toBe(
+		expect(publishHeading(running, followed('live'), true).description).toBe(
 			'Version 16 → Preview',
 		)
 	})
@@ -84,10 +67,10 @@ describe('publish state', () => {
 	it('settles once the deployment is live or failed, or cannot be followed, and not while it runs or waits or the Cloud did not answer', () => {
 		expect(
 			[
-				following('running'),
+				followed('running'),
 				{ state: 'waiting', steps: [] } satisfies PublishSteps,
-				following('live'),
-				following('failed'),
+				followed('live'),
+				followed('failed'),
 				{
 					state: 'unavailable',
 					reason: 'not_connected',
