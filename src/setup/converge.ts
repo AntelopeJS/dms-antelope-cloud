@@ -10,7 +10,10 @@ import {
   refuseCloud,
   unprocessable,
 } from "../connection/refusals";
-import { DASHBOARD_REFUSALS, ensureDashboard } from "../dashboard/service";
+import {
+  DASHBOARD_SETUP_REFUSALS,
+  ensureDashboard,
+} from "../dashboard/service";
 import { logDecision } from "../log";
 import { ADDRESS_REFUSALS, openEnvironment } from "../environments/address";
 import {
@@ -99,7 +102,7 @@ async function freshEnvironment(
 interface StepRules {
   /** The steps this one needs: it is left undone when one failed. */
   readonly needs?: readonly StepName[];
-  /** The refusals a page gives words to, such as an address another service holds. */
+  /** The refusals that stop the run, such as an address another service holds. */
   readonly named?: CloudRefusals;
 }
 
@@ -226,15 +229,15 @@ async function ensureVariables(
  * Cloud decides, which need the addresses and the databases. Every step reads
  * the environment first, so a run on a half applied one creates only what is
  * missing. A step AntelopeJS Cloud refuses is recorded with its status and
- * error code and the steps that do not need it still run, unless the page
- * gives words to the refusal, which stops the run. The last step has
+ * error code and the steps that do not need it still run, unless the step
+ * names the refusal, which stops the run. The last step has
  * AntelopeJS Cloud build the environment when it never built its services,
  * and the others filled it all.
  *
  * @param environmentId The environment's id
  * @param name The environment's name
  * @throws The refusal of a token AntelopeJS Cloud refuses, of no answer, or
- * of a step whose refusal the page gives words to
+ * of a step that names its refusal
  */
 export async function convergeEnvironment(
   connection: ActiveConnection,
@@ -293,7 +296,7 @@ export async function convergeEnvironment(
     await step(
       run,
       "dashboard",
-      { named: DASHBOARD_REFUSALS },
+      { named: DASHBOARD_SETUP_REFUSALS },
       async (api) =>
         ensureDashboard(
           api,

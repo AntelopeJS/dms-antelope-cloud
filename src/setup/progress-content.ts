@@ -4,6 +4,7 @@ import {
   type DashboardBuild,
   DASHBOARD_DOCKERFILE,
 } from "../dashboard/dockerfile";
+import { SERVICE_LIMIT } from "../dashboard/service";
 import type { AppAddress } from "../environments/address";
 import { answerText } from "../connection/cloud";
 import { environmentLabel } from "../environments/pipeline";
@@ -47,9 +48,17 @@ const STEP_ACTIONS: ReadonlyMap<string, string> = new Map([
   ["deploy", "asking for its first build"],
 ]);
 
+/** The ceiling of the workspace's plan a refused step met, in a sentence; `null` for another refusal. */
+function ceilingText(step: string, code: string | null): string | null {
+  if (code === SERVICE_LIMIT) {
+    return "The plan of the workspace includes no more services in this environment: remove a service or change plans, then apply the plan again.";
+  }
+  return step === "storage" ? volumeRefusalText(code) : null;
+}
+
 /**
  * A step AntelopeJS Cloud did not accept, with the status and the error code
- * it answered, and the ceiling of the workspace's plan it named for a volume.
+ * it answered, and the ceiling of the workspace's plan it named.
  * A first build refused while the databases it links to are not delivered
  * yet says so, and when to apply again, as does one origin did not answer for
  * and one git could not read the repository for.
@@ -70,7 +79,7 @@ export function failureText({
     return `${environmentLabel(name)}: git could not read the repository this DMS publishes, so its first build could not start. Apply the plan again once git can read it.`;
   }
   const action = STEP_ACTIONS.get(step) ?? step;
-  const ceiling = step === "storage" ? volumeRefusalText(code) : null;
+  const ceiling = ceilingText(step, code);
   return [
     `${environmentLabel(name)}: ${action} failed, AntelopeJS Cloud answered ${answerText({ status, code })}.`,
     ...(ceiling === null ? [] : [ceiling]),
