@@ -25,11 +25,7 @@ import {
   remoteAnswer,
   repositoryItems,
 } from "../connection/content";
-import {
-  type CurrentConnection,
-  isManaged,
-  readConnection,
-} from "../connection/current";
+import { isManaged, readConnection } from "../connection/current";
 import { readPublishedRepository } from "../connection/repository";
 import { toView } from "../connection/view";
 import * as actions from "../setup/actions";
@@ -49,7 +45,6 @@ import { navigationEntry } from "./navigation";
 import { OverviewPage } from "./overview";
 
 const STEP_ROWS = 6;
-const PLAN_ROWS = 5;
 const REPOSITORY_ROWS = 2;
 
 interface Items {
@@ -67,7 +62,6 @@ export class SetupPage extends PageController("setup", {
   displayName: "First-run setup",
   description: "The six steps that put the project online.",
   icon: "i-ph-flag-banner",
-  urlSlug: "setup",
   hidden: true,
   parent: OverviewPage,
 }) {
@@ -122,7 +116,6 @@ export class SetupPage extends PageController("setup", {
         KeyValueList({
           fetchUrl: setupRoute(SETUP_ROUTES.plan),
           realtimeTopic: PROJECT_TOPICS,
-          skeletonCount: PLAN_ROWS,
           empty: {
             title: "No project yet",
             description: "Choose the project first.",
@@ -131,12 +124,7 @@ export class SetupPage extends PageController("setup", {
       ),
     );
 
-  /** The DMS workspace of the request, bound by the page's registration. */
   declare tenantId: string;
-
-  private stored(): Promise<CurrentConnection | undefined> {
-    return readConnection(this.tenantId);
-  }
 
   @Get(SETUP_ROUTES.steps)
   async readSteps(): Promise<Items> {
@@ -151,7 +139,7 @@ export class SetupPage extends PageController("setup", {
 
   @Get(SETUP_ROUTES.state)
   async readState(): Promise<GuardAnswer> {
-    return guardAnswer(toView(await this.stored(), new Date()));
+    return guardAnswer(toView(await readConnection(this.tenantId), new Date()));
   }
 
   @Get(SETUP_ROUTES.plan)
@@ -171,7 +159,7 @@ export class SetupPage extends PageController("setup", {
 
   @Get(SETUP_ROUTES.newProjectDialog)
   async readNewProjectDialog(): Promise<ConfirmDialogSerialized> {
-    const stored = await this.stored();
+    const stored = await readConnection(this.tenantId);
     if (stored?.state === "connected" && isManaged(stored)) {
       return managedProjectDialog();
     }
@@ -185,7 +173,7 @@ export class SetupPage extends PageController("setup", {
 
   @Get(SETUP_ROUTES.existingProjectDialog)
   async readExistingProjectDialog(): Promise<ConfirmDialogSerialized> {
-    const stored = await this.stored();
+    const stored = await readConnection(this.tenantId);
     if (stored?.state === "connected" && isManaged(stored)) {
       return managedProjectDialog();
     }

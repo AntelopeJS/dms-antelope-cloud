@@ -74,7 +74,6 @@ function parseChangedFiles(output: string): ChangedFile[] {
   });
 }
 
-/** The number of files and the lines a list of changes adds and deletes. */
 export function changeTotals(files: readonly ChangedFile[]): ChangeTotals {
   return files.reduce(
     (totals, file) => ({
@@ -96,7 +95,6 @@ async function diffFiles(
   );
 }
 
-/** The files that differ between two commits or trees. */
 export function filesBetween(
   repository: string,
   from: string,

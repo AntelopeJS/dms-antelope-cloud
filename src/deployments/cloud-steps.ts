@@ -1,4 +1,5 @@
 import { missingProjectText } from "../connection/missing";
+import { environmentLabel } from "../environments/pipeline";
 import { BUILD_LOG_QUERY, CANCELLED_TITLE, failedAt } from "./content";
 import type { CommitDeployment } from "./deployment";
 import { type Phase, type StepId, type StepState, stepsOf } from "./lifecycle";
@@ -75,13 +76,6 @@ export interface FollowedPublish {
   readonly serving: Served | null;
 }
 
-const CLOUD_STEPS: Readonly<Record<Exclude<CloudStepId, "provision">, StepId>> =
-  {
-    build: "build",
-    health: "check",
-    switch: "switch",
-  };
-
 const CLOUD_STATUSES: Readonly<Record<StepState, CloudStepStatus>> = {
   done: "done",
   current: "running",
@@ -102,7 +96,8 @@ const OUTCOMES: Readonly<Record<Phase, PublishOutcome>> = {
   cancelled: "failed",
 };
 
-const WAITING: PublishSteps = {
+/** The Cloud steps before the Cloud runs a deployment of the commit. */
+export const WAITING: PublishSteps = {
   state: "waiting",
   steps: [
     { id: "provision", status: "todo" },
@@ -125,11 +120,6 @@ const UNAVAILABLE_MESSAGES: Readonly<Record<CloudGap, string>> = {
   unreachable:
     "AntelopeJS Cloud did not answer, so its deployment cannot be followed here. Open Deployments to see it.",
 };
-
-/** `preview` → `Preview`. */
-export function environmentLabel(name: string): string {
-  return name.charAt(0).toUpperCase() + name.slice(1);
-}
 
 /** What a served deployment is called: `v15`, its git version, else `#4`. */
 export function servedName(served: Served, releaseOf: ReleaseLookup): string {
@@ -155,11 +145,6 @@ export function untrackedSteps(branch: string): PublishSteps {
   };
 }
 
-/** The Cloud steps before the Cloud runs a deployment of the commit. */
-export function waitingSteps(): PublishSteps {
-  return WAITING;
-}
-
 function cloudSteps(deployment: CommitDeployment): CloudStep[] {
   const states = new Map(
     stepsOf(deployment).map(({ id, state }) => [id, state]),
@@ -170,9 +155,9 @@ function cloudSteps(deployment: CommitDeployment): CloudStep[] {
       id: "provision",
       status: status("queued") === "running" ? "todo" : "skipped",
     },
-    { id: "build", status: status(CLOUD_STEPS.build) },
-    { id: "health", status: status(CLOUD_STEPS.health) },
-    { id: "switch", status: status(CLOUD_STEPS.switch) },
+    { id: "build", status: status("build") },
+    { id: "health", status: status("check") },
+    { id: "switch", status: status("switch") },
   ];
 }
 

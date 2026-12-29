@@ -13,7 +13,7 @@ import {
   createEnvironment,
   finishCopy,
 } from "../environments/copy";
-import { defaultBranch } from "../environments/pipeline";
+import { environmentBranch } from "../git/refs";
 import { convergeEnvironment } from "./converge";
 import type { RolloutItem } from "./items";
 import {
@@ -71,7 +71,7 @@ async function applyStage(
   const created = await callCloud(connection, (api) =>
     createEnvironment(api, projectId, {
       name,
-      branch: defaultBranch(name),
+      branch: environmentBranch(name),
       cloneFrom,
     }),
   );
@@ -308,11 +308,6 @@ export async function applyRollout(
  */
 export type ServicesPlan = "fill" | "keep";
 
-/**
- * What the plan does with the services of the project: it fills those of a
- * project it creates and of the managed project, and keeps those of a
- * project it links.
- */
 export function servicesPlanOf(
   draft: ProjectDraft | undefined,
   managed: boolean,

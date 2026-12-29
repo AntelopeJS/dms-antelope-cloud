@@ -234,8 +234,6 @@ async function ensureVariables(
  * AntelopeJS Cloud build the environment when it never built its services,
  * and the others filled it all.
  *
- * @param environmentId The environment's id
- * @param name The environment's name
  * @throws The refusal of a token AntelopeJS Cloud refuses, of no answer, or
  * of a step that names its refusal
  */

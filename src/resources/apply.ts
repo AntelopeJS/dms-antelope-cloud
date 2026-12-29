@@ -6,12 +6,11 @@ import {
 import type { CurrentConnection } from "../connection/current";
 import {
   badRequest,
-  cloudRefusal,
   NOT_CONNECTED,
   type Refusal,
   refuse,
+  refuseCloud,
 } from "../connection/refusals";
-import { announce } from "../connection/announce";
 import { callCloud } from "../connection/cloud";
 import {
   type ProjectConfig,
@@ -49,7 +48,6 @@ const APPLY_REFUSALS = {
 const CLIENT_ERRORS = { from: 400, to: 499 };
 const HTTP_UNAUTHORIZED = 401;
 
-/** An environment of the project and its services. */
 export interface EnvironmentServices {
   readonly id: string;
   readonly services: readonly { readonly id: string; readonly name: string }[];
@@ -175,10 +173,8 @@ export async function applyResources(
       : applied;
   });
   await announceResources(tenantId);
-  if (outcome.kind === "revoked") await announce(tenantId);
-  if (outcome.kind === "missing") throw refuse(APPLY_REFUSALS.missing);
   if (outcome.kind !== "ok") {
-    throw refuse(cloudRefusal(outcome, APPLY_REFUSALS));
+    throw await refuseCloud(tenantId, outcome, APPLY_REFUSALS);
   }
   if (outcome.value.kind !== "applied") throw refuse(refusalOf(outcome.value));
 }

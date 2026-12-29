@@ -4,7 +4,8 @@ import { DefaultDataTypes } from "@antelopejs/interface-dms/base/data-types/defa
 import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import type { CloudRead } from "../connection/cloud";
 import { revokedNotice } from "../connection/revoked";
-import { defaultBranch, environmentLabel } from "../environments/pipeline";
+import { environmentLabel } from "../environments/pipeline";
+import { environmentBranch } from "../git/refs";
 import { EXTRA_STAGES, type ExtraStage, type StoredSetup } from "./store";
 
 /** What AntelopeJS Cloud lets a new project be, as it answers it. */
@@ -115,7 +116,7 @@ export function stagesDialog(
       type: new DefaultDataTypes.BooleanType({
         display: "card",
         icon: "i-ph-git-branch",
-        label: `${environmentLabel(stage)} · ${defaultBranch(stage)}`,
+        label: `${environmentLabel(stage)} · ${environmentBranch(stage)}`,
         description: STAGE_TEXTS[stage],
       }),
       defaultValue: setup.environments.includes(stage),

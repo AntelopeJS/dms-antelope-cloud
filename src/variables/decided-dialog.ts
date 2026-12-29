@@ -3,7 +3,7 @@ import type {
   ConfirmDialogImpact,
   ConfirmDialogSerialized,
 } from "@antelopejs/interface-dms/base/types/confirm-dialog";
-import { names } from "./content";
+import { listed } from "../setup/lacks-text";
 import type {
   DecidedPlan,
   LeftReason,
@@ -84,7 +84,7 @@ function setRow(
     icon: ICONS.secret,
     label:
       shared.length > 1
-        ? `${line(planned)}: a secret generated now, the same on ${names(shared)}`
+        ? `${line(planned)}: a secret generated now, the same on ${listed(shared)}`
         : `${line(planned)}: a secret generated now`,
   };
 }

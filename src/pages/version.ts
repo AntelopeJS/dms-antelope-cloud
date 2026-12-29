@@ -172,7 +172,6 @@ export class VersionPage extends PageController("version", {
               CodeBlock({
                 title: "Release notes",
                 fetchUrl: routeUrl(NOTES_ROUTE),
-                language: "text",
                 wrap: true,
               }),
             ),

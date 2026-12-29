@@ -1,6 +1,7 @@
 import type { NullPrototype } from "../null-prototype";
 import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-list";
+import { shortSha } from "../git/refs";
 import type {
   Deployment,
   DeploymentDetail,
@@ -59,7 +60,6 @@ export type RowFilters = Readonly<
   Record<(typeof FILTER_FIELDS)[number], readonly string[]>
 >;
 
-const SHORT_SHA = 7;
 const MS_PER_SECOND = 1000;
 
 const TRIGGER_LABELS: Readonly<Record<Trigger, string>> = {
@@ -87,10 +87,6 @@ const STEP_STATES: Readonly<
   failed: { label: "Failed", tone: "error" },
   skipped: { label: "Not attempted", tone: "neutral" },
 };
-
-function shortSha(commit: string): string {
-  return commit.slice(0, SHORT_SHA);
-}
 
 function nameOf(deployment: Deployment): string {
   return deployment.number === null ? "—" : `#${deployment.number}`;

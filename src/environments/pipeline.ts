@@ -8,9 +8,7 @@ import {
   environmentOfBranch,
 } from "../git/refs";
 
-const STAGES = ["preview", "staging", "production"] as const;
-
-type Stage = (typeof STAGES)[number];
+const STAGES: readonly string[] = ["preview", "staging", "production"];
 
 /** A project's durable environments, by their part in promotion. */
 export interface Pipeline {
@@ -23,10 +21,6 @@ export interface Pipeline {
   readonly others: readonly EnvironmentDetail[];
 }
 
-function isStage(name: string): name is Stage {
-  return STAGES.some((stage) => stage === name);
-}
-
 /** The pipeline of a project's environments. Pull-request previews take no part in it. */
 export function pipelineOf(
   environments: readonly EnvironmentDetail[],
@@ -36,7 +30,7 @@ export function pipelineOf(
     stages: STAGES.flatMap((stage) =>
       durable.filter(({ name }) => name === stage),
     ),
-    others: durable.filter(({ name }) => !isStage(name)),
+    others: durable.filter(({ name }) => !STAGES.includes(name)),
   };
 }
 
@@ -128,16 +122,4 @@ export function failedTarget(
 /** How a page names an environment: its name with a capital, as "Staging". */
 export function environmentLabel(name: string): string {
   return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
-}
-
-/** The branch AntelopeJS Cloud builds an environment named `name` from by default. */
-export function defaultBranch(name: string): string {
-  return `env/${name}`;
-}
-
-const SHORT_COMMIT_LENGTH = 7;
-
-/** A commit as pages show it: its first 7 characters. */
-export function shortCommit(commit: string): string {
-  return commit.slice(0, SHORT_COMMIT_LENGTH);
 }

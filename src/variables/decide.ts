@@ -1,44 +1,34 @@
 import { randomBytes } from "node:crypto";
 import { type CloudApi, CloudApiError } from "@antelopejs/cloud-sdk";
-import { HTTPResult } from "@antelopejs/interface-api";
 import { announce } from "../connection/announce";
 import { readConnection } from "../connection/current";
 import {
-  failedReadRefusal,
-  type Outcome,
+  badRequest,
+  cloudRefusal,
+  conflict,
+  NOT_CONNECTED,
   type Refusal,
-  send,
-  write,
-} from "./actions";
+  refuse,
+  unprocessable,
+} from "../connection/refusals";
+import { type Outcome, PROJECT_READ, send, write } from "./actions";
 import { inTurn } from "../turns";
 import { type DecidedPlan, type PlannedValue, secretGroupsOf } from "./decided";
 import { type ProjectConfig, readProjectConfig } from "./project-config";
 import { readVariables, type VariablesRead } from "./read";
 
-const MESSAGE_KEY_PREFIX = "$dms_antelope_cloud.errors.";
 const SECRET_BYTES = 32;
 const HTTP_SERVER_ERROR = 500;
 
-const NOT_CONNECTED: Refusal = { status: 409, error: "not_connected" };
-const NO_PROJECT: Refusal = { status: 400, error: "project_required" };
-const UNKNOWN_ENVIRONMENT: Refusal = {
-  status: 422,
-  error: "unknown_environment",
-};
-const NOTHING_TO_DECIDE: Refusal = { status: 409, error: "nothing_to_decide" };
+const NO_PROJECT = badRequest("project_required");
+const UNKNOWN_ENVIRONMENT = unprocessable("unknown_environment");
+const NOTHING_TO_DECIDE = conflict("nothing_to_decide");
 
 /** How the action refuses when the project cannot be read. */
 function unreadable(read: Exclude<VariablesRead, { kind: "ok" }>): Refusal {
   if (read.kind === "disconnected") return NOT_CONNECTED;
   if (read.kind === "no_project") return NO_PROJECT;
-  return failedReadRefusal(read);
-}
-
-function refuse({ status, error }: Refusal): HTTPResult {
-  return new HTTPResult(status, {
-    error,
-    message: `${MESSAGE_KEY_PREFIX}${error}`,
-  });
+  return cloudRefusal(read, PROJECT_READ);
 }
 
 /**
@@ -149,7 +139,6 @@ async function takeBack(
   }
 }
 
-/** What writing the values of a plan did: those written, and how it ended. */
 export interface DecidedWrites {
   readonly written: readonly Sent[];
   readonly outcome: Outcome;

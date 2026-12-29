@@ -23,7 +23,7 @@ import {
   remoteAnswer,
   repositoryItems,
 } from "../connection/content";
-import { readConnection, type CurrentConnection } from "../connection/current";
+import { readConnection } from "../connection/current";
 import { readPublishedRepository } from "../connection/repository";
 import { toView } from "../connection/view";
 import { readEnvironments } from "../environments/actions";
@@ -141,27 +141,24 @@ export class OverviewPage extends PageController(
     }),
   );
 
-  /** The DMS workspace of the request, bound by the page's registration. */
   declare tenantId: string;
-
-  private stored(): Promise<CurrentConnection | undefined> {
-    return readConnection(this.tenantId);
-  }
 
   @Get(OVERVIEW_ROUTES.state)
   async readState(): Promise<GuardAnswer> {
-    const view = toView(await this.stored(), new Date());
+    const view = toView(await readConnection(this.tenantId), new Date());
     return { connected: view.state === "connected" };
   }
 
   @Get(OVERVIEW_ROUTES.ready)
   async readReady(): Promise<ReadyAnswer> {
-    return projectReadiness(toView(await this.stored(), new Date()));
+    return projectReadiness(
+      toView(await readConnection(this.tenantId), new Date()),
+    );
   }
 
   @Get(OVERVIEW_ROUTES.banner)
   async readBanner(): Promise<BannerContent | null> {
-    const stored = await this.stored();
+    const stored = await readConnection(this.tenantId);
     if (stored?.state !== "connected") return null;
     const { projectId } = stored;
     const [access, setup] = await Promise.all([
@@ -179,7 +176,7 @@ export class OverviewPage extends PageController(
 
   @Get(OVERVIEW_ROUTES.summary)
   async readSummary(): Promise<Items<KeyValueListItem>> {
-    const stored = await this.stored();
+    const stored = await readConnection(this.tenantId);
     const view = toView(stored, new Date());
     if (stored?.state !== "connected" || stored.projectId === null) {
       return { items: summaryItems(view, undefined, undefined) };
@@ -195,13 +192,17 @@ export class OverviewPage extends PageController(
   @Get(OVERVIEW_ROUTES.pipeline)
   async readPipeline(): Promise<Items<StatGroupItem>> {
     return {
-      items: pipelineItems(await readEnvironments(await this.stored())),
+      items: pipelineItems(
+        await readEnvironments(await readConnection(this.tenantId)),
+      ),
     };
   }
 
   @Get(OVERVIEW_ROUTES.hint)
   async readHint(): Promise<BannerContent | null> {
-    return oneEnvironmentHint(await readEnvironments(await this.stored()));
+    return oneEnvironmentHint(
+      await readEnvironments(await readConnection(this.tenantId)),
+    );
   }
 
   @Get(OVERVIEW_ROUTES.remote)

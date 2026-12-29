@@ -3,10 +3,8 @@ import type { VersionRef } from "./versions";
 /** The four steps of a publish, in the order they run. */
 export const STEP_ORDER = ["commit", "tag", "move", "push"] as const;
 
-/** One step of a publish. */
 export type StepId = (typeof STEP_ORDER)[number];
 
-/** Where a step stands. */
 type StepState = "todo" | "running" | "done" | "skipped" | "failed";
 
 /** A step of a publish as the publish dialog shows it. */
@@ -46,14 +44,13 @@ export type PublishJob = {
   readonly finishedAt: string | null;
 };
 
-/** What happened to a running publish. */
 export type JobEvent =
   | { readonly type: "started"; readonly step: StepId }
   | {
       readonly type: "finished";
       readonly step: StepId;
       readonly state: "done" | "skipped";
-      readonly detail: string;
+      readonly detail?: string;
       readonly log: string;
       readonly at: string;
     }
@@ -67,7 +64,6 @@ export type JobEvent =
       readonly at: string;
     };
 
-/** The title and detail of each step before it runs. */
 export type StepLabels = Readonly<
   Record<StepId, { readonly title: string; readonly detail: string }>
 >;
@@ -118,15 +114,12 @@ function replaceStep(job: PublishJob, step: PublishStep): PublishStep[] {
 
 function start(job: PublishJob, step: StepId): PublishJob {
   const next = job.steps.find(({ state }) => state === "todo");
-  if (next?.id !== step) {
+  if (job.status !== "running" || next?.id !== step) {
     throw new Error(`Publish ${job.id} cannot start ${step} now`);
   }
   return {
     ...job,
-    steps: replaceStep(job, {
-      ...expectState(job, step, "todo"),
-      state: "running",
-    }),
+    steps: replaceStep(job, { ...next, state: "running" }),
   };
 }
 
@@ -167,7 +160,7 @@ export function reduceJob(job: PublishJob, event: JobEvent): PublishJob {
   const steps = replaceStep(job, {
     ...running,
     state: event.state,
-    detail: event.detail,
+    detail: event.detail ?? running.detail,
     log: event.log,
   });
   const last = event.step === STEP_ORDER[STEP_ORDER.length - 1];

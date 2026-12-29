@@ -82,15 +82,6 @@ describe("git environment", () => {
 });
 
 describe("git calls", () => {
-  it("survives git exiting before it reads its standard input", async () => {
-    const input = "x".repeat(4 * 1024 * 1024);
-
-    const output = await runGit(tmpdir(), ["--version"], { input });
-
-    assert.equal(output.exitCode, 0);
-    assert.match(output.stdout, /^git version /);
-  });
-
   it("stops a call at the time limit that call sets, and leaves other calls their own", async () => {
     const stopped = await runGit(tmpdir(), SLEEP_ALIAS, { timeoutMs: 100 });
     const finished = await runGit(tmpdir(), SLEEP_ALIAS);

@@ -116,7 +116,6 @@ export class ChangesPage extends PageController(
       ),
   );
 
-  /** The DMS workspace of the request, bound by the page's registration. */
   declare tenantId: string;
 
   /**

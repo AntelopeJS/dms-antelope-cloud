@@ -8,7 +8,7 @@ import type {
 } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { revokedNotice } from "../connection/revoked";
 import { missingProjectText } from "../connection/missing";
-import { names } from "./content";
+import { listed } from "../setup/lacks-text";
 import {
   formatRef,
   type RowMap,
@@ -83,7 +83,7 @@ export function unavailableDialog(read: Unread): ConfirmDialogSerialized {
 
 function where(row: VariableRow): string {
   if (row.feeds.length > 0) {
-    return `Feeds ${names(row.feeds)} on ${row.environmentName}.`;
+    return `Feeds ${listed(row.feeds)} on ${row.environmentName}.`;
   }
   if (row.state !== "missing") {
     return `Set on ${row.serviceName} on ${row.environmentName}.`;

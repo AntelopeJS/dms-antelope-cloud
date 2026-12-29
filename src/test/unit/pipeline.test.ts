@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
+import { isTerminal, parseStatus } from "../../deployments/lifecycle";
 import {
   failedTarget,
   pipelineOf,
@@ -166,4 +167,21 @@ describe("promotion route", () => {
       assert.deepEqual(promotionRoute(to, [...beside, to]), route);
     });
   }
+});
+
+describe("deployment status lifecycle", () => {
+  it("treats active and unknown statuses as non-terminal and ended statuses as terminal", () => {
+    for (const status of [
+      "queued",
+      "building",
+      "checking",
+      "switching",
+      "deploying",
+    ]) {
+      assert.equal(isTerminal(parseStatus(status)), false, status);
+    }
+    for (const status of ["succeeded", "failed", "cancelled"]) {
+      assert.equal(isTerminal(parseStatus(status)), true, status);
+    }
+  });
 });

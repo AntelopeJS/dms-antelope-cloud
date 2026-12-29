@@ -6,6 +6,7 @@ import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { revokedNotice } from "../connection/revoked";
 import { missingProjectText } from "../connection/missing";
 import { modulePageSlug } from "../pages/slugs";
+import { listed } from "../setup/lacks-text";
 import type { RowMap, RowState, VariableRow } from "./model";
 import type { HardcodedSecret } from "./project-config";
 import type { EnvironmentDecided, VariablesRead } from "./read";
@@ -245,17 +246,11 @@ function unavailableBanner(read: Unread): BannerContent {
   };
 }
 
-/** Names items as a sentence does: "a", "a and b", "a, b and c". */
-export function names(items: readonly string[]): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-}
-
 function missingBanner(rows: readonly VariableRow[]): BannerContent | null {
   const missing = rows.filter(({ state }) => state === "missing");
   const [first] = missing;
   if (!first) return null;
-  const environments = names([
+  const environments = listed([
     ...new Set(missing.map(({ environmentName }) => environmentName)),
   ]);
   const description = missing.every(({ feeds }) => feeds.length > 0)
@@ -331,13 +326,6 @@ function decidedAction({
   };
 }
 
-/** One action per environment AntelopeJS Cloud can decide values for. */
-function decidedActions(
-  decided: readonly EnvironmentDecided[],
-): BannerAction[] {
-  return decided.filter(({ plan }) => plan.sets.length > 0).map(decidedAction);
-}
-
 /**
  * Why the page shows nothing, or which variables have no value, with an
  * action for each environment AntelopeJS Cloud can decide some of; `null`
@@ -345,7 +333,9 @@ function decidedActions(
  */
 export function statusBanner(read: VariablesRead): BannerContent | null {
   if (read.kind !== "ok") return unavailableBanner(read);
-  const decided = decidedActions(read.decided);
+  const decided = read.decided
+    .filter(({ plan }) => plan.sets.length > 0)
+    .map(decidedAction);
   const missing = missingBanner(read.rows);
   if (missing) {
     return { ...missing, actions: [...(missing.actions ?? []), ...decided] };
@@ -378,7 +368,7 @@ export function hardcodedBanner(
     tone: "warning",
     icon: "i-ph-warning-diamond",
     title: `${count} ${count === 1 ? "secret" : "secrets"} hardcoded in antelope.config.ts`,
-    description: `${names(secrets.map(({ path }) => path))} ${count === 1 ? "has" : "have"} a value in the file and no envOverrides entry, so each environment signs with the same value. Add an envOverrides entry so AntelopeJS Cloud takes the value from this page: ${lines}`,
+    description: `${listed(secrets.map(({ path }) => path))} ${count === 1 ? "has" : "have"} a value in the file and no envOverrides entry, so each environment signs with the same value. Add an envOverrides entry so AntelopeJS Cloud takes the value from this page: ${lines}`,
   };
 }
 

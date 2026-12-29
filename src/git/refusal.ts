@@ -134,20 +134,6 @@ export function invalidInput(field: string, message: string): Refusal {
 }
 
 /**
- * The environment a publish would deploy to lacks a service, a database or a
- * variable it needs, so what the push builds would crash or answer nothing.
- * The refusal names each lack and the page that creates them.
- */
-export function environmentIncomplete(
-  environment: string,
-  message: string,
-  lacks: readonly string[],
-  fix: { readonly label: string; readonly to: string },
-): Refusal {
-  return { code: "environment_incomplete", message, environment, lacks, fix };
-}
-
-/**
  * AntelopeJS Cloud failed a read of what the environment holds, so nobody
  * knows whether a push would build a version that starts. `status` and
  * `cloudCode` are what it answered, `null` where it sent none.

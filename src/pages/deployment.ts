@@ -34,7 +34,13 @@ import {
 } from "../deployments/follow";
 import { readDeployment, rollBack } from "../deployments/ledger";
 import { LIFECYCLE, STEPS } from "../deployments/lifecycle";
-import { callOrRefuse, unprocessable } from "../connection/refusals";
+import {
+  callOrRefuse,
+  conflict,
+  linkedProject,
+  refuse,
+  unprocessable,
+} from "../connection/refusals";
 import { DeploymentsPage } from "./deployments";
 import { navigationEntry } from "./navigation";
 import { deploymentPageSlug, detailPageSlug, modulePageSlug } from "./slugs";
@@ -43,9 +49,7 @@ import {
   projectAccess,
   projectGuard,
   readProjectGate,
-  refuse,
   refuseRead,
-  requireProject,
 } from "./project-guard";
 
 /** The routes of the Deployment page, relative to it. */
@@ -209,7 +213,6 @@ export class DeploymentPage extends PageController("deployment", {
       ),
   );
 
-  /** The DMS workspace of the request, bound by the page's registration. */
   declare tenantId: string;
 
   @Get(DEPLOYMENT_ROUTES.gate)
@@ -318,14 +321,14 @@ export class DeploymentPage extends PageController("deployment", {
   async rollback(
     @Parameter(ID_PARAMETER, "param") id: string,
   ): Promise<object> {
-    const access = await requireProject(this.tenantId);
+    const access = await linkedProject(this.tenantId);
     const outcome = await callOrRefuse(
       access.connection,
       (api) => rollBack(api, access.projectId, id),
       ROLLBACK_REFUSALS,
     ).finally(() => announceDeployments(this.tenantId));
-    if (outcome.kind === "refused") throw refuse(outcome.reason);
-    if (outcome.kind === "partial") throw refuse("rollback_partial");
+    if (outcome.kind === "refused") throw refuse(conflict(outcome.reason));
+    if (outcome.kind === "partial") throw refuse(conflict("rollback_partial"));
     return {};
   }
 }

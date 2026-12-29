@@ -11,6 +11,7 @@ import type { KeyValueListItem } from "@antelopejs/interface-dms/base/key-value-
 import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { modulePageSlug, SETUP_PAGE_SLUG } from "../pages/slugs";
+import { plural } from "../resources/format";
 import type { CloudRead } from "./cloud";
 import type { Repository } from "./repository";
 import { revokedNotice, revokedSummary } from "./revoked";
@@ -87,10 +88,6 @@ const FAILURES = {
     description: "Connect again to get a new code.",
   },
 } as const;
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
 
 const MANAGED_ACCESS_BANNERS = {
   forbidden: {

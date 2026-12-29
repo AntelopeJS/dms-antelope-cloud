@@ -2,13 +2,12 @@ import type { CloudApi, EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import { serializeConfirmDialog } from "@antelopejs/interface-dms/base/confirm-dialog";
 import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { announceProject } from "../connection/announce";
-import { readConnection } from "../connection/current";
 import {
   badRequest,
   callOrRefuse,
   type CloudRefusals,
   conflict,
-  NOT_CONNECTED,
+  linkedProject,
   type Refusal,
   refuse,
   unprocessable,
@@ -122,7 +121,6 @@ export async function openEnvironment(
 }
 
 const NOT_ONE_APP = conflict("app_not_single");
-const NO_PROJECT = conflict("no_project");
 
 const UNOPENABLE = {
   no_port: {
@@ -140,6 +138,13 @@ const UNOPENABLE = {
   { refusal: Refusal; description: string }
 >;
 
+/** The blocked dialog shown when the environment no longer exists in this project. */
+export const ENVIRONMENT_GONE = serializeConfirmDialog({
+  title: "This environment is gone",
+  description: "AntelopeJS Cloud no longer lists it in this project.",
+  blocked: true,
+});
+
 /**
  * The dialog that gives an environment its address: what it sets on
  * AntelopeJS Cloud and who can reach the app afterwards, or why it cannot.
@@ -150,13 +155,7 @@ export function addressDialog(
   name: string | undefined,
   address: AppAddress,
 ): ConfirmDialogSerialized {
-  if (name === undefined) {
-    return serializeConfirmDialog({
-      title: "This environment is gone",
-      description: "AntelopeJS Cloud no longer lists it in this project.",
-      blocked: true,
-    });
-  }
+  if (name === undefined) return ENVIRONMENT_GONE;
   const label = environmentLabel(name);
   if (address.kind !== "public") {
     return serializeConfirmDialog({
@@ -186,14 +185,11 @@ export async function giveAddress(
   tenantId: string,
   environmentId: string,
 ): Promise<void> {
-  const stored = await readConnection(tenantId);
-  if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
-  const { projectId } = stored;
-  if (projectId === null) throw refuse(NO_PROJECT);
+  const { connection, projectId } = await linkedProject(tenantId);
   const address = appAddressOf(await readProjectConfig());
   if (address.kind !== "public") throw refuse(UNOPENABLE[address.kind].refusal);
   const outcome = await callOrRefuse(
-    stored,
+    connection,
     async (api) => {
       const environments = await api.environments.list(projectId);
       const environment = environments.find(({ id }) => id === environmentId);

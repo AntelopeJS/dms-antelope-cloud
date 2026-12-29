@@ -87,7 +87,7 @@ export function feedsOf(
   return new Map(Object.entries(envOverrides));
 }
 
-const API_PACKAGE = "@antelopejs/api";
+export const API_PACKAGE = "@antelopejs/api";
 const HTTP = "http";
 
 function childOf(
@@ -115,7 +115,6 @@ export function moduleKeysOf(config: ProjectConfig, name: string): string[] {
   );
 }
 
-/** The npm package of this module. */
 const OWN_PACKAGE = "@antelopejs/dms-antelope-cloud";
 
 /**
@@ -262,7 +261,6 @@ const files = {
   writeFile: refuse, mkdir: refuse, rm: refuse, copyFile: refuse, rename: refuse,
 };
 process.on("disconnect", () => process.exit(1));
-setTimeout(() => process.exit(1), ${READ_TIMEOUT_MS});
 const asText = (_key, value) =>
   typeof value === "bigint" ? value.toString() : value;
 const { ConfigLoader } = require(corePath);
@@ -296,7 +294,7 @@ const loadedMessageSchema = z
  * own once this process is gone.
  *
  * The one variable the child does see is `JITI_FS_CACHE=false`. Without it
- * the config loader of core 1.23 keeps a transpiled copy of the file under
+ * the config loader of `@antelopejs/core` keeps a transpiled copy of the file under
  * the temporary directory, which the missing environment turns into an
  * `undefined` folder of the project on Windows. The child writes nothing.
  */

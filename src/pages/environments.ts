@@ -26,7 +26,7 @@ import {
   PROJECT_TOPIC,
   PROJECT_TOPICS,
 } from "../connection/announce";
-import { readConnection, type CurrentConnection } from "../connection/current";
+import { readConnection } from "../connection/current";
 import { toView } from "../connection/view";
 import {
   addDashboard,
@@ -235,22 +235,19 @@ export class EnvironmentsPage extends PageController(
     },
   }).child("environments", ENVIRONMENTS_TABLE);
 
-  /** The DMS workspace of the request, bound by the page's registration. */
   declare tenantId: string;
-
-  private stored(): Promise<CurrentConnection | undefined> {
-    return readConnection(this.tenantId);
-  }
 
   @Get(ENVIRONMENTS_ROUTES.state)
   async readState(): Promise<ReadyAnswer> {
-    return projectReadiness(toView(await this.stored(), new Date()));
+    return projectReadiness(
+      toView(await readConnection(this.tenantId), new Date()),
+    );
   }
 
   @Get(ENVIRONMENTS_ROUTES.banner)
   async readBanner(): Promise<BannerContent | null> {
     return environmentsBanner(
-      await actions.readEnvironments(await this.stored()),
+      await actions.readEnvironments(await readConnection(this.tenantId)),
     );
   }
 
@@ -270,7 +267,7 @@ export class EnvironmentsPage extends PageController(
     @Parameter("commit", "query") commit: unknown,
   ): Promise<ConfirmDialogSerialized> {
     const dialog = promoteDialog(
-      await actions.readEnvironments(await this.stored()),
+      await actions.readEnvironments(await readConnection(this.tenantId)),
       actions.parseEnvironmentId(environmentId),
       actions.parseShownCommit(commit),
     );
@@ -281,7 +278,7 @@ export class EnvironmentsPage extends PageController(
   @Get(ENVIRONMENTS_ROUTES.newDialog)
   async readNewDialog(): Promise<ConfirmDialogSerialized> {
     return newEnvironmentDialog(
-      await actions.readEnvironments(await this.stored()),
+      await actions.readEnvironments(await readConnection(this.tenantId)),
     );
   }
 

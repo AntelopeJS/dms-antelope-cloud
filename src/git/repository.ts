@@ -85,7 +85,6 @@ const REF_FIELDS = [
 ];
 const ANNOTATED = "tag";
 const COMMIT = "commit";
-const PEELED_SUFFIX = "^{}";
 /** The refs of origin the module reads: its branches and its version tags. */
 const ORIGIN_REFS = ["refs/heads/*", "refs/tags/release/*"];
 const EMAIL_BRACKETS = /^<|>$/gu;
@@ -344,7 +343,7 @@ export function forgetOrigin(path: string): void {
   originCache.forget(path);
 }
 
-/** The object origin holds at `ref`, peeled to a commit for a tag, if any. */
+/** The object origin holds at `ref`, if any. */
 export function originObject(
   origin: OriginState,
   ref: string,
@@ -356,7 +355,6 @@ export function originObject(
 function originReleaseNumbers(origin: OriginState): number[] {
   if (origin.kind !== "reachable") return [];
   return [...origin.refs.keys()].flatMap((ref) => {
-    if (ref.endsWith(PEELED_SUFFIX)) return [];
     const number = releaseNumber(ref.replace(/^refs\/tags\//u, ""));
     return number === null ? [] : [number];
   });

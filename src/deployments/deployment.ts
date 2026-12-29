@@ -23,7 +23,6 @@ export interface Deployment {
 
 /** The revision of one service that a deployment rolled out. */
 export interface ShippedRevision {
-  readonly serviceId: string;
   readonly serviceName: string;
   readonly revisionNumber: number;
 }
@@ -80,13 +79,9 @@ export interface DeploymentDetail extends Deployment {
 
 /** What {@link rollBack} did. */
 export type RollbackOutcome =
-  | { readonly kind: "done"; readonly environmentName: string }
+  | { readonly kind: "done" }
   | { readonly kind: "refused"; readonly reason: RollbackRefusal }
-  | {
-      readonly kind: "partial";
-      readonly moved: readonly string[];
-      readonly left: readonly string[];
-    };
+  | { readonly kind: "partial" };
 
 /** Where the deployment of a commit stands on its route. */
 export interface CommitDeployment {

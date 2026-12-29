@@ -27,7 +27,7 @@ import { readPublishedRepository } from "../connection/repository";
 import { connections } from "../connection/store";
 import { logDecision } from "../log";
 import { inTurn, isTurnTaken } from "../turns";
-import { defaultBranch } from "../environments/pipeline";
+import { environmentBranch } from "../git/refs";
 import { failuresOf } from "./items";
 import {
   applyRollout,
@@ -155,7 +155,7 @@ async function createProject(
     slug: draft.slug,
     region: draft.region,
     repository,
-    branch: defaultBranch(PRODUCTION),
+    branch: environmentBranch(PRODUCTION),
   };
   const created = await sendCreation(connection, body, idempotencyKey);
   if (created.kind !== "ok") {
@@ -236,13 +236,8 @@ async function turnOf(tenantId: string): Promise<string> {
  * or chosen here, and its repository is never linked: Cloud keeps that to the
  * workspace's members, so a project that builds another repository stops the
  * run. Each step reads what exists first, so a run after a failed one creates
- * only what is missing. Every run of the plan creates its new project under
- * one stored `Idempotency-Key`, and publishes only the project AntelopeJS
- * Cloud answers for that key. A stage another run created is taken as it is.
- * So a run whose answer was lost and a double-submitted apply both converge
- * on one project, and a project someone else created under the planned name
- * is refused. A stage the plan does not include is reported, and the run goes
- * on.
+ * only what is missing. A stage the plan does not include is reported, and the
+ * run goes on.
  *
  * Applies of one tenant take their turn one after the other in the server: a
  * second click waits for the first, then finds what it created. So do the

@@ -27,7 +27,6 @@ import {
 } from "../connection/content";
 import {
   type ActiveConnection,
-  type CurrentConnection,
   isManaged,
   readConnection,
 } from "../connection/current";
@@ -138,17 +137,13 @@ export class ConnectionPage extends PageController(
 
   declare user: User;
 
-  private stored(): Promise<CurrentConnection | undefined> {
-    return readConnection(this.tenantId);
-  }
-
   private async view(): Promise<ConnectionView> {
-    return toView(await this.stored(), new Date());
+    return toView(await readConnection(this.tenantId), new Date());
   }
 
   @Get(CONNECTION_ROUTES.banner)
   async readBanner(): Promise<BannerContent | null> {
-    const stored = await this.stored();
+    const stored = await readConnection(this.tenantId);
     const view = toView(stored, new Date());
     const access =
       stored?.state === "connected"
@@ -169,7 +164,7 @@ export class ConnectionPage extends PageController(
 
   @Get(CONNECTION_ROUTES.workspace)
   async readWorkspace(): Promise<Items> {
-    const stored = await this.stored();
+    const stored = await readConnection(this.tenantId);
     const view = toView(stored, new Date());
     if (stored?.state !== "connected" || stored.projectId === null) {
       return { items: content.workspaceItems(view, undefined) };
@@ -200,7 +195,7 @@ export class ConnectionPage extends PageController(
 
   @Get(CONNECTION_ROUTES.projectDialog)
   async readProjectDialog(): Promise<ConfirmDialogSerialized> {
-    const stored = await this.stored();
+    const stored = await readConnection(this.tenantId);
     if (stored?.state === "connected" && isManaged(stored)) {
       return content.managedProjectDialog();
     }
