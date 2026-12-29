@@ -8,7 +8,7 @@ The repository is public. `pnpm leaks` fails when the working tree, the `pnpm pa
 - a Kubernetes in-cluster service host: under the cluster-local domain, or a URL host ending in `.svc`;
 - an `antelopejs.cloud` subdomain other than `api.antelopejs.cloud`.
 
-A host is the host of a URL, or a dotted name without a scheme under `antelopejs.cloud`, `antelopejs.com`, `antelopejs.io` or the cluster domain. Any other dotted name without a scheme may be code or a file name (`environments.staging.app`, `vite.config.staging.ts`), so the check skips it: write a third-party host as a URL to have it checked. A template in a URL host, such as `${slug}` or `<name>`, reads as `_`, and the rest of the host is checked. The bare `antelopejs.cloud` passes, and so does the word `staging` alone, as in `env/staging`. The check prints one line per finding, with the file, the line and the host, and prints nothing when it passes. `scripts/check-leaks.mts` and its test name forbidden hosts on purpose, so the scan skips those two files and no other.
+A host is the host of a URL, or a dotted name without a scheme under `antelopejs.cloud`, `antelopejs.com`, `antelopejs.io` or the cluster domain. Any other dotted name without a scheme may be code or a file name (`environments.staging.app`, `vite.config.staging.ts`), so the check skips it: write a third-party host as a URL to have it checked. The check reads the host after a user name and password, and in a URL whose slashes are escaped (`https:\/\/`). A template in a URL host, such as `${slug}` or `<owner/name>`, reads as `_`, and the rest of the host is checked. The bare `antelopejs.cloud` passes, and so does the word `staging` alone, as in `env/staging`. The check prints one line per finding, with the file, the line and the host, and prints nothing when it passes. `scripts/check-leaks.mts` and its test name forbidden hosts on purpose, so the scan skips those two files and no other.
 
 ## Known limits
 
@@ -19,4 +19,4 @@ A host is the host of a URL, or a dotted name without a scheme under `antelopejs
 
 ## Product-name check
 
-`pnpm product-name` runs [`check-product-name.mts`](./check-product-name.mts). It fails on any tracked text that names the product other than "AntelopeJS Cloud". `pnpm lint` runs it, and `pnpm product-name:test` runs its `node:test` suite.
+`pnpm product-name` runs [`check-product-name.mts`](./check-product-name.mts). It fails on any tracked text that names the product other than "AntelopeJS Cloud". The all-capitals form of a banner and a lower-case identifier such as `antelope-cloud` pass. `pnpm lint` runs it, and `pnpm product-name:test` runs its `node:test` suite.

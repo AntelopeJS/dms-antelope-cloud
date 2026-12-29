@@ -44,6 +44,10 @@ await test("a URL whose host is partly a template fails on the part it spells ou
         "http://foo.svc${path}",
         "https://${name}.antelopejs.cloud",
         "({ url: 'https://staging-six.acme.dev' }.url)",
+        "fetch(`https://${path.split('/')[0]}.staging-seven.acme.dev`)",
+        "https://<owner/name>.staging-eight.acme.dev",
+        "https://user:${secrets/token}@staging-nine.acme.dev",
+        "<b>http://bar.svc</b>.",
       ].join("\n"),
     ),
     [
@@ -57,7 +61,48 @@ await test("a URL whose host is partly a template fails on the part it spells ou
       ["cluster-internal host", "foo.svc"],
       ["non-production antelopejs.cloud host", "_.antelopejs.cloud"],
       ["staging host", "staging-six.acme.dev"],
+      ["staging host", "_.staging-seven.acme.dev"],
+      ["staging host", "_.staging-eight.acme.dev"],
+      ["staging host", "staging-nine.acme.dev"],
+      ["cluster-internal host", "bar.svc"],
     ],
+  );
+});
+
+await test("a host after a password with @, or behind escaped slashes, fails", () => {
+  assert.deepEqual(
+    leakedHosts(
+      [
+        "clone https://user:p@ss@staging-one.acme.dev/x.git",
+        "https://user:pw@staging-two.acme.dev,owner@acme.dev",
+        String.raw`{"url":"https:\/\/staging-three.acme.dev\/x"}`,
+        String.raw`"{\"url\":\"https:\\/\\/staging-four.acme.dev\\/x\"}"`,
+        "https://one.acme.dev,https://staging-five.acme.dev",
+        "ask about https://staging-six.acme.dev@",
+      ].join("\n"),
+    ),
+    [
+      ["staging host", "staging-one.acme.dev"],
+      ["staging host", "staging-two.acme.dev"],
+      ["staging host", "staging-three.acme.dev"],
+      ["staging host", "staging-four.acme.dev"],
+      ["staging host", "staging-five.acme.dev"],
+      ["staging host", "staging-six.acme.dev"],
+    ],
+  );
+});
+
+await test("a user name or a path that names staging is no host", () => {
+  assert.deepEqual(
+    leakedHosts(
+      [
+        "https://staging-bot:pw@acme.dev/x.git",
+        "https://acme.dev/@staging-one.acme.dev",
+        String.raw`"https:\/\/acme.dev\/staging-two"`,
+        "https://${staging/slug}.acme.dev",
+      ].join("\n"),
+    ),
+    [],
   );
 });
 
