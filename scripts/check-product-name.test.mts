@@ -53,6 +53,30 @@ await test("the old product name fails when a comment or a quote wraps it", () =
   );
 });
 
+await test("a near spelling of the new product name fails", () => {
+  assert.deepEqual(
+    found(
+      [
+        "Connect to AntelopeJS cloud.",
+        "Connect to Antelope JS Cloud.",
+        "Connect to Antelope-Cloud.",
+        "Connect to AntelopeJS-Cloud.",
+        "Connect to antelopejs Cloud.",
+        " * Refused once Antelope",
+        " * JS Cloud answers.",
+      ].join("\n"),
+    ),
+    [
+      [1, "AntelopeJS cloud"],
+      [2, "Antelope JS Cloud"],
+      [3, "Antelope-Cloud"],
+      [4, "AntelopeJS-Cloud"],
+      [5, "antelopejs Cloud"],
+      [6, "Antelope\n * JS Cloud"],
+    ],
+  );
+});
+
 await test("the new product name and the technical identifiers pass", () => {
   assert.deepEqual(
     found(
