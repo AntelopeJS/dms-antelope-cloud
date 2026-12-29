@@ -24,17 +24,24 @@ const BARE_HOST_DOMAINS = [
 const ALLOWED_CLOUD_HOSTS = new Set(["api.antelopejs.cloud"]);
 
 /**
- * The host of a URL, read as host-name characters only: trailing dots and
- * punctuation (`https://host.`, `**https://host**`) stay out of it, and a
- * template such as `https://$STAGING_HOST` names no host.
+ * What a URL holds between its scheme and its path, its slashes escaped or
+ * not (`https:\/\/host\/path`).
  */
-const URL_HOST =
-  /\b[a-z][a-z0-9+.-]*:\/\/(?:[^\s/?#@]*@)?((?:\*\.)?[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)/gi;
+const URL_AUTHORITY =
+  /\b[a-z][a-z0-9+.-]*:\\*\/\\*\/(?=(?<authority>[^\s/?#]*))/gi;
 /**
- * A template that stands for a label of a host or for its start, such as
- * `${slug}.`, `{{ name }}-`, `<name>.` or `$NAME.`.
+ * The host at the start of a text, read as host-name characters only:
+ * trailing dots and punctuation (`https://host.`, `**https://host**`) stay
+ * out of it, and a template such as `https://$STAGING_HOST` names no host.
  */
-const HOST_TEMPLATE = /(?:\$?\{+[^{}/]*\}+|<[\w-]+>|\$[a-z_]\w*)(?=[.-])/gi;
+const LEADING_HOST = /^(?:\*\.)?[a-z0-9_-]+(?:\.[a-z0-9_-]+)*/i;
+/**
+ * A template that stands for a label of a host, for its start or for the end
+ * of a password, such as `${slug}.`, `{{ name }}-`, `<owner/name>.` or
+ * `$TOKEN@`. Braces around a whole URL are no template.
+ */
+const HOST_TEMPLATE =
+  /(?:\$?\{+(?:(?!:\\*\/\\*\/)[^{}])*\}+|<[\w-]+(?:\/[\w-]+)*>|\$[a-z_]\w*)(?=[.@-])/gi;
 const DOTTED_NAME =
   /(?<![a-z0-9-])(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z0-9-]+(?![a-z0-9-])/gi;
 
@@ -70,11 +77,27 @@ function isBareHost(name: string): boolean {
   );
 }
 
+function leadingHosts(texts: string[]): string[] {
+  return texts.flatMap((text) => LEADING_HOST.exec(text)?.[0] ?? []);
+}
+
+/**
+ * The hosts the authority of a URL may name: the one after each `@`, because a
+ * password may hold one too, or the one at its start when none follows.
+ */
+function authorityHosts(authority: string): string[] {
+  const [start = "", ...afterAt] = authority.split("@");
+  const hosts = leadingHosts(afterAt);
+  return hosts.length > 0 ? hosts : leadingHosts([start]);
+}
+
 function hostsIn(line: string): Set<string> {
   const hosts = new Set<string>();
   const spelled = line.replace(HOST_TEMPLATE, "_");
-  for (const [, host = ""] of spelled.matchAll(URL_HOST)) {
-    hosts.add(host.toLowerCase());
+  for (const { groups } of spelled.matchAll(URL_AUTHORITY)) {
+    for (const host of authorityHosts(groups?.authority ?? "")) {
+      hosts.add(host.toLowerCase());
+    }
   }
   for (const [name] of line.matchAll(DOTTED_NAME)) {
     if (isBareHost(name)) hosts.add(name.toLowerCase());

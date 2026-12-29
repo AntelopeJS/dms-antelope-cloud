@@ -82,6 +82,7 @@ await test("the new product name and the technical identifiers pass", () => {
     found(
       [
         "Connect to AntelopeJS Cloud.",
+        'alt="DMS ANTELOPEJS CLOUD: part of AntelopeJS DMS"',
         " * refused once AntelopeJS",
         " * Cloud answers",
         "@antelopejs/dms-antelope-cloud registers the module antelope-cloud",

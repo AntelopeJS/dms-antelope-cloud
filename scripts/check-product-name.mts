@@ -15,15 +15,23 @@ export function scannedPaths(tracked: string[]): string[] {
   );
 }
 
-/**
- * The retired product name in any case, its two words split by any run of
- * spaces or a line break, with the comment or quote marker that starts the
- * next line. `antelope-cloud`, the module id, does not match.
- */
-const RETIRED_NAME =
-  /\bantelope(?:\s+|\s*\n[ \t]*(?:\*|\/\/+|>|#+)[ \t]*)cloud\b/gi;
+/** What splits two words: a run of spaces, or a line break with the comment or quote marker that starts the next line. */
+const GAP = String.raw`(?:\s+|\s*\n[ \t]*(?:\*|\/\/+|>|#+)[ \t]*)`;
 
-/** A place where a text names the product the old way. */
+/** Any spelling of the product name: in any case, with or without `JS`, its words split by a gap or a hyphen. */
+const PRODUCT_NAME = new RegExp(
+  String.raw`\bantelope(?:(?:${GAP}|-)?js)?(?:${GAP}|-)cloud\b`,
+  "gi",
+);
+
+/**
+ * The spellings that pass: the product name, also in the capitals of a banner,
+ * and a lower-case identifier such as the module id.
+ */
+const ACCEPTED_SPELLING =
+  /^(?:AntelopeJS[^-]+Cloud|ANTELOPEJS[^-]+CLOUD|antelope(?:js)?-cloud)$/;
+
+/** A place where a text spells the product name another way. */
 export interface RetiredName {
   path: string;
   line: number;
@@ -34,16 +42,18 @@ export interface RetiredName {
 const GENERATED_BLOCK =
   /<!-- antelopejs-dms-modules:start -->[\s\S]*?<!-- antelopejs-dms-modules:end -->/g;
 
-/** Every place `content` names the product by its retired name instead of "AntelopeJS Cloud". */
+/** Every place `content` names the product other than "AntelopeJS Cloud". */
 export function findRetiredNames(path: string, content: string): RetiredName[] {
   const scanned = content.replace(GENERATED_BLOCK, (block) =>
     block.replace(/[^\n]/g, " "),
   );
-  return [...scanned.matchAll(RETIRED_NAME)].map((match) => ({
-    path,
-    line: scanned.slice(0, match.index).split("\n").length,
-    text: match[0],
-  }));
+  return [...scanned.matchAll(PRODUCT_NAME)]
+    .filter(([text]) => !ACCEPTED_SPELLING.test(text))
+    .map((match) => ({
+      path,
+      line: scanned.slice(0, match.index).split("\n").length,
+      text: match[0],
+    }));
 }
 
 async function trackedText(path: string): Promise<string | null> {
@@ -62,7 +72,7 @@ async function main(): Promise<void> {
     if (content !== null) findings.push(...findRetiredNames(path, content));
   }
   for (const { path, line, text } of findings) {
-    console.error(`${path}:${line}: "${text}" is now "AntelopeJS Cloud"`);
+    console.error(`${path}:${line}: "${text}" must read "AntelopeJS Cloud"`);
   }
   process.exitCode = findings.length > 0 ? 1 : 0;
 }

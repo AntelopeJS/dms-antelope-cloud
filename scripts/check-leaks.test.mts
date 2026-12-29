@@ -78,6 +78,7 @@ await test("a host after a password with @, or behind escaped slashes, fails", (
         String.raw`{"url":"https:\/\/staging-three.acme.dev\/x"}`,
         String.raw`"{\"url\":\"https:\\/\\/staging-four.acme.dev\\/x\"}"`,
         "https://one.acme.dev,https://staging-five.acme.dev",
+        "ask about https://staging-six.acme.dev@",
       ].join("\n"),
     ),
     [
@@ -86,6 +87,7 @@ await test("a host after a password with @, or behind escaped slashes, fails", (
       ["staging host", "staging-three.acme.dev"],
       ["staging host", "staging-four.acme.dev"],
       ["staging host", "staging-five.acme.dev"],
+      ["staging host", "staging-six.acme.dev"],
     ],
   );
 });
