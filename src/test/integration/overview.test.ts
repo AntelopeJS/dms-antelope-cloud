@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { postRoute, signIn, withMockCloud } from "../helpers/connection";
+import { connectProject, signIn, withMockCloud } from "../helpers/connection";
 import { readRoute } from "../helpers/pages";
 import { newGitHubRepository, newRepository } from "../helpers/repository";
 import type { MockEnvironmentInput } from "../mock-cloud";
@@ -75,8 +75,7 @@ describe("Overview page", () => {
   });
 
   it("sums up the project and shows what each stage of the pipeline serves", async () => {
-    await signIn(cloud());
-    await postRoute("/project", { projectId: PROJECT });
+    await connectProject(cloud());
     cloud().setEnvironments(PROJECT, PIPELINE);
 
     const summary = await readItems("/summary");
@@ -103,8 +102,7 @@ describe("Overview page", () => {
   });
 
   it("shows a failed build beside the version that kept the traffic", async () => {
-    await signIn(cloud());
-    await postRoute("/project", { projectId: PROJECT });
+    await connectProject(cloud());
     cloud().setEnvironments(PROJECT, PIPELINE);
     cloud().failNextBuild();
     cloud().push("env/production", "1".repeat(40));
@@ -118,8 +116,7 @@ describe("Overview page", () => {
   });
 
   it("hints at a Staging environment when the project has one environment", async () => {
-    await signIn(cloud());
-    await postRoute("/project", { projectId: PROJECT });
+    await connectProject(cloud());
     cloud().setEnvironments(PROJECT, [
       { id: "env-production", name: "production", isProtected: true },
     ]);

@@ -81,10 +81,10 @@ function isKnownBuild(state: MockState, buildId: string): boolean {
  * A bounded read as the Cloud serves it: the line naming the recipe, with
  * an empty id, then the newest `limit` lines oldest first, then `end`.
  */
-function* tailEvents(
+async function* tailEvents(
   lines: readonly MockLogLine[],
   limit: number | null,
-): Iterable<MockEvent> {
+): AsyncIterable<MockEvent> {
   yield {
     event: "log",
     id: "",
@@ -102,12 +102,6 @@ function* tailEvents(
     }
   }
   yield { event: "end", data: {} };
-}
-
-async function* streamed(
-  events: Iterable<MockEvent>,
-): AsyncIterable<MockEvent> {
-  yield* events;
 }
 
 function buildLog(
@@ -128,18 +122,17 @@ function buildLog(
   if (state.deployments.logOutage) {
     return {
       status: 200,
-      events: () =>
-        streamed([{ event: "error", data: { code: "infra_unavailable" } }]),
+      events: async function* () {
+        yield { event: "error", data: { code: "infra_unavailable" } };
+      },
     };
   }
   return {
     status: 200,
     events: () =>
-      streamed(
-        tailEvents(
-          buildLogs.lines.get(buildId) ?? [],
-          limit === null ? null : Number(limit),
-        ),
+      tailEvents(
+        buildLogs.lines.get(buildId) ?? [],
+        limit === null ? null : Number(limit),
       ),
   };
 }

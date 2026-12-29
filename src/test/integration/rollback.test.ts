@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { withMockCloud } from "../helpers/connection";
+import { connectProject, withMockCloud } from "../helpers/connection";
 import {
-  connectProject,
   deploymentPath,
   post,
   PROJECT_ID,

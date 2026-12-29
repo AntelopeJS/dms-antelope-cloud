@@ -88,24 +88,8 @@ export type {
  * sign-in (`POST /api/cloud/cli/device`, `POST /api/cloud/cli/token`), and
  * the projects of one workspace, read with a token it issued.
  *
- * Another process drives it over HTTP below `/__mock/`:
- * `GET /__mock/requests` answers `{ requests }`, `POST /__mock/health` takes a
- * {@link HealthAnswer}, `POST /__mock/device` takes `{ decision }` for the
- * last device code, `POST /__mock/projects` takes `{ projects }`,
- * `POST /__mock/slow-down` takes `{ times }`, `POST /__mock/revoke` calls
- * {@link MockCloud.revokeTokens}, `POST /__mock/resources` takes
- * `{ environmentId, resources }`, `POST /__mock/tier` takes `{ tier }`,
- * `POST /__mock/catalog` takes `{ entries }`, `POST /__mock/apply-busy`
- * takes `{ busy }`, `GET /__mock/variables` answers the variables with their
- * values and `POST /__mock/variables` replaces them, `GET /__mock/volumes`
- * answers the volume each service mounts, `POST /__mock/environments` takes
- * `{ projectId, environments }`, `POST /__mock/plan` takes
- * `{ environmentsPerProject }`, `POST /__mock/github` takes
- * `{ repositories }`, `POST /__mock/fail-next-build` calls
- * {@link MockCloud.failNextBuild}, `POST /__mock/push` takes
- * `{ branch, commit }` for {@link MockCloud.push}, `POST /__mock/deployments/*` drive
- * {@link MockCloud.deployments}, and `POST /__mock/reset` calls
- * {@link MockCloud.reset}. Those calls are not recorded.
+ * Another process drives it over HTTP below `/__mock/` (see
+ * `src/test/README.md`). Those calls are not recorded.
  */
 export interface MockCloud extends MockResources {
   /** Its base URL, such as `http://127.0.0.1:5198`. */
@@ -242,7 +226,6 @@ export interface MockCloud extends MockResources {
 
 /** Where the mock listens. An unset port takes a free one. */
 export interface MockCloudOptions {
-  host?: string;
   port?: number;
 }
 
@@ -535,7 +518,7 @@ export async function startMockCloud(
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
-    server.listen(options.port ?? 0, options.host ?? "127.0.0.1", resolve);
+    server.listen(options.port ?? 0, "127.0.0.1", resolve);
   });
   const bound = server.address();
   if (!isNetworkAddress(bound)) {

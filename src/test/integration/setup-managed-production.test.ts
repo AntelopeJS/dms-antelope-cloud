@@ -12,10 +12,10 @@ import {
   DASHBOARD_ADDRESS,
   DASHBOARD_DOCKERFILE,
   DASHBOARD_PORT,
+  dashboardOnlyProduction,
   DATABASE,
   DEVELOPMENT,
   DEVELOPMENT_ENVIRONMENT,
-  EMPTY_PRODUCTION,
   held,
   lacksOnThePlan,
   productionServices,
@@ -359,18 +359,7 @@ describe("First-run setup of a managed project whose Production is half applied 
   it("completes a Production that holds a dashboard alone, without a second dashboard, and creates nothing when run again", async () => {
     cloud().setEnvironments(PROJECT, [
       DEVELOPMENT_ENVIRONMENT,
-      {
-        ...EMPTY_PRODUCTION,
-        url: APP_ADDRESS,
-        services: [
-          {
-            name: "dashboard",
-            dockerfilePath: DASHBOARD_DOCKERFILE,
-            port: DASHBOARD_PORT,
-            isPublic: true,
-          },
-        ],
-      },
+      dashboardOnlyProduction(),
     ]);
 
     await apply();

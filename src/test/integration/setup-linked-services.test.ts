@@ -2,38 +2,14 @@ import assert from "node:assert/strict";
 import {
   apply,
   bannerSchema,
-  productionRepository,
+  publishedFirstVersion,
   steps,
   withEmptyProduction,
 } from "../helpers/managed-production";
 import { readRoute } from "../helpers/pages";
-import {
-  commitAll,
-  git,
-  tagRelease,
-  WORK_BRANCH,
-  writeFiles,
-} from "../helpers/repository";
 
 const PROMOTION = /^POST .*\/environments\/env-production\/promotion$/;
 const NOT_DELIVERED = "cloud.errors.deploy.linked_services_not_deployed";
-
-/** Puts a first version on origin's `env/production`, as the first publish of a project did. */
-async function publishedFirstVersion(): Promise<string> {
-  const { path } = productionRepository();
-  await writeFiles(path, { "version.txt": "v1\n" });
-  const commit = await commitAll(path, "Version 1");
-  await tagRelease(path, 1);
-  await git(
-    path,
-    "push",
-    "--quiet",
-    "origin",
-    WORK_BRANCH,
-    `${commit}:refs/heads/env/production`,
-  );
-  return commit;
-}
 
 describe("First-run setup whose first build AntelopeJS Cloud refuses until the databases it just created are delivered", () => {
   const cloud = withEmptyProduction();

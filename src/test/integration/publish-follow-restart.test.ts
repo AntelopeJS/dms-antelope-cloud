@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { eventually, withMockCloud } from "../helpers/connection";
 import {
   connectProject,
-  deploymentsPath,
-  readAs,
-  readRows,
-} from "../helpers/deployments";
+  eventually,
+  withMockCloud,
+} from "../helpers/connection";
+import { deploymentsPath, readAs, readRows } from "../helpers/deployments";
 import { PUBLISH_REQUEST, publishAndWait } from "../helpers/publishing";
 import {
   newRepository,

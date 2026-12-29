@@ -1,29 +1,17 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { withMockCloud } from "../helpers/connection";
-import { withManagedConnection } from "../helpers/managed";
+import {
+  stagingToEmptyProduction,
+  withManagedConnection,
+} from "../helpers/managed";
 import { postTo } from "../helpers/pages";
+import { removeProjectConfig } from "../helpers/project";
 import {
-  apiModule,
-  packageModule,
-  removeProjectConfig,
-  writeProjectConfig,
-} from "../helpers/project";
-import {
-  commitAll,
-  git,
-  newGitHubRepository,
+  gitState,
   originBranch,
   type TestRepository,
-  WORK_BRANCH,
-  writeFiles,
 } from "../helpers/repository";
-import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
-
-const MODULES = {
-  mongodb: packageModule("@antelopejs/mongodb"),
-  api: apiModule(5010),
-};
 
 /** The one read of a plan, which AntelopeJS Cloud takes as a POST. */
 const PLAN_READ = /\/resource-plan$/;
@@ -39,49 +27,13 @@ const refusalSchema = z.object({
   }),
 });
 
-/** Every ref origin holds and every ref the work tree holds: what a promotion would write. */
-async function gitState(repository: TestRepository): Promise<string[]> {
-  return [
-    await git(repository.path, "ls-remote", "origin"),
-    await git(repository.path, "for-each-ref"),
-    await git(repository.path, "status", "--porcelain"),
-  ];
-}
-
 describe("Promotion of Staging's version to a Production of a managed project that cannot start", () => {
   const cloud = withMockCloud();
   withManagedConnection();
   let repository: TestRepository;
 
   beforeEach(async () => {
-    repository = await newGitHubRepository();
-    await writeFiles(repository.path, { "version.txt": "staging\n" });
-    const staging = await commitAll(repository.path, "Version on staging");
-    await git(
-      repository.path,
-      "push",
-      "--quiet",
-      "origin",
-      WORK_BRANCH,
-      `${staging}:refs/heads/env/staging`,
-    );
-    await writeProjectConfig(MODULES);
-    cloud().setEnvironments(PROJECT, [
-      { id: "env-development", name: "development", services: ["app"] },
-      {
-        id: "env-staging",
-        name: "staging",
-        branch: "env/staging",
-        serving: { number: 1, commit: staging },
-        services: ["app"],
-      },
-      {
-        id: "env-production",
-        name: "production",
-        branch: "env/production",
-        isProtected: true,
-      },
-    ]);
+    repository = await stagingToEmptyProduction(cloud());
   });
   afterEach(removeProjectConfig);
 

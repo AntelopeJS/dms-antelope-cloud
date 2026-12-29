@@ -69,13 +69,17 @@ async function described(response: Response): Promise<string> {
   return `${response.status} ${refusal.success ? englishText(refusal.data.message) : body}`;
 }
 
-async function applyTwiceAtOnce(cloud: MockCloud): Promise<string[]> {
-  const release = cloud.holdProjectCreations();
-  const applies = [postTo("setup", "/apply"), postTo("setup", "/apply")];
+async function waitForFirstCreation(cloud: MockCloud): Promise<void> {
   await eventually(
     async () => cloud.requests.filter((key) => key === CREATION).length,
     (count) => count === 1,
   );
+}
+
+async function applyTwiceAtOnce(cloud: MockCloud): Promise<string[]> {
+  const release = cloud.holdProjectCreations();
+  const applies = [postTo("setup", "/apply"), postTo("setup", "/apply")];
+  await waitForFirstCreation(cloud);
   release();
   return Promise.all((await Promise.all(applies)).map(described));
 }
@@ -293,10 +297,7 @@ describe("First-run setup apply, while AntelopeJS Cloud is still creating the pr
       },
       body: JSON.stringify({ slug: SLUG, region: "eu-central" }),
     });
-    await eventually(
-      async () => cloud().requests.filter((key) => key === CREATION).length,
-      (count) => count === 1,
-    );
+    await waitForFirstCreation(cloud());
 
     const { setTimeout: sleep } = timers;
     mock.method(timers, "setTimeout", (ms: number) => sleep(ms / 20));
@@ -351,10 +352,7 @@ describe("First-run setup of a stage planned while the plan is applied", () => {
     await planNewProject();
     const release = cloud().holdProjectCreations();
     const running = postTo("setup", "/apply");
-    await eventually(
-      async () => cloud().requests.filter((key) => key === CREATION).length,
-      (count) => count === 1,
-    );
+    await waitForFirstCreation(cloud());
     await postTo("setup", "/plan/stages", { preview: false, staging: true });
     release();
 
@@ -447,10 +445,7 @@ describe("First-run setup apply, after the plan's project was published", () => 
     await planNewProject();
     const release = cloud().holdProjectCreations();
     const apply = postTo("setup", "/apply");
-    await eventually(
-      async () => cloud().requests.filter((key) => key === CREATION).length,
-      (count) => count === 1,
-    );
+    await waitForFirstCreation(cloud());
     cloud().setProjects([
       ...DEFAULT_PROJECTS,
       {

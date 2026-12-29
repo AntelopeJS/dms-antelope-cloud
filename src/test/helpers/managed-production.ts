@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { EnvironmentResource } from "@antelopejs/cloud-sdk";
 import { z } from "zod";
-import type { MockCloud } from "../mock-cloud";
+import type { MockCloud, MockEnvironmentInput } from "../mock-cloud";
 import {
   MOCK_MANAGED_PROJECT_ID as PROJECT,
   MOCK_MANAGED_TOKEN,
@@ -18,8 +18,12 @@ import {
   writeProjectConfig,
 } from "./project";
 import {
+  commitAll,
+  git,
   newGitHubRepository,
+  tagRelease,
   type TestRepository,
+  WORK_BRANCH,
   writeFiles,
 } from "./repository";
 
@@ -114,6 +118,25 @@ export const EMPTY_PRODUCTION = {
   services: [],
 };
 
+/** A Production environment holding only the dashboard, as a partial apply leaves it. */
+export function dashboardOnlyProduction(
+  extra: Partial<MockEnvironmentInput> = {},
+): MockEnvironmentInput {
+  return {
+    ...EMPTY_PRODUCTION,
+    url: APP_ADDRESS,
+    services: [
+      {
+        name: "dashboard",
+        dockerfilePath: DASHBOARD_DOCKERFILE,
+        port: DASHBOARD_PORT,
+        isPublic: true,
+      },
+    ],
+    ...extra,
+  };
+}
+
 const itemsSchema = z.object({
   items: z.array(
     z.object({
@@ -129,12 +152,37 @@ export const bannerSchema = z
   .object({ title: z.string(), description: z.string().optional() })
   .nullable();
 
+const stepBannerSchema = z
+  .object({
+    title: z.string(),
+    actions: z.array(z.object({ label: z.string() })),
+  })
+  .nullable();
+
 const answerSchema = z.object({
   checklist: z.array(
     z.object({ step: z.string(), outcome: z.string() }).passthrough(),
   ),
   warning: z.string().optional(),
 });
+
+/** The checklist returned by `POST /apply` on First-run setup. */
+export type ApplyChecklist = z.infer<typeof answerSchema>["checklist"];
+
+/** Plans a new `acme-blog` project in `eu-central`, with or without Staging. */
+export async function planNewProject(staging = true): Promise<void> {
+  await postTo("setup", "/plan/new-project", {
+    slug: "acme-blog",
+    region: "eu-central",
+  });
+  await postTo("setup", "/plan/stages", { preview: false, staging });
+}
+
+/** The title of First-run setup's banner and the labels of its actions. */
+export async function stepBanner(): Promise<[string, string[]] | null> {
+  const shown = await readRoute("setup", "/step", stepBannerSchema);
+  return shown && [shown.title, shown.actions.map(({ label }) => label)];
+}
 
 /** What Production lacks, as the plan lists it: each row's label and value. */
 export async function lacksOnThePlan(): Promise<[string, string][]> {
@@ -252,6 +300,27 @@ let repository: TestRepository | undefined;
 export function productionRepository(): TestRepository {
   if (!repository) throw new Error("No test runs on an empty Production");
   return repository;
+}
+
+/**
+ * Commits the work tree and puts the commit on origin's `env/production`, as
+ * the first publish of a project did, tagged `release/v1` or not. Answers the
+ * commit.
+ */
+export async function publishedFirstVersion(tagged = true): Promise<string> {
+  const { path } = productionRepository();
+  await writeFiles(path, { "version.txt": "v1\n" });
+  const commit = await commitAll(path, "Version 1");
+  if (tagged) await tagRelease(path, 1);
+  await git(
+    path,
+    "push",
+    "--quiet",
+    "origin",
+    WORK_BRANCH,
+    `${commit}:refs/heads/env/production`,
+  );
+  return commit;
 }
 
 /**

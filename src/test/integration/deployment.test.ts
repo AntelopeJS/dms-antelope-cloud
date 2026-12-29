@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
-import { eventually, withMockCloud } from "../helpers/connection";
 import {
   connectProject,
+  eventually,
+  withMockCloud,
+} from "../helpers/connection";
+import {
   deploymentPath,
   productionHistory,
   PROJECT_ID,

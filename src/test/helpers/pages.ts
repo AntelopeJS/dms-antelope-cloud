@@ -1,6 +1,9 @@
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
-import type { z } from "zod";
+import { z } from "zod";
 import { callApi, ownerToken, type PostBody } from "./api";
+import { englishText } from "./locale";
+
+const refusalSchema = z.object({ message: z.string() });
 
 /** A page of the module that the tests call the routes of. */
 export type ModulePage = "connection" | "environments" | "overview" | "setup";
@@ -34,4 +37,10 @@ export async function postTo(
   body: PostBody = {},
 ): Promise<Response> {
   return callApi(routePath(page, route), await ownerToken(), body);
+}
+
+/** Reads a refusal response as `[status, translated message]`. */
+export async function refusalOf(response: Response): Promise<[number, string]> {
+  const { message } = refusalSchema.parse(await response.json());
+  return [response.status, englishText(message) ?? message];
 }

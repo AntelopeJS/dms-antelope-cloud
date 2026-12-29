@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { postRoute, signIn, withMockCloud } from "../helpers/connection";
+import { stagingThenProduction } from "../helpers/environments";
 import { englishText } from "../helpers/locale";
 import { postTo, readRoute } from "../helpers/pages";
 import {
@@ -23,7 +24,7 @@ import {
   type TestRepository,
   writeFiles,
 } from "../helpers/repository";
-import type { MockCloud, MockEnvironmentInput } from "../mock-cloud";
+import type { MockCloud } from "../mock-cloud";
 
 const PROJECT = "prj-acme-shop";
 const PROMOTION_REQUEST = `POST /api/cloud/projects/${PROJECT}/environments/env-production/promotion`;
@@ -43,29 +44,6 @@ const dialogSchema = z.object({
   title: z.string(),
   blocked: z.boolean().optional(),
 });
-
-function stagingThenProduction(
-  commits: PipelineCommits,
-  staging: string,
-  productionBranch: string,
-): MockEnvironmentInput[] {
-  return [
-    {
-      id: "env-staging",
-      name: "staging",
-      branch: "env/staging",
-      serving: { number: 5, commit: staging },
-    },
-    {
-      id: "env-production",
-      name: "production",
-      branch: productionBranch,
-      isProtected: true,
-      serving: { number: 2, commit: commits.production },
-      services: ["web"],
-    },
-  ];
-}
 
 interface Refusal {
   request: string;
@@ -104,7 +82,7 @@ const REFUSALS: Refusal[] = [
       const elsewhere = await originBranch(repository.path, "develop");
       cloud.setEnvironments(
         PROJECT,
-        stagingThenProduction(commits, elsewhere ?? "", "env/production"),
+        stagingThenProduction(commits, {}, elsewhere ?? ""),
       );
     },
     text: "The repository this DMS publishes does not have the commit to promote. Fetch origin, then promote again.",
@@ -114,11 +92,7 @@ const REFUSALS: Refusal[] = [
     arrange: async (_repository, commits, cloud) => {
       cloud.setEnvironments(
         PROJECT,
-        stagingThenProduction(
-          commits,
-          serving(commits.staging),
-          "env/production",
-        ),
+        stagingThenProduction(commits, {}, serving(commits.staging)),
       );
     },
     text: "This environment serves no version built from a commit, so there is nothing to promote.",
@@ -129,7 +103,7 @@ const REFUSALS: Refusal[] = [
     arrange: async (_repository, commits, cloud) => {
       cloud.setEnvironments(
         PROJECT,
-        stagingThenProduction(commits, commits.staging, "main"),
+        stagingThenProduction(commits, { branch: "main" }),
       );
     },
     text: "The next environment tracks a branch that is not an env/ branch, and publishing moves only env/ branches. Point it at its env/ branch to promote to it.",
@@ -139,7 +113,7 @@ const REFUSALS: Refusal[] = [
       "a promotion to an environment whose branch another environment tracks too",
     arrange: async (_repository, commits, cloud) => {
       cloud.setEnvironments(PROJECT, [
-        ...stagingThenProduction(commits, commits.staging, "env/production"),
+        ...stagingThenProduction(commits),
         {
           id: "env-qa",
           name: "qa",
@@ -180,10 +154,7 @@ describe("Environments page promotion refusals", () => {
     commits = await pushPipeline(repository.path);
     await signIn(cloud());
     await postRoute("/project", { projectId: PROJECT });
-    cloud().setEnvironments(
-      PROJECT,
-      stagingThenProduction(commits, commits.staging, "env/production"),
-    );
+    cloud().setEnvironments(PROJECT, stagingThenProduction(commits));
   });
 
   for (const refusal of REFUSALS) {
@@ -247,11 +218,10 @@ describe("Environments page promotion refusals", () => {
         branch: "env/preview",
         serving: { number: 6, commit: commits.preview },
       },
-      ...stagingThenProduction(commits, commits.staging, "env/production").map(
-        (environment) =>
-          environment.id === "env-staging"
-            ? { ...environment, branch: "env/production" }
-            : environment,
+      ...stagingThenProduction(commits).map((environment) =>
+        environment.id === "env-staging"
+          ? { ...environment, branch: "env/production" }
+          : environment,
       ),
     ]);
 
@@ -276,10 +246,7 @@ describe("Environments page promotion of a version that changed since the owner 
     const commits = await pushPipeline(repository.path);
     await signIn(cloud());
     await postRoute("/project", { projectId: PROJECT });
-    cloud().setEnvironments(
-      PROJECT,
-      stagingThenProduction(commits, commits.staging, "env/production"),
-    );
+    cloud().setEnvironments(PROJECT, stagingThenProduction(commits));
     const [shown] = (await readRoute("environments", "/rows", rowsSchema))
       .results;
     const route = (path: string) =>
@@ -291,7 +258,7 @@ describe("Environments page promotion of a version that changed since the owner 
     );
     cloud().setEnvironments(
       PROJECT,
-      stagingThenProduction(commits, commits.preview, "env/production"),
+      stagingThenProduction(commits, {}, commits.preview),
     );
 
     const after = await readRoute(

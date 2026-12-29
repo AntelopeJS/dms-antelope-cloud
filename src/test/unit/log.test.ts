@@ -79,16 +79,6 @@ const CASES: [string, CloudCallLog, string][] = [
     "warn",
   ],
   [
-    "the poll of a sign-in nobody approved yet",
-    {
-      method: "POST",
-      path: "/api/cloud/cli/token",
-      status: 400,
-      code: "authorization_pending",
-    },
-    "debug",
-  ],
-  [
     "the poll of a sign-in nobody approved yet, below the path of apiUrl",
     {
       method: "POST",

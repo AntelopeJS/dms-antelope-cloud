@@ -1,12 +1,7 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { withMockCloud } from "../helpers/connection";
-import {
-  connectProject,
-  deploymentPath,
-  read,
-  readAs,
-} from "../helpers/deployments";
+import { connectProject, withMockCloud } from "../helpers/connection";
+import { deploymentPath, read, readAs } from "../helpers/deployments";
 import { englishText } from "../helpers/locale";
 
 const messageSchema = z.object({ message: z.string() });

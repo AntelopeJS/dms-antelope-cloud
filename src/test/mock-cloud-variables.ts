@@ -1,6 +1,7 @@
 import type { EnvironmentVariable } from "@antelopejs/cloud-sdk";
 import { z } from "zod";
 import type { MockRequest, MockState, Reply } from "./mock-cloud-api";
+import type { SignedInRoute } from "./mock-cloud-deployment-routes";
 
 const mockVariableSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -235,62 +236,32 @@ export function copyVariables(
   state.variables.push(...copied);
 }
 
-interface VariableRoute {
-  method: string;
-  path: RegExp;
-  answer: (
-    state: MockState,
-    request: MockRequest,
-    path: string[],
-  ) => Reply | null;
-}
-
 const ENVIRONMENT = "^/api/cloud/projects/([^/]+)/environments/([^/]+)";
 const SERVICE_VARIABLE = new RegExp(
   `${ENVIRONMENT}/services/([^/]+)/variables/([^/]+)$`,
 );
 
-const ROUTES: VariableRoute[] = [
+/** The variables routes of the mock Cloud API. Path segments arrive decoded. */
+export const VARIABLE_ROUTES: SignedInRoute[] = [
   {
     method: "GET",
     path: new RegExp(`${ENVIRONMENT}/variables$`),
-    answer: (state, _request, path) => listReply(state, path),
+    answer: (state, _request, segments) =>
+      listReply(state, segments.map(decodeURIComponent)),
   },
   {
     method: "PUT",
     path: SERVICE_VARIABLE,
-    answer: putReply,
+    answer: (state, request, segments) =>
+      putReply(state, request, segments.map(decodeURIComponent)),
   },
   {
     method: "DELETE",
     path: SERVICE_VARIABLE,
-    answer: (state, _request, path) => deleteReply(state, path),
+    answer: (state, _request, segments) =>
+      deleteReply(state, segments.map(decodeURIComponent)),
   },
 ];
-
-/**
- * The variables routes of the mock Cloud API, each behind `signedIn`, the
- * token check of the other project routes. Path segments arrive decoded.
- */
-export function variableRoutes(
-  signedIn: (
-    state: MockState,
-    request: MockRequest,
-    answer: () => Reply,
-  ) => Reply,
-): VariableRoute[] {
-  return ROUTES.map(({ method, path, answer }) => ({
-    method,
-    path,
-    answer: (state, request, segments) =>
-      signedIn(
-        state,
-        request,
-        () =>
-          answer(state, request, segments.map(decodeURIComponent)) ?? NOT_FOUND,
-      ),
-  }));
-}
 
 export const VARIABLE_CONTROL_ROUTES: [
   string,

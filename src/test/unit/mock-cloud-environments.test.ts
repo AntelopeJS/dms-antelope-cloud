@@ -164,4 +164,19 @@ describe("mock cloud projects", () => {
       ),
     );
   });
+
+  it("refuses a malformed volume with 400 and attaches nothing", async () => {
+    const { mock, api } = cloud();
+
+    const [status] = await refusalOf(
+      api.attachServiceVolume("svc-production-web", {
+        name: "files",
+        mountPath: "relative/path",
+        sizeGb: 0,
+      }),
+    );
+
+    assert.equal(status, 400);
+    assert.ok(mock.volumesOf(PROJECT).every(({ volume }) => volume === null));
+  });
 });

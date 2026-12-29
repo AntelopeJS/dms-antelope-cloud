@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
-import { eventually, withMockCloud } from "../helpers/connection";
 import {
   connectProject,
+  eventually,
+  withMockCloud,
+} from "../helpers/connection";
+import {
   deploymentPath,
   post,
   productionHistory,

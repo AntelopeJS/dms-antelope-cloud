@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { withMockCloud } from "../helpers/connection";
+import { connectProject, withMockCloud } from "../helpers/connection";
 import { englishText } from "../helpers/locale";
-import {
-  connectProject,
-  heldBy,
-  postVariables,
-  readDialog,
-} from "../helpers/variables";
+import { heldBy, postVariables, readDialog } from "../helpers/variables";
 import type { MockCloud } from "../mock-cloud";
 import { DEFAULT_PROJECTS } from "../mock-cloud-api";
 import type { MockVariable } from "../mock-cloud-variables";

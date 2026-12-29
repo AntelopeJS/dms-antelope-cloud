@@ -1,9 +1,7 @@
 import { pageRoutePath } from "@antelopejs/interface-dms/page";
 import { z } from "zod";
-import type { MockCloud } from "../mock-cloud";
 import type { MockDeployment } from "../mock-cloud-deployments";
 import { callApi, ownerToken } from "./api";
-import { postRoute, signIn } from "./connection";
 
 const MODULE_SLUG = "/modules/antelope-cloud";
 
@@ -23,13 +21,6 @@ export function deploymentPath(id: string, route: string): string {
 /** The path of a route of the Logs page, with its query. */
 export function logsPath(route: string, query = ""): string {
   return `${pageRoutePath(`${MODULE_SLUG}/logs`, route)}${query}`;
-}
-
-/** Signs the workspace in on the mock and chooses its project. */
-export async function connectProject(mock: MockCloud): Promise<void> {
-  await signIn(mock);
-  const choose = await postRoute("/project", { projectId: PROJECT_ID });
-  if (!choose.ok) throw new Error(`Choose project answered ${choose.status}`);
 }
 
 /** Reads a route as the owner: its status and its body, `null` when it sends none. */

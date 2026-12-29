@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
-import { z } from "zod";
 import {
   APP,
   apply,
   held,
   lacksOnThePlan,
   PRODUCTION,
+  stepBanner as banner,
   steps,
   withEmptyProduction,
 } from "../helpers/managed-production";
-import { readRoute } from "../helpers/pages";
 import {
   PUBLISH_REQUEST,
   requestPublish,
@@ -25,19 +24,6 @@ const VOLUME_LIMIT = "cloud.errors.limits.volumes_per_workspace";
 const TIER_REFUSAL = "cloud.errors.settings.tier.storage";
 const WORKSPACE_CEILING = /workspace holds as many volumes as its plan allows/;
 const NO_VOLUMES = /plan includes no volumes/;
-
-const actionsSchema = z
-  .object({
-    title: z.string(),
-    actions: z.array(z.object({ label: z.string() })),
-  })
-  .nullable();
-
-/** The title of the banner First-run setup shows now, and the labels of its actions. */
-async function banner(): Promise<[string, string[]] | null> {
-  const shown = await readRoute("setup", "/step", actionsSchema);
-  return shown && [shown.title, shown.actions.map(({ label }) => label)];
-}
 
 async function publishToProduction(): Promise<{
   status: number;

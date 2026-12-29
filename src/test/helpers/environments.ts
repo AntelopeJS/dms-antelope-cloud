@@ -2,6 +2,8 @@ import type {
   EnvironmentDeployment,
   EnvironmentDetail,
 } from "@antelopejs/cloud-sdk";
+import type { MockEnvironmentInput } from "../mock-cloud";
+import type { PipelineCommits } from "./repository";
 
 /** A succeeded deployment numbered `number`, built from `commit`. */
 export function deployed(
@@ -51,4 +53,29 @@ export function pullRequestPreview(
       headBranch: `feature-${number}`,
     },
   });
+}
+
+/** A Staging-then-Production pipeline serving the commits `commits` pushed. */
+export function stagingThenProduction(
+  commits: PipelineCommits,
+  production: Partial<MockEnvironmentInput> = {},
+  staging = commits.staging,
+): MockEnvironmentInput[] {
+  return [
+    {
+      id: "env-staging",
+      name: "staging",
+      branch: "env/staging",
+      serving: { number: 5, commit: staging },
+    },
+    {
+      id: "env-production",
+      name: "production",
+      branch: "env/production",
+      isProtected: true,
+      serving: { number: 2, commit: commits.production },
+      services: ["web"],
+      ...production,
+    },
+  ];
 }

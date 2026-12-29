@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { withMockCloud } from "../helpers/connection";
-import { withManagedConnection } from "../helpers/managed";
+import {
+  stagingToEmptyProduction,
+  withManagedConnection,
+} from "../helpers/managed";
 import { postTo } from "../helpers/pages";
 import {
   apiModule,
@@ -15,12 +18,10 @@ import {
   waitForJob,
 } from "../helpers/publishing";
 import {
-  commitAll,
-  git,
+  gitState,
   newGitHubRepository,
   originBranch,
   type TestRepository,
-  WORK_BRANCH,
   writeFiles,
 } from "../helpers/repository";
 import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
@@ -70,15 +71,6 @@ const refusalBodySchema = z.object({
     cloudCode: z.string().nullable(),
   }),
 });
-
-/** Every ref origin holds and every ref the work tree holds: what a git write would change. */
-async function gitState(repository: TestRepository): Promise<string[]> {
-  return [
-    await git(repository.path, "ls-remote", "origin"),
-    await git(repository.path, "for-each-ref"),
-    await git(repository.path, "status", "--porcelain"),
-  ];
-}
 
 /** Makes AntelopeJS Cloud answer `status` and `code` to the read of Production's variables. */
 function failVariables(
@@ -184,34 +176,7 @@ describe("Promotion of Staging's version to a Production that AntelopeJS Cloud c
   let repository: TestRepository;
 
   beforeEach(async () => {
-    repository = await newGitHubRepository();
-    await writeFiles(repository.path, { "version.txt": "staging\n" });
-    const staging = await commitAll(repository.path, "Version on staging");
-    await git(
-      repository.path,
-      "push",
-      "--quiet",
-      "origin",
-      WORK_BRANCH,
-      `${staging}:refs/heads/env/staging`,
-    );
-    await writeProjectConfig(MODULES);
-    cloud().setEnvironments(PROJECT, [
-      { id: "env-development", name: "development", services: ["app"] },
-      {
-        id: "env-staging",
-        name: "staging",
-        branch: "env/staging",
-        serving: { number: 1, commit: staging },
-        services: ["app"],
-      },
-      {
-        id: PRODUCTION_ID,
-        name: "production",
-        branch: "env/production",
-        isProtected: true,
-      },
-    ]);
+    repository = await stagingToEmptyProduction(cloud());
     const applied = await postTo("setup", "/apply");
     assert.equal(applied.status, 200, await applied.clone().text());
   });

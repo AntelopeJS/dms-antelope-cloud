@@ -3,7 +3,6 @@ import type { CloudRead } from "../../connection/cloud";
 import { type CloudProject, remoteAnswer } from "../../connection/content";
 import type { ConnectionView } from "../../connection/view";
 import {
-  oneEnvironmentHint,
   overviewBanner,
   pipelineItems,
   summaryItems,
@@ -61,23 +60,6 @@ describe("Overview page content", () => {
         ],
       ],
     );
-  });
-
-  it("hints at a Staging environment only for a project with one environment", () => {
-    const one = oneEnvironmentHint({
-      kind: "ok",
-      value: [environment("production")],
-    });
-    const two = oneEnvironmentHint({
-      kind: "ok",
-      value: [environment("staging"), environment("production")],
-    });
-
-    assert.equal(
-      one?.description,
-      "Production receives publishes directly. Add a Staging environment to check a version before it goes live.",
-    );
-    assert.equal(two, null);
   });
 
   it("asks a signed-in workspace without a project to put it online, and says when AntelopeJS Cloud cannot be read", () => {

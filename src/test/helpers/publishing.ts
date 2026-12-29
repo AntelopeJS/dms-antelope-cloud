@@ -87,9 +87,6 @@ const chipSummarySchema = summarySchema.extend({
   environments: z.array(environmentSchema).nullable(),
 });
 
-/** A changed file as the routes answer it. */
-export type ChangedFileAnswer = z.infer<typeof changedFileSchema>;
-
 /** A publish as the routes answer it. */
 export type JobAnswer = z.infer<typeof jobSchema>;
 

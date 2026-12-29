@@ -1,5 +1,7 @@
 import { z } from "zod";
-import type { MockRequest, MockState, Reply } from "./mock-cloud-api";
+import type { MockState, Reply } from "./mock-cloud-api";
+import type { SignedInRoute } from "./mock-cloud-deployment-routes";
+import type { CloudService } from "./mock-cloud-environments";
 import type { DockerfileAnswers } from "./mock-cloud-service-settings";
 import type { MockVolume } from "./mock-cloud-volumes";
 
@@ -30,13 +32,6 @@ export function defaultNetwork(): NetworkState {
   };
 }
 
-/** A route of the mock's service settings, signed in by its caller. */
-export interface ServiceRoute {
-  method: string;
-  path: RegExp;
-  answer(state: MockState, request: MockRequest, path: string[]): Reply;
-}
-
 const MIN_PORT = 1024;
 const MAX_PORT = 65_535;
 const ACCEPTED: Reply = { status: 200, text: "" };
@@ -51,16 +46,23 @@ const NEEDS_PORT = refused(409, "cloud.errors.settings.public_needs_port");
 interface Located {
   readonly projectId: string;
   readonly environmentId: string;
+  readonly service: CloudService;
   readonly serviceIds: readonly string[];
 }
 
-function locate(state: MockState, serviceId: string): Located | undefined {
+/** Finds a service by id across the mock's projects and environments. */
+export function locate(
+  state: MockState,
+  serviceId: string,
+): Located | undefined {
   for (const project of state.projects) {
     for (const environment of project.environments) {
-      if (environment.services.some(({ id }) => id === serviceId)) {
+      const service = environment.services.find(({ id }) => id === serviceId);
+      if (service) {
         return {
           projectId: project.id,
           environmentId: environment.id,
+          service,
           serviceIds: environment.services.map(({ id }) => id),
         };
       }
@@ -205,7 +207,7 @@ function postReference(
 const SERVICE = String.raw`^\/api\/cloud\/services\/([^/]+)`;
 
 /** The Cloud API routes that set how a service is reached and what it follows. */
-export const SERVICE_ROUTES: ServiceRoute[] = [
+export const SERVICE_ROUTES: SignedInRoute[] = [
   {
     method: "PUT",
     path: new RegExp(String.raw`${SERVICE}\/port$`),

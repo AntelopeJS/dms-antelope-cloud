@@ -80,7 +80,8 @@ export async function eventually<T>(
   return value;
 }
 
-const itemsSchema = z.object({
+/** The `KeyValueList` items schema shared across Connection and Setup tests. */
+export const itemsSchema = z.object({
   items: z.array(
     z.object({
       label: z.string(),

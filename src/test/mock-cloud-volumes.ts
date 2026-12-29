@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { MockState, Reply } from "./mock-cloud-api";
-import type { ServiceRoute } from "./mock-cloud-services";
+import type { SignedInRoute } from "./mock-cloud-deployment-routes";
+import { refusal } from "./mock-cloud-environments";
+import { locate } from "./mock-cloud-services";
 
 /** A volume a service of the mock mounts. */
 export interface MockVolume {
@@ -29,18 +31,6 @@ export const volumeSchema = z.object({
   sizeGb: z.number().int().min(VOLUME_LIMITS.minGb).max(VOLUME_LIMITS.maxGb),
 });
 
-function refused(status: number, code: string): Reply {
-  return { status, text: JSON.stringify(code) };
-}
-
-function isService(state: MockState, serviceId: string): boolean {
-  return state.projects.some(({ environments }) =>
-    environments.some(({ services }) =>
-      services.some(({ id }) => id === serviceId),
-    ),
-  );
-}
-
 /**
  * Attaches a volume to a service that has none, as AntelopeJS Cloud does: one
  * volume per service, refused past the plan's limits when the mock is told to.
@@ -50,19 +40,16 @@ function attachVolume(
   body: string,
   serviceId: string,
 ): Reply {
-  if (!isService(state, serviceId)) {
-    return refused(404, "cloud.errors.settings.unknown_service");
+  if (!locate(state, serviceId)) {
+    return refusal(404, "cloud.errors.settings.unknown_service");
   }
-  const volume = volumeSchema.safeParse(JSON.parse(body));
-  if (!volume.success) {
-    return refused(400, "cloud.errors.settings.invalid_volume");
-  }
+  const volume = volumeSchema.parse(JSON.parse(body));
   const { volumes, volumeRefusal } = state.network;
   if (volumes.has(serviceId)) {
-    return refused(409, "cloud.errors.settings.volume_already_attached");
+    return refusal(409, "cloud.errors.settings.volume_already_attached");
   }
-  if (volumeRefusal !== null) return refused(409, volumeRefusal);
-  volumes.set(serviceId, volume.data);
+  if (volumeRefusal !== null) return refusal(409, volumeRefusal);
+  volumes.set(serviceId, volume);
   return ACCEPTED;
 }
 
@@ -106,7 +93,7 @@ export const VOLUME_CONTROL_ROUTES: [
 ];
 
 /** The Cloud API route that attaches a volume to a service. */
-export const VOLUME_ROUTES: ServiceRoute[] = [
+export const VOLUME_ROUTES: SignedInRoute[] = [
   {
     method: "POST",
     path: /^\/api\/cloud\/services\/([^/]+)\/volumes$/,

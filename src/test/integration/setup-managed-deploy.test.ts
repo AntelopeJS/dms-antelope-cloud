@@ -3,27 +3,18 @@ import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import {
-  APP_ADDRESS,
   apply,
   bannerSchema,
-  DASHBOARD_DOCKERFILE,
-  DASHBOARD_PORT,
+  dashboardOnlyProduction,
   DEVELOPMENT_ENVIRONMENT,
-  EMPTY_PRODUCTION,
   productionRepository,
+  publishedFirstVersion,
   steps,
   withEmptyProduction,
 } from "../helpers/managed-production";
 import { eventually } from "../helpers/connection";
 import { readRoute } from "../helpers/pages";
-import {
-  beforeOriginAnswers,
-  commitAll,
-  git,
-  tagRelease,
-  WORK_BRANCH,
-  writeFiles,
-} from "../helpers/repository";
+import { beforeOriginAnswers } from "../helpers/repository";
 import type { MockCloud } from "../mock-cloud";
 import { MOCK_MANAGED_PROJECT_ID as PROJECT } from "../mock-cloud-managed";
 
@@ -51,44 +42,13 @@ function promotionsOf(cloud: MockCloud): string[] {
   return cloud.requests.filter((request) => PROMOTION.test(request));
 }
 
-/**
- * Commits the work tree and puts the commit on origin's `env/production`, as
- * the first publish of a project did, tagged `release/v1` or not. Answers the
- * commit.
- */
-async function publishedFirstVersion(tagged: boolean): Promise<string> {
-  const { path } = productionRepository();
-  await writeFiles(path, { "version.txt": "v1\n" });
-  const commit = await commitAll(path, "Version 1");
-  if (tagged) await tagRelease(path, 1);
-  await git(
-    path,
-    "push",
-    "--quiet",
-    "origin",
-    WORK_BRANCH,
-    `${commit}:refs/heads/${BRANCH}`,
-  );
-  return commit;
-}
-
 /** A Production that holds the dashboard alone, which Cloud built once and failed, as on staging. */
 function holdDashboardAlone(cloud: MockCloud, commit: string): void {
   cloud.setEnvironments(PROJECT, [
     DEVELOPMENT_ENVIRONMENT,
-    {
-      ...EMPTY_PRODUCTION,
-      url: APP_ADDRESS,
-      services: [
-        {
-          name: "dashboard",
-          dockerfilePath: DASHBOARD_DOCKERFILE,
-          port: DASHBOARD_PORT,
-          isPublic: true,
-        },
-      ],
-      target: { number: 1, status: "failed" as const, commit },
-    },
+    dashboardOnlyProduction({
+      target: { number: 1, status: "failed", commit },
+    }),
   ]);
 }
 
