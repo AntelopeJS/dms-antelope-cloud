@@ -103,8 +103,6 @@ export async function ownerTab(ctx) {
 }
 
 /**
- * The dashboard address of a path of the run.
- *
  * @param {Ctx} ctx The journey
  * @param {string} path The path, such as `/modules/antelope-cloud/logs`
  * @returns {string} The address
@@ -125,8 +123,6 @@ export async function signIn(tab) {
 }
 
 /**
- * The display name of the owner the run onboarded.
- *
  * @param {Ctx} ctx The journey
  * @returns {string} Its first and last name
  */
@@ -271,8 +267,6 @@ export async function connectThroughDashboard(page) {
 }
 
 /**
- * The table row of deployment `name` on `environment`.
- *
  * @param {Page} page The page
  * @param {string} environment The environment's name
  * @param {string} name The deployment's number, such as `#3`
@@ -317,4 +311,38 @@ export async function openDeployments(page) {
     () => sidebarLink(page, "Deployments").click(),
     (url) => url.pathname.endsWith("/deployments/list") && url.search === "",
   );
+}
+
+/**
+ * Plans a new project in the first-run setup, from Connect to the plan.
+ *
+ * @param {Page} page The owner's page
+ * @returns {Promise<void>}
+ */
+export async function planAcmeBlog(page) {
+  await page.getByRole("link", { name: "Start the first-run setup" }).click();
+  await page.getByRole("button", { name: "Connect" }).click();
+  await expect(page.getByText("MOCK-CODE")).toBeVisible();
+  await mock("device", { decision: "approve" });
+  await page.getByRole("button", { name: "Create a project" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "Project name" }).fill("acme-blog");
+  await dialog.getByRole("button", { name: "Plan this project" }).click();
+  await expect(page.getByText("Review the plan, then apply it")).toBeVisible();
+}
+
+/**
+ * Applies the plan from the button of First-run setup's banner named `label`,
+ * and lands on the Overview.
+ *
+ * @param {Page} page The owner's page
+ * @param {string} [label] The banner's button
+ * @returns {Promise<void>}
+ */
+export async function applyFrom(page, label = "Apply plan") {
+  await page.getByRole("button", { name: label }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Apply the plan?")).toBeVisible();
+  await dialog.getByRole("button", { name: "Apply plan" }).click();
+  await expect(page).toHaveURL(/\/modules\/antelope-cloud\/overview$/u);
 }

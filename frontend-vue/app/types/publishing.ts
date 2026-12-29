@@ -13,8 +13,6 @@ export interface ChangedFile {
 export interface Refusal {
 	code: string
 	message: string
-	field?: string
-	branch?: string
 	/** The page that fills what an environment lacks, when the refusal names one. */
 	fix?: { label: string; to: string }
 }
@@ -68,7 +66,6 @@ export interface PublishJob {
 	failure: PublishFailure | null
 	/** The commit the publish pushes, known once the commit step ended. */
 	commit: string | null
-	startedAt: string
 	finishedAt: string | null
 }
 
@@ -77,12 +74,9 @@ export interface ChipSummary {
 	ready: boolean
 	refusal: Refusal | null
 	branch: string | null
-	/** The latest version origin holds. */
-	since: VersionRef | null
-	/** The latest version made here after `since` whose tag origin does not hold. */
+	/** The latest version made here whose tag origin does not hold. */
 	pending: VersionRef | null
 	files: ChangedFile[]
-	totals: { files: number; additions: number; deletions: number }
 	nextVersion: { number: number; tag: string }
 	/** The environments a publish may move, null when the read left them out. */
 	environments: PublishEnvironment[] | null
@@ -126,7 +120,6 @@ export type PublishSteps =
 	| { state: 'waiting'; steps: CloudStep[] }
 	| {
 			state: 'following'
-			deploymentId: string
 			deploymentUrl: string
 			steps: CloudStep[]
 			outcome: 'running' | 'live' | 'failed'
@@ -155,7 +148,6 @@ export interface EnvironmentLive {
 	version: string | null
 	state: 'live' | 'building' | 'sleeping' | 'failed' | 'waiting' | 'unknown'
 	url: string | null
-	logsUrl: string
 }
 
 /** What the "What's live" widget's route answers. */

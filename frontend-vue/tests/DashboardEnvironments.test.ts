@@ -20,7 +20,6 @@ const LIVE: EnvironmentsLive = {
 			version: 'v15',
 			state: 'sleeping',
 			url: 'https://preview.acme-shop.example.test',
-			logsUrl: '/modules/antelope-cloud/logs?environment=env-preview',
 		},
 		{
 			id: 'env-production',
@@ -29,7 +28,6 @@ const LIVE: EnvironmentsLive = {
 			version: null,
 			state: 'live',
 			url: null,
-			logsUrl: '/modules/antelope-cloud/logs?environment=env-production',
 		},
 	],
 }

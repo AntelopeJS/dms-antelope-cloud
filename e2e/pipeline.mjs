@@ -11,6 +11,22 @@ export const PRODUCTION_BRANCH = "env/production";
 /** The commit the mock's Production serves before a journey deploys anything. */
 export const PRODUCTION_COMMIT = "a71d09b2c4e6f8a0b1c3d5e7f9a2b4c6d8e0f1a3";
 
+/** Production serving #2, with the app as its only service. */
+export const PRODUCTION_ONLY = {
+  projectId: PROJECT,
+  environments: [
+    {
+      id: "env-production",
+      name: "production",
+      branch: "env/production",
+      url: "https://production.acme-shop.example.test",
+      isProtected: true,
+      serving: { number: 2, commit: PRODUCTION_COMMIT },
+      services: ["web"],
+    },
+  ],
+};
+
 /** The viewport that shows the pipeline pages whole. */
 export const TALL_VIEWPORT = { width: 1280, height: 1400 };
 
@@ -96,8 +112,6 @@ export async function openPage(page, label) {
 }
 
 /**
- * The row of the Environments page that tracks `branch`.
- *
  * @param {Page} page The page
  * @param {string} branch The branch
  * @returns {import("@playwright/test").Locator} The row

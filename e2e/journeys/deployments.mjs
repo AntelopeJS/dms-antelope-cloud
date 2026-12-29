@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { REDIS } from "../catalog.mjs";
-import { firstLogLines, PRODUCTION_WEB } from "../logs.mjs";
-import { PRODUCTION_COMMIT, PROJECT } from "../pipeline.mjs";
+import { openProductionLogs, PRODUCTION_WEB } from "../logs.mjs";
+import { PRODUCTION_ONLY, PROJECT } from "../pipeline.mjs";
 import {
   advance,
   deploy,
@@ -11,9 +11,7 @@ import {
 import {
   connectThroughApi,
   connectThroughDashboard,
-  dashboardUrl,
   deploymentRow as row,
-  load,
   mock,
   mockRequests,
   openDeployments,
@@ -32,22 +30,6 @@ import {
 const PRODUCTION = "env-production";
 const APP = `svc-${PRODUCTION}-web`;
 const NO_PORT = "cloud.errors.builds.missing_port";
-
-/** Production serving #2, with the app as its only service. */
-const PRODUCTION_ONLY = {
-  projectId: PROJECT,
-  environments: [
-    {
-      id: PRODUCTION,
-      name: "production",
-      branch: "env/production",
-      url: "https://production.acme-shop.example.test",
-      isProtected: true,
-      serving: { number: 2, commit: PRODUCTION_COMMIT },
-      services: ["web"],
-    },
-  ],
-};
 
 /**
  * A commit made of one digit, so each deployment's commit tells which it is.
@@ -168,17 +150,7 @@ export const journeys = [
       );
 
       await step(ctx, "Logs streams the lines production prints", async () => {
-        await load(
-          page,
-          () =>
-            page.goto(
-              dashboardUrl(
-                ctx,
-                "/modules/antelope-cloud/logs?environment=env-production",
-              ),
-            ),
-          firstLogLines,
-        );
+        await openProductionLogs(ctx, page);
         await expect(lines).toHaveCount(2);
         await mock("deployments/log", {
           serviceId: PRODUCTION_WEB,
@@ -285,7 +257,9 @@ export const journeys = [
       await advance(first, "succeeded");
       const second = await deploy(PRODUCTION, commitOf(4));
       await advance(second, "succeeded");
-      const refused = await deploy(PRODUCTION, commitOf(5), NO_PORT);
+      const refused = await deploy(PRODUCTION, commitOf(5), {
+        failureKey: NO_PORT,
+      });
       await advance(refused, "failed");
 
       await step(

@@ -10,10 +10,12 @@ import {
   STARTER_NEEDS,
 } from "../starter.mjs";
 import {
+  applyFrom,
   mock,
   mockRequests,
   mockState,
   ownerTab,
+  planAcmeBlog,
   repository,
   signIn,
   step,
@@ -30,24 +32,6 @@ const MOUNT_PATH = "/data/files";
 const volumesSchema = z.object({
   volumes: z.array(z.object({ serviceId: z.string(), mountPath: z.string() })),
 });
-
-/**
- * Plans a new project in the first-run setup, from Connect to the plan.
- *
- * @param {Page} page The owner's page
- * @returns {Promise<void>}
- */
-async function planAcmeBlog(page) {
-  await page.getByRole("link", { name: "Start the first-run setup" }).click();
-  await page.getByRole("button", { name: "Connect" }).click();
-  await expect(page.getByText("MOCK-CODE")).toBeVisible();
-  await mock("device", { decision: "approve" });
-  await page.getByRole("button", { name: "Create a project" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("textbox", { name: "Project name" }).fill("acme-blog");
-  await dialog.getByRole("button", { name: "Plan this project" }).click();
-  await expect(page.getByText("Review the plan, then apply it")).toBeVisible();
-}
 
 /**
  * Expects the MongoDB the apply created to run on production, and the app's
@@ -168,11 +152,7 @@ export const journeys = [
         ctx,
         "applying the plan puts the project online and lands on the Overview",
         async () => {
-          await page.getByRole("button", { name: "Apply plan" }).click();
-          const dialog = page.getByRole("dialog");
-          await expect(dialog.getByText("Apply the plan?")).toBeVisible();
-          await dialog.getByRole("button", { name: "Apply plan" }).click();
-          await expect(page).toHaveURL(/\/modules\/antelope-cloud\/overview$/u);
+          await applyFrom(page);
           await expect(
             page.getByRole("heading", { name: "Overview", level: 1 }),
           ).toBeVisible();
@@ -237,14 +217,7 @@ export const journeys = [
           ctx,
           "applying the plan attaches the volume to the app of Production",
           async () => {
-            await page.getByRole("button", { name: "Apply plan" }).click();
-            await page
-              .getByRole("dialog")
-              .getByRole("button", { name: "Apply plan" })
-              .click();
-            await expect(page).toHaveURL(
-              /\/modules\/antelope-cloud\/overview$/u,
-            );
+            await applyFrom(page);
             const { volumes } = volumesSchema.parse(await mockState("volumes"));
             expect(
               volumes.map(({ serviceId, mountPath }) => [

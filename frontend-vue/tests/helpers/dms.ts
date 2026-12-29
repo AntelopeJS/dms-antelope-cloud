@@ -141,7 +141,6 @@ export function job(overrides: Partial<PublishJob> = {}): PublishJob {
 		],
 		failure: null,
 		commit: null,
-		startedAt: '2026-11-05T10:00:00.000Z',
 		finishedAt: null,
 		...overrides,
 	}
@@ -154,10 +153,8 @@ export function summary(
 		ready: true,
 		refusal: null,
 		branch: 'develop',
-		since: { number: 15, tag: 'release/v15', name: 'Version 15' },
 		pending: null,
 		files: [file('modified', 'src/a.ts', 2, 1)],
-		totals: { files: 1, additions: 2, deletions: 1 },
 		nextVersion: { number: 16, tag: 'release/v16' },
 		environments: [
 			{

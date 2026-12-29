@@ -1,6 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
 import { expect } from "@playwright/test";
 import { z } from "zod";
 import { REDIS } from "./catalog.mjs";
@@ -32,14 +29,8 @@ const deploymentSchema = z.object({ deploymentId: z.string() });
  * @returns {Promise<void>}
  */
 async function prepareProject() {
-  const { commitAll, git, writeFiles } = await repository();
-  const root = dirname(E2E_PROJECT);
-  const origin = join(root, `origin-${randomUUID()}.git`);
-  await rm(root, { recursive: true, force: true });
-  await mkdir(E2E_PROJECT, { recursive: true });
-  await git(E2E_PROJECT, "init", "--quiet", `--initial-branch=${WORK_BRANCH}`);
-  await git(root, "init", "--quiet", "--bare", origin);
-  await git(E2E_PROJECT, "remote", "add", "origin", origin);
+  const { commitAll, git, newRepository, writeFiles } = await repository();
+  await newRepository(E2E_PROJECT);
   await writeFiles(E2E_PROJECT, { "pages/orders.ts": "orders\n" });
   await commitAll(E2E_PROJECT, "Start the project");
   await git(E2E_PROJECT, "push", "--quiet", "origin", WORK_BRANCH);
@@ -62,22 +53,12 @@ export async function startConnectedWithAProject(tab) {
 }
 
 /**
- * Starts a queued deployment of the project's HEAD on Preview, as the cloud
- * does once it sees the push, and answers its id.
+ * The project's current HEAD commit.
  *
- * @param {string} [buildFailure] The summary its build fails with, none for a build that succeeds
- * @returns {Promise<string>} The deployment's id
+ * @returns {Promise<string>} The commit
  */
-export async function deployHead(buildFailure) {
-  const commit = await (
-    await repository()
-  ).git(E2E_PROJECT, "rev-parse", "HEAD");
-  const answer = await mock("deployments/commit", {
-    environmentId: "env-preview",
-    commit,
-    buildFailure,
-  });
-  return deploymentSchema.parse(answer).deploymentId;
+export async function headCommit() {
+  return (await repository()).git(E2E_PROJECT, "rev-parse", "HEAD");
 }
 
 /**
@@ -85,21 +66,19 @@ export async function deployHead(buildFailure) {
  *
  * @param {string} environmentId The environment
  * @param {string} commit The commit
- * @param {string} [failureKey] The cloud's reason it ends with once advanced to `failed`
+ * @param {{ buildFailure?: string, failureKey?: string }} [failure] Why it fails once advanced to `failed`
  * @returns {Promise<string>} The deployment's id
  */
-export async function deploy(environmentId, commit, failureKey) {
+export async function deploy(environmentId, commit, failure) {
   const answer = await mock("deployments/commit", {
     environmentId,
     commit,
-    failureKey,
+    ...failure,
   });
   return deploymentSchema.parse(answer).deploymentId;
 }
 
 /**
- * Moves a deployment of the mock cloud to `status`.
- *
  * @param {string} deploymentId The deployment
  * @param {string} status Its new status, such as `building` or `succeeded`
  * @returns {Promise<unknown>} The control's answer
@@ -109,8 +88,6 @@ export function advance(deploymentId, status) {
 }
 
 /**
- * A Cloud step of the publish dialog.
- *
  * @param {Locator} dialog The publish dialog
  * @param {string} id The step, such as `build` or `health`
  * @returns {Locator} The step

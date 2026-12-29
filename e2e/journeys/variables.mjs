@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
-import { z } from "zod";
+import { heldSchema } from "../held.mjs";
 import {
   connectThroughDashboard,
   dashboardUrl,
@@ -24,16 +24,6 @@ const PLAYGROUND_HARDCODED = [
   "modules.dms.config.auth.jwtSecret",
   "modules.auth-jwt.config.secret",
 ];
-
-const storedVariablesSchema = z.object({
-  variables: z.array(
-    z.object({
-      serviceId: z.string(),
-      key: z.string(),
-      value: z.string().optional(),
-    }),
-  ),
-});
 
 /**
  * Signs the workspace out when it is signed in, then returns to the overview.
@@ -199,9 +189,7 @@ export const journeys = [
       );
 
       await step(ctx, "the mock holds the new secret", async () => {
-        const stored = storedVariablesSchema.parse(
-          await mockState("variables"),
-        );
+        const stored = heldSchema.parse(await mockState("variables"));
         expect(
           stored.variables.find(
             ({ serviceId, key }) =>

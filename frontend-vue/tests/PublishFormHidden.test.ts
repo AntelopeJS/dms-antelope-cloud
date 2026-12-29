@@ -7,34 +7,30 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PublishForm from '../app/components/PublishForm.vue'
 import type { PublishJob, PublishSteps } from '../app/types/publishing'
-import { dms, installDms, job, step, summary } from './helpers/dms'
-import { DONE_STEPS, form, PROPS } from './helpers/publish-form'
+import { dms, installDms, job, summary } from './helpers/dms'
+import {
+	following,
+	form,
+	PROPS,
+	PUSHED as BASE_PUSHED,
+} from './helpers/publish-form'
 
 const MINUTE_MS = 60_000
 const POLL_MS = 2000
-const COMMIT = '4be81a2'.padEnd(40, '0')
 const RUNNING = job()
-const PUSHED = job({
-	status: 'succeeded',
-	steps: DONE_STEPS,
-	commit: COMMIT,
+const PUSHED = {
+	...BASE_PUSHED,
 	finishedAt: '2026-11-05T10:00:05.000Z',
-})
+}
 
 function deployment(outcome: 'running' | 'live'): PublishSteps {
-	return {
-		state: 'following',
-		deploymentId: 'dep-preview-6',
-		deploymentUrl: '/modules/antelope-cloud/deployment/dep-preview-6',
-		steps: [
-			{ id: 'provision', status: 'skipped' },
-			{ id: 'build', status: outcome === 'live' ? 'done' : 'running' },
-			{ id: 'health', status: outcome === 'live' ? 'done' : 'todo' },
-			{ id: 'switch', status: outcome === 'live' ? 'done' : 'todo' },
-		],
-		outcome,
-		failure: null,
-	}
+	const rest = outcome === 'live' ? 'done' : 'todo'
+	return following(outcome, [
+		'skipped',
+		outcome === 'live' ? 'done' : 'running',
+		rest,
+		rest,
+	])
 }
 
 /** What the DMS answers from now on; a test changes it as the publish moves. */

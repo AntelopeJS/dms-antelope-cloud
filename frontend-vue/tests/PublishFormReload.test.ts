@@ -3,9 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PublishForm from '../app/components/PublishForm.vue'
 import type { PublishSteps } from '../app/types/publishing'
 import { dms, installDms, job, step, summary } from './helpers/dms'
-import { DONE_STEPS, PROPS } from './helpers/publish-form'
+import { COMMIT, DONE_STEPS, following, PROPS } from './helpers/publish-form'
 
-const COMMIT = '4be81a2'.padEnd(40, '0')
 const STEPS_URL = `${PROPS.cloudStepsUrl}?environment=preview&commit=${COMMIT}`
 const MINUTE_MS = 60_000
 
@@ -40,19 +39,13 @@ function pushedMinutesAgo(minutes: number) {
 }
 
 function deployment(outcome: 'running' | 'live'): PublishSteps {
-	return {
-		state: 'following',
-		deploymentId: 'dep-preview-6',
-		deploymentUrl: '/modules/antelope-cloud/deployment/dep-preview-6',
-		steps: [
-			{ id: 'provision', status: 'skipped' },
-			{ id: 'build', status: outcome === 'live' ? 'done' : 'running' },
-			{ id: 'health', status: outcome === 'live' ? 'done' : 'todo' },
-			{ id: 'switch', status: outcome === 'live' ? 'done' : 'todo' },
-		],
-		outcome,
-		failure: null,
-	}
+	const rest = outcome === 'live' ? 'done' : 'todo'
+	return following(outcome, [
+		'skipped',
+		outcome === 'live' ? 'done' : 'running',
+		rest,
+		rest,
+	])
 }
 
 function dialogTitle(wrapper: ReturnType<typeof mount>): string {

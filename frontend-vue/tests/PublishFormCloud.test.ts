@@ -3,7 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PublishForm from '../app/components/PublishForm.vue'
 import type { PublishSteps } from '../app/types/publishing'
 import { dms, installDms, job, step, summary } from './helpers/dms'
-import { DONE_STEPS, form, PROPS } from './helpers/publish-form'
+import {
+	COMMIT,
+	DONE_STEPS,
+	following,
+	form,
+	PROPS,
+	PUSHED as BASE_PUSHED,
+} from './helpers/publish-form'
 
 describe('PublishForm AntelopeJS Cloud steps', () => {
 	beforeEach(() => {
@@ -13,13 +20,10 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		vi.useRealTimers()
 	})
 
-	const COMMIT = '4be81a2'.padEnd(40, '0')
-	const PUSHED = job({
-		status: 'succeeded',
-		steps: DONE_STEPS,
-		commit: COMMIT,
+	const PUSHED = {
+		...BASE_PUSHED,
 		finishedAt: '2026-11-05T10:00:05.000Z',
-	})
+	}
 	const STEPS_URL = `${PROPS.cloudStepsUrl}?environment=preview&commit=${COMMIT}`
 	const NEXT_VERSION = { number: 17, tag: 'release/v17', name: 'Version 17' }
 	const NEXT_RUNNING = job({
@@ -48,7 +52,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 			'AntelopeJS Cloud did not answer, so its deployment cannot be followed here. Open Deployments to see it.',
 	}
 
-	function following(
+	function followed(
 		outcome: 'running' | 'live' | 'failed',
 		failure: {
 			title: string
@@ -56,27 +60,20 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 			buildLogUrl: string | null
 		} | null = null,
 	): PublishSteps {
-		return {
-			state: 'following',
-			deploymentId: 'dep-preview-6',
-			deploymentUrl: '/modules/antelope-cloud/deployment/dep-preview-6',
-			steps: [
-				{ id: 'provision', status: 'skipped' },
-				{ id: 'build', status: 'done' },
-				{
-					id: 'health',
-					status:
-						outcome === 'running'
-							? 'running'
-							: outcome === 'live'
-								? 'done'
-								: 'failed',
-				},
-				{ id: 'switch', status: outcome === 'live' ? 'done' : 'todo' },
-			],
+		return following(
 			outcome,
+			[
+				'skipped',
+				'done',
+				outcome === 'running'
+					? 'running'
+					: outcome === 'live'
+						? 'done'
+						: 'failed',
+				outcome === 'live' ? 'done' : 'todo',
+			],
 			failure,
-		}
+		)
 	}
 
 	/** Answers the publish with `PUSHED`, then each Cloud read with the next answer; an Error fails the read. */
@@ -108,8 +105,8 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		installDms({ data: summary() })
 		cloudAnswers(
 			{ state: 'waiting', steps: [] },
-			following('running'),
-			following('live'),
+			followed('running'),
+			followed('live'),
 		)
 		const wrapper = mount(PublishForm, { props: PROPS })
 		await publish(wrapper)
@@ -137,7 +134,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 	it('says the deployment failed, at which step, and what visitors still see', async () => {
 		installDms({ data: summary() })
 		cloudAnswers(
-			following('failed', {
+			followed('failed', {
 				title: 'Failed at the health check',
 				visitors:
 					'Visitors still see v15 on Preview: AntelopeJS Cloud kept it serving.',
@@ -160,7 +157,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 	it('stops after five failed reads in a row, and points to Deployments', async () => {
 		installDms({ data: summary() })
 		cloudAnswers(
-			following('running'),
+			followed('running'),
 			new Error('502'),
 			new Error('502'),
 			new Error('502'),
@@ -192,14 +189,14 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		installDms({ data: summary() })
 		const fail = new Error('502')
 		cloudAnswers(
-			following('running'),
+			followed('running'),
 			fail,
 			fail,
 			fail,
 			fail,
 			fail,
-			following('running'),
-			following('live'),
+			followed('running'),
+			followed('live'),
 		)
 		const wrapper = mount(PublishForm, { props: PROPS })
 		await publish(wrapper)
@@ -221,7 +218,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 
 	it('follows again for another 20 minutes from the button after it gave up', async () => {
 		installDms({ data: summary() })
-		cloudAnswers(following('running'))
+		cloudAnswers(followed('running'))
 		const wrapper = mount(PublishForm, { props: PROPS })
 		await publish(wrapper)
 		await vi.advanceTimersByTimeAsync(20 * 60_000)
@@ -242,17 +239,17 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		installDms({ data: summary() })
 		const fail = new Error('502')
 		cloudAnswers(
-			following('running'),
+			followed('running'),
 			fail,
 			fail,
 			fail,
 			fail,
-			following('running'),
+			followed('running'),
 			fail,
 			fail,
 			fail,
 			fail,
-			following('running'),
+			followed('running'),
 		)
 		const wrapper = mount(PublishForm, { props: PROPS })
 		await publish(wrapper)
@@ -272,7 +269,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		dms.authFetch.mockImplementation(
 			async (_url: string, options?: { method?: string }) => {
 				if (options?.method !== 'POST')
-					return following(cloudReads() < 3 ? 'running' : 'live')
+					return followed(cloudReads() < 3 ? 'running' : 'live')
 				posts += 1
 				if (posts === 1) return { job: PUSHED }
 				throw new Error('409')
@@ -296,7 +293,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 			async (url: string, options?: { method?: string }) => {
 				if (options?.method === 'POST') return { job: posted.shift() }
 				if (url === PROPS.statusUrl) return { job: NEXT_RUNNING }
-				return following('running')
+				return followed('running')
 			},
 		)
 		const wrapper = mount(PublishForm, { props: PROPS })
@@ -316,7 +313,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 			async (url: string, options?: { method?: string }) => {
 				if (options?.method === 'POST') return { job: PUSHED }
 				if (url === PROPS.statusUrl) return { job: NEXT_RUNNING }
-				return following('running')
+				return followed('running')
 			},
 		)
 		const wrapper = mount(PublishForm, { props: PROPS })
@@ -332,7 +329,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 
 	it('keeps following through an answer that AntelopeJS Cloud did not answer, with the steps it last reported on screen', async () => {
 		installDms({ data: summary() })
-		cloudAnswers(following('running'), UNREACHABLE, following('live'))
+		cloudAnswers(followed('running'), UNREACHABLE, followed('live'))
 		const wrapper = mount(PublishForm, { props: PROPS })
 		await publish(wrapper)
 
@@ -351,7 +348,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 
 	it('counts each answer that AntelopeJS Cloud did not answer as a failed read, and stops after five in a row', async () => {
 		installDms({ data: summary() })
-		cloudAnswers(following('running'), UNREACHABLE)
+		cloudAnswers(followed('running'), UNREACHABLE)
 		const wrapper = mount(PublishForm, { props: PROPS })
 		await publish(wrapper)
 
@@ -371,7 +368,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 			async (url: string, options?: { method?: string }) => {
 				if (options?.method === 'POST') return { job: posted.shift() }
 				if (url === PROPS.statusUrl) return { job: NEXT_RUNNING }
-				return following('live')
+				return followed('live')
 			},
 		)
 		const wrapper = mount(PublishForm, { props: PROPS })
@@ -392,7 +389,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 			async (url: string, options?: { method?: string }) => {
 				if (options?.method === 'POST') return { job: PUSHED }
 				if (url === PROPS.statusUrl) return { job: NEXT_RUNNING }
-				return following('live')
+				return followed('live')
 			},
 		)
 		const wrapper = mount(PublishForm, { props: PROPS })
@@ -418,12 +415,12 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 				if (url === PROPS.statusUrl) return { job: NEXT_PUSHED }
 				if (url === STEPS_URL) {
 					firstReads += 1
-					if (firstReads === 1) return following('running')
+					if (firstReads === 1) return followed('running')
 					return new Promise<PublishSteps>((resolve) => {
 						answerLate = resolve
 					})
 				}
-				return following('running')
+				return followed('running')
 			},
 		)
 		const wrapper = mount(PublishForm, { props: PROPS })
@@ -432,7 +429,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 		await publish(wrapper)
 		await vi.advanceTimersByTimeAsync(750)
 
-		answerLate(following('live'))
+		answerLate(followed('live'))
 		await vi.advanceTimersByTimeAsync(10_000)
 
 		expect(heading(wrapper)).toBe('Publishing')
@@ -443,7 +440,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 
 	it('keeps following while the dialog is closed, and shows where it got when it opens again', async () => {
 		installDms({ data: summary() })
-		cloudAnswers(following('running'), following('live'))
+		cloudAnswers(followed('running'), followed('live'))
 		const wrapper = mount(PublishForm, { props: PROPS })
 		await publish(wrapper)
 		await wrapper.find('[role="dialog"] button').trigger('click')
@@ -458,7 +455,7 @@ describe('PublishForm AntelopeJS Cloud steps', () => {
 
 	it('gives up following after 20 minutes', async () => {
 		installDms({ data: summary() })
-		cloudAnswers(following('running'))
+		cloudAnswers(followed('running'))
 		const wrapper = mount(PublishForm, { props: PROPS })
 		await publish(wrapper)
 

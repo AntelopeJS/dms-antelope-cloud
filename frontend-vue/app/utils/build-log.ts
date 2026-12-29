@@ -1,4 +1,4 @@
-import type { LogLineView } from './log-line'
+import type { LogLineView, Notice } from './log-line'
 
 /**
  * What the Deployment page's `build-log` route answers: the end of the
@@ -14,12 +14,7 @@ export type BuildLogAnswer =
 	| { readonly state: 'none' | 'gone' | 'unreachable' }
 
 /** What the viewer says above the lines, or in place of them. */
-export interface BuildLogNotice {
-	readonly color: 'info' | 'warning' | 'neutral'
-	readonly icon: string
-	readonly title: string
-	readonly description: string
-}
+export type BuildLogNotice = Notice
 
 const UNREACHABLE: BuildLogNotice = {
 	color: 'warning',

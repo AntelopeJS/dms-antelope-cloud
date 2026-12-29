@@ -1,10 +1,12 @@
 import { expect } from "@playwright/test";
-import { firstLogLines, PRODUCTION_WEB } from "../logs.mjs";
+import {
+  openProductionLogs,
+  PRODUCTION_LOGS,
+  PRODUCTION_WEB,
+} from "../logs.mjs";
 import { PROJECT } from "../pipeline.mjs";
 import {
   connectThroughApi,
-  dashboardUrl,
-  load,
   mock,
   ownerTab,
   signIn,
@@ -17,8 +19,6 @@ import {
  * @typedef {import("@playwright/test").Page} Page
  */
 
-const PRODUCTION_LOGS =
-  "/modules/antelope-cloud/logs?environment=env-production";
 /** Past the 8 s a busy log read asks the viewer to wait, as the mock's `Retry-After` says. */
 const AFTER_THE_BUSY_WAIT = { timeout: 20_000 };
 
@@ -35,21 +35,6 @@ async function startConnected(ctx) {
   await connectThroughApi(ctx, PROJECT);
   await signIn(tab);
   return tab.page;
-}
-
-/**
- * Opens the Logs page on Production and waits for its first stream.
- *
- * @param {Ctx} ctx The journey
- * @param {Page} page The owner's page
- * @returns {Promise<void>}
- */
-function openProductionLogs(ctx, page) {
-  return load(
-    page,
-    () => page.goto(dashboardUrl(ctx, PRODUCTION_LOGS)),
-    firstLogLines,
-  );
 }
 
 /** @type {Journey[]} */

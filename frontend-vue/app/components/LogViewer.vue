@@ -16,7 +16,7 @@ import {
 	reduceLog,
 	visibleLines,
 } from '../utils/log-stream'
-import { LOG_TIME as TIME } from '../utils/log-line'
+import { LOG_TIME as TIME, type Notice } from '../utils/log-line'
 import LogLine from './LogLine.vue'
 
 /**
@@ -49,13 +49,6 @@ interface LogSources {
 	readonly environments: readonly (Source & {
 		readonly services: readonly Source[]
 	})[]
-}
-
-interface Notice {
-	readonly color: 'info' | 'warning' | 'error' | 'neutral'
-	readonly icon: string
-	readonly title: string
-	readonly description: string
 }
 
 const LEVELS: readonly { readonly id: LevelFilter; readonly label: string }[] =

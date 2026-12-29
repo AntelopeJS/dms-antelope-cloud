@@ -1,11 +1,9 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
 import { expect } from "@playwright/test";
 import {
   advance,
   cloudStep,
-  deployHead,
+  deploy,
+  headCommit,
   LIVE_UPDATE,
   publishToPreview,
   startConnectedWithAProject,
@@ -25,41 +23,20 @@ import {
  * @typedef {import("../support.mjs").Journey} Journey
  * @typedef {import("@playwright/test").Page} Page
  * @typedef {import("@playwright/test").Locator} Locator
- * @typedef {{ root: string, origin: string, other: string }} Origin The project's bare origin, at a new path for each journey, and where a second clone of it goes
+ * @typedef {import("../../src/test/helpers/repository.js").TestRepository} Origin
  */
 
 const BUILD_FAILURE = "pnpm install failed: the lockfile is out of date";
 
 /**
- * Where a journey's project keeps its origin: a new path each time, as the
- * backend reuses origin's refs per origin URL for 30 s.
- *
- * @returns {Origin} The paths
- */
-function newOrigin() {
-  const root = dirname(E2E_PROJECT);
-  return {
-    root,
-    origin: join(root, `origin-${randomUUID()}.git`),
-    other: join(root, "other"),
-  };
-}
-
-/**
  * A project published once as v1 to Preview, then edited: one file added,
  * one modified, one deleted.
  *
- * @param {Origin} paths Where its origin goes
  * @returns {Promise<void>}
  */
-async function preparePublishedProject(paths) {
+async function preparePublishedProject() {
   const { commitAll, git, removeFile, tagRelease, writeFiles } =
     await repository();
-  await rm(paths.root, { recursive: true, force: true });
-  await mkdir(E2E_PROJECT, { recursive: true });
-  await git(E2E_PROJECT, "init", "--quiet", `--initial-branch=${WORK_BRANCH}`);
-  await git(paths.root, "init", "--quiet", "--bare", paths.origin);
-  await git(E2E_PROJECT, "remote", "add", "origin", paths.origin);
   await writeFiles(E2E_PROJECT, {
     "pages/orders/list.ts": 'export const columns = ["number"];\n',
     "pages/legacy/rfq.ts":
@@ -83,28 +60,6 @@ async function preparePublishedProject(paths) {
     "pages/orders/list.ts": 'export const columns = ["number", "customer"];\n',
   });
   await removeFile(E2E_PROJECT, "pages/legacy/rfq.ts");
-}
-
-/**
- * Puts a commit on origin's work branch that the project does not have.
- *
- * @param {Origin} paths The project's origin
- * @returns {Promise<void>}
- */
-async function advanceOrigin(paths) {
-  const { commitAll, git, writeFiles } = await repository();
-  await git(
-    paths.root,
-    "clone",
-    "--quiet",
-    "--branch",
-    WORK_BRANCH,
-    paths.origin,
-    paths.other,
-  );
-  await writeFiles(paths.other, { "README.md": "Edited on another machine\n" });
-  await commitAll(paths.other, "Edit on another machine");
-  await git(paths.other, "push", "--quiet", "origin", WORK_BRANCH);
 }
 
 /**
@@ -167,8 +122,8 @@ async function expectLogContained(scope) {
  * @returns {Promise<void>}
  */
 async function publishRefusedByOrigin(page, paths) {
-  const { refObject, writeFiles } = await repository();
-  await advanceOrigin(paths);
+  const { pushFromAnotherClone, refObject, writeFiles } = await repository();
+  await pushFromAnotherClone(paths);
   await writeFiles(E2E_PROJECT, {
     "pages/quotes/detail.ts": "export const quote = 2;\n",
   });
@@ -278,14 +233,14 @@ export const journeys = [
     async run(ctx) {
       const tab = await ownerTab(ctx);
       const { page } = tab;
-      const { git, refObject } = await repository();
-      const paths = newOrigin();
+      const { git, newRepository, refObject } = await repository();
+      const paths = await newRepository(E2E_PROJECT);
 
       await step(
         ctx,
         "prepare a project published once, then edited",
         async () => {
-          await preparePublishedProject(paths);
+          await preparePublishedProject();
           await signIn(tab);
         },
       );
@@ -444,7 +399,7 @@ export const journeys = [
         ctx,
         "the Cloud steps advance as the deployment moves",
         async () => {
-          const deploymentId = await deployHead();
+          const deploymentId = await deploy("env-preview", await headCommit());
           await advance(deploymentId, "building");
           await expect(cloudStep(dialog, "build")).toHaveAttribute(
             "data-state",
@@ -482,7 +437,7 @@ export const journeys = [
       await startConnectedWithAProject(tab);
       await writeFiles(E2E_PROJECT, { "pages/quotes.ts": "quotes\n" });
       const first = await publishToPreview(page, "Add the quote page");
-      const live = await deployHead();
+      const live = await deploy("env-preview", await headCommit());
       await advance(live, "succeeded");
       await expect(
         first.getByRole("heading", { name: "v1 is live on Preview" }),
@@ -491,7 +446,9 @@ export const journeys = [
 
       await writeFiles(E2E_PROJECT, { "pages/quotes.ts": "quotes, v2\n" });
       const dialog = await publishToPreview(page, "Change the quote page");
-      const failing = await deployHead(BUILD_FAILURE);
+      const failing = await deploy("env-preview", await headCommit(), {
+        buildFailure: BUILD_FAILURE,
+      });
       await advance(failing, "building");
       await advance(failing, "failed");
 

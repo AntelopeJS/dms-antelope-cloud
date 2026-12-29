@@ -12,11 +12,7 @@ export default {
 	componentPrefix: 'AntelopeCloud',
 	setup(sdk) {
 		for (const [path, load] of Object.entries(components).sort()) {
-			const name = path
-				.split('/')
-				.at(-1)
-				?.replace(/\.vue$/, '')
-			if (name === undefined) continue
+			const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.vue$/, '')
 			sdk.registerComponent(
 				name,
 				defineAsyncComponent(async () => (await load()).default),
