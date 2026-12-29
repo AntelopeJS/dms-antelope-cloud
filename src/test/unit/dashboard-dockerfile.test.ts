@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -7,7 +7,7 @@ import {
   exposedPort,
   readDashboardBuild,
 } from "../../dashboard/dockerfile";
-import { dashboardAppName } from "../../dashboard/service";
+import { DASHBOARD_SERVICE, serviceAppName } from "../../environments/roles";
 
 const STARTER = [
   "FROM node:24-slim",
@@ -76,38 +76,62 @@ describe("The dashboard's Dockerfile", () => {
     assert.deepEqual(found, { kind: "public", port: 4000 });
   });
 
+  it("follows a symlink to a regular Dockerfile and ignores a broken symlink", async () => {
+    const target = join(folder, "actual.Dockerfile");
+    const link = join(folder, "frontend.Dockerfile");
+    await symlink(join(folder, "missing.Dockerfile"), link);
+    const broken = await readDashboardBuild(folder);
+    await rm(link);
+    await writeFile(target, "FROM node:24\nEXPOSE 4200\n");
+    await symlink(target, link);
+    const linked = await readDashboardBuild(folder);
+
+    assert.equal(broken, null);
+    assert.deepEqual(linked, { kind: "public", port: 4200 });
+  });
+
   it("names the dashboard after the project, and after the environment outside Production, within the length AntelopeJS Cloud takes", () => {
     const long = "a-project-whose-name-is-rather-long-indeed";
 
     assert.equal(
-      dashboardAppName("acme-blog", "production"),
+      serviceAppName("acme-blog", "production", DASHBOARD_SERVICE),
       "acme-blog-dashboard",
     );
     assert.equal(
-      dashboardAppName("acme-blog", "staging"),
+      serviceAppName("acme-blog", "staging", DASHBOARD_SERVICE),
       "acme-blog-staging-dashboard",
     );
     assert.equal(
-      dashboardAppName(long, "production"),
+      serviceAppName(long, "production", DASHBOARD_SERVICE),
       "a-project-whose-name-is-rather-dashboard",
     );
     assert.equal(
-      dashboardAppName(long, "staging"),
+      serviceAppName(long, "staging", DASHBOARD_SERVICE),
       "a-project-whose-name-i-staging-dashboard",
     );
     assert.match(
-      dashboardAppName(long, "an-environment-with-a-long-name"),
+      serviceAppName(
+        long,
+        "an-environment-with-a-long-name",
+        DASHBOARD_SERVICE,
+      ),
       /^a-project-whose-an-enviro-[0-9a-f]{4}-dashboard$/,
     );
     for (const environment of ["production", "staging", "preview", "qa"]) {
-      assert.equal(dashboardAppName(long, environment).length <= 40, true);
-      assert.doesNotMatch(dashboardAppName(long, environment), /--/);
+      assert.equal(
+        serviceAppName(long, environment, DASHBOARD_SERVICE).length <= 40,
+        true,
+      );
+      assert.doesNotMatch(
+        serviceAppName(long, environment, DASHBOARD_SERVICE),
+        /--/,
+      );
     }
   });
 
   it("gives two environments whose long names start alike different names", () => {
     const names = ["customer-acme-one", "customer-acme-two"].map((name) =>
-      dashboardAppName("shop", name),
+      serviceAppName("shop", name, DASHBOARD_SERVICE),
     );
 
     assert.notEqual(names[0], names[1]);

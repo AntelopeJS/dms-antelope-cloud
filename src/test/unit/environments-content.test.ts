@@ -30,10 +30,11 @@ const PIPELINE = [
 ];
 
 const ok = { kind: "ok", value: PIPELINE } as const;
+const NO_DASHBOARDS = { addresses: new Map(), hasDockerfile: false };
 
 describe("Environments page content", () => {
   it("lists the stages in order, then the other environments, without pull-request previews", () => {
-    const rows = environmentRows(PIPELINE);
+    const rows = environmentRows(PIPELINE, NO_DASHBOARDS);
 
     assert.deepEqual(
       rows.map(({ order, label, branch, promotesTo }) => [
@@ -52,7 +53,7 @@ describe("Environments page content", () => {
   });
 
   it("shows what each environment serves, and a failed build beside the version that kept the traffic", () => {
-    const [, staging, , qa] = environmentRows(PIPELINE);
+    const [, staging, , qa] = environmentRows(PIPELINE, NO_DASHBOARDS);
 
     assert.deepEqual(
       [staging.serving, staging.state, staging.stateTone, staging.stateDetail],

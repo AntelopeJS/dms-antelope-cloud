@@ -2,12 +2,8 @@ import type { NullPrototype } from "../null-prototype";
 import { missingProjectText } from "../connection/missing";
 import { webUrl } from "../web-url";
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
-import {
-  type CloudGap,
-  environmentLabel,
-  type ReleaseLookup,
-  servedName,
-} from "./cloud-steps";
+import { environmentLabel } from "../environments/pipeline";
+import { type CloudGap, type ReleaseLookup, servedName } from "./cloud-steps";
 
 /** How an environment stands on the Cloud, as the dashboard widget shows it. */
 type LiveState =

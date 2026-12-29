@@ -21,7 +21,7 @@ import { Section } from "@antelopejs/interface-dms/base/section";
 import type { ConfirmDialogSerialized } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { PROJECT_TOPICS } from "../connection/announce";
-import { readConnection, type CurrentConnection } from "../connection/current";
+import { readConnection } from "../connection/current";
 import { sharedReads } from "../connection/shared-reads";
 import { applyResources } from "../resources/apply";
 import {
@@ -55,7 +55,6 @@ import { queryText } from "./query";
 const EnvironmentQuery = () => Parameter(ENVIRONMENT_PARAMETER, "query");
 
 const TOPICS = [RESOURCES_TOPIC, ...PROJECT_TOPICS];
-const CARD_COLUMNS = 3;
 
 const shareResources = sharedReads<ResourcesRead>();
 
@@ -70,7 +69,6 @@ function environmentList() {
       "Choose the environment whose resources you want to see. AntelopeJS Cloud runs a set of databases for each one.",
     fetchUrl: resourcesRoute(RESOURCES_ROUTES.environments),
     realtimeTopic: TOPICS,
-    columns: CARD_COLUMNS,
   });
 }
 
@@ -78,7 +76,6 @@ function resourceGrid() {
   return NavCardGrid({
     fetchUrl: pageEnvironmentRoute(RESOURCES_ROUTES.cards),
     realtimeTopic: TOPICS,
-    columns: CARD_COLUMNS,
     empty: {
       title: "No database to show",
       description:
@@ -158,23 +155,18 @@ export class ResourcesPage extends PageController("resources", {
       }).child("ceilings", keyValues(RESOURCES_ROUTES.limits, "Plan")),
     );
 
-  /** The DMS workspace of the request, bound by the page's registration. */
   declare tenantId: string;
-
-  private stored(): Promise<CurrentConnection | undefined> {
-    return readConnection(this.tenantId);
-  }
 
   private async read(environment: QueryValue): Promise<ResourcesRead> {
     return readResources(
-      await this.stored(),
-      queryText(environment) || undefined,
+      await readConnection(this.tenantId),
+      queryText(environment),
     );
   }
 
   private async readBlock(environment: QueryValue): Promise<ResourcesRead> {
-    const stored = await this.stored();
-    const requested = queryText(environment) || undefined;
+    const stored = await readConnection(this.tenantId);
+    const requested = queryText(environment);
     if (stored?.state !== "connected") return readResources(stored, requested);
     return shareResources(
       stored,
@@ -246,8 +238,8 @@ export class ResourcesPage extends PageController("resources", {
   ): Promise<BannerContent | null> {
     return publishNote(
       await readNextPlan(
-        await this.stored(),
-        queryText(environment) || undefined,
+        await readConnection(this.tenantId),
+        queryText(environment),
       ),
     );
   }
@@ -256,8 +248,8 @@ export class ResourcesPage extends PageController("resources", {
   async apply(@EnvironmentQuery() environment?: QueryValue): Promise<object> {
     await applyResources(
       this.tenantId,
-      await this.stored(),
-      queryText(environment) || undefined,
+      await readConnection(this.tenantId),
+      queryText(environment),
     );
     return {};
   }

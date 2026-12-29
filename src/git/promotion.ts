@@ -3,9 +3,9 @@ import { PUSH_TIMEOUT_MS } from "./publish-steps";
 import {
   branchRef,
   type CommitId,
+  commitId,
   type EnvironmentName,
   environmentBranch,
-  environmentTarget,
   pushArguments,
 } from "./refs";
 import {
@@ -33,9 +33,6 @@ export type BranchMove =
   | { readonly kind: "pushed" | "held" }
   | { readonly kind: "refused"; readonly refusal: BranchMoveRefusal };
 
-const PUSHED: BranchMove = { kind: "pushed" };
-const HELD: BranchMove = { kind: "held" };
-
 function refused(refusal: BranchMoveRefusal): BranchMove {
   return { kind: "refused", refusal };
 }
@@ -60,7 +57,7 @@ export async function moveEnvironmentBranch(
   const origin = await readOrigin(path, [ref]);
   if (origin.kind !== "reachable") return refused("no_origin");
   const lease = originObject(origin, ref) ?? null;
-  if (lease === commit) return HELD;
+  if (lease === commit) return { kind: "held" };
   const local = await runGit(path, [
     "rev-parse",
     "--verify",
@@ -68,12 +65,15 @@ export async function moveEnvironmentBranch(
     "--end-of-options",
     `${commit}^{commit}`,
   ]);
-  if (local.exitCode !== 0) return refused("commit_not_local");
+  const resolved = commitId(local.stdout.trim());
+  if (local.exitCode !== 0 || !resolved) return refused("commit_not_local");
   const push = await runGit(
     path,
-    pushArguments([environmentTarget(environment, lease, local.stdout.trim())]),
+    pushArguments([
+      { kind: "environment", environment, lease, commit: resolved },
+    ]),
     { timeoutMs: PUSH_TIMEOUT_MS },
   );
   forgetOrigin(path);
-  return push.exitCode === 0 ? PUSHED : refused("push_refused");
+  return push.exitCode === 0 ? { kind: "pushed" } : refused("push_refused");
 }

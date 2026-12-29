@@ -68,24 +68,11 @@ export const DASHBOARD_REFUSALS: CloudRefusals = {
   ]),
 };
 
-/** What a dashboard is created from. */
 export interface DashboardSource {
   readonly projectId: string;
   /** The repository AntelopeJS Cloud builds it from, as `owner/name`. */
   readonly repository: string;
-  /** The port its container answers on. */
   readonly port: number;
-}
-
-/**
- * The application name a dashboard is created under, which is where its
- * address starts: see {@link serviceAppName}.
- */
-export function dashboardAppName(
-  projectSlug: string,
-  environmentName: string,
-): string {
-  return serviceAppName(projectSlug, environmentName, DASHBOARD_SERVICE);
 }
 
 /**
@@ -111,7 +98,11 @@ export async function ensureDashboard(
   if (dashboard === null) {
     await api.createService(projectId, environment.id, {
       name: DASHBOARD_SERVICE,
-      appName: dashboardAppName(project.slug, environment.name),
+      appName: serviceAppName(
+        project.slug,
+        environment.name,
+        DASHBOARD_SERVICE,
+      ),
       source: {
         type: "repository",
         repository,
@@ -130,7 +121,6 @@ export async function ensureDashboard(
   return "opened";
 }
 
-/** Where the app and the dashboard of an environment answer. */
 export interface EnvironmentAddresses {
   /**
    * The address of its one app service; `null` when it has none, or when the
@@ -139,7 +129,6 @@ export interface EnvironmentAddresses {
   readonly app: string | null;
   /** The address of its dashboard, `null` when it runs none or it has no address. */
   readonly dashboard: string | null;
-  /** Whether it runs a dashboard. */
   readonly hasDashboard: boolean;
   /** Whether its app services are one, so that "the app" names a service. */
   readonly hasOneApp: boolean;

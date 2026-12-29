@@ -31,10 +31,9 @@ export interface GitOutput {
   readonly stderr: string;
 }
 
-/** Extra variables, standard input and time limit for one git call. */
+/** Extra variables and time limit for one git call. */
 export interface GitOptions {
   readonly env?: Readonly<Record<string, string>>;
-  readonly input?: string;
   /** How long git may run before it is stopped; 60 s when left out. */
   readonly timeoutMs?: number;
 }
@@ -151,10 +150,13 @@ function signalGit(child: ChildProcess, name: NodeJS.Signals): void {
  * closed is signalled. Then lets go of git's output, which a process that left
  * the group may still hold, so that the call ends.
  */
-function killGitGroup(child: ChildProcess): void {
+function killGitGroup(
+  child: ChildProcess,
+  name: NodeJS.Signals = "SIGKILL",
+): void {
   if (child.pid === undefined || !running.has(child)) return;
-  if (OWN_PROCESS_GROUP) signal(-child.pid, "SIGKILL");
-  else signalGit(child, "SIGKILL");
+  if (OWN_PROCESS_GROUP) signal(-child.pid, name);
+  else signalGit(child, name);
   child.stdout?.destroy();
   child.stderr?.destroy();
 }
@@ -170,11 +172,7 @@ function stopGit(child: ChildProcess): void {
 }
 
 process.once("exit", () => {
-  for (const child of running) {
-    if (child.pid === undefined) continue;
-    if (OWN_PROCESS_GROUP) signal(-child.pid, "SIGTERM");
-    else signalGit(child, "SIGTERM");
-  }
+  for (const child of running) killGitGroup(child, "SIGTERM");
 });
 
 /**
@@ -194,7 +192,7 @@ export function runGit(
     const child = spawn("git", ["-C", repository, ...args], {
       env: gitEnvironment(process.env, options.env),
       detached: OWN_PROCESS_GROUP,
-      stdio: ["pipe", "pipe", "pipe"],
+      stdio: ["ignore", "pipe", "pipe"],
     });
     running.add(child);
     let failure: string | null = null;
@@ -229,17 +227,8 @@ export function runGit(
       finish(null);
     });
     child.on("close", finish);
-    child.stdin.on("error", ignoreInputClosedByGit);
-    child.stdin.end(options.input ?? "");
   });
 }
-
-/**
- * Git may exit before it reads its standard input, as when it fails early.
- * Writing to it then fails with `EPIPE`, which says nothing the exit code does
- * not, and must not end the process as an unhandled stream error.
- */
-function ignoreInputClosedByGit(): void {}
 
 /**
  * Runs git and resolves with what it printed on standard output.

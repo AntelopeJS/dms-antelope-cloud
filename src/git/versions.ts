@@ -33,11 +33,9 @@ export type VersionRef = {
 
 /** A published version, as the Versions page lists it. */
 export type VersionSummary = VersionRef & {
-  /** The tagged commit. */
   readonly commit: string;
   /** The subject of the tagged commit. */
   readonly message: string;
-  /** Who tagged the version. */
   readonly author: { readonly name: string; readonly email: string };
   /** When the version was tagged, ISO 8601. */
   readonly publishedAt: string;
@@ -142,7 +140,6 @@ export function isPromotedOnly(name: string): boolean {
   return name === PROMOTED_ONLY_ENVIRONMENT;
 }
 
-/** The number, tag and name of a version. */
 export function versionRef(release: Release): VersionRef {
   return { number: release.number, tag: release.tag, name: release.name };
 }
@@ -205,7 +202,6 @@ export type VersionAt = {
   readonly previous: Release | null;
 };
 
-/** The published version with this number, or `null` when there is none. */
 export function versionAt(
   snapshot: RepositorySnapshot,
   number: number,

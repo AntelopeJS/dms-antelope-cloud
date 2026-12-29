@@ -11,7 +11,8 @@ import {
   type DashboardBuild,
 } from "../dashboard/dockerfile";
 import type { AppAddress } from "../environments/address";
-import { defaultBranch, environmentLabel } from "../environments/pipeline";
+import { environmentLabel } from "../environments/pipeline";
+import { environmentBranch } from "../git/refs";
 import { modulePageSlug, SETUP_PAGE_SLUG } from "../pages/slugs";
 import type { ApplyItem } from "./apply";
 import { failuresOf, storageItemsOf } from "./items";
@@ -21,6 +22,7 @@ import {
   deployItems,
   unconfirmedText,
   lackItems,
+  type PlannedParts,
   repositoryDiffersStep,
   unfinishedStep,
 } from "./progress-content";
@@ -32,7 +34,7 @@ import {
   type StepStatus,
 } from "./steps";
 import { servicesPlanOf } from "./rollout";
-import { type AppStorage, notesOf, plannedNotes, storageItem } from "./storage";
+import { notesOf, plannedNotes, storageItem } from "./storage";
 import type { ExtraStage, StoredSetup } from "./store";
 
 /** The routes of the First-run setup page, relative to it. */
@@ -242,21 +244,11 @@ function leftOut({
   return notes.length === 0 ? undefined : notes.join(" ");
 }
 
-/** What a plan gives the project it creates beside its environments. */
-interface Planned {
-  /** `null` for a project the plan links. */
-  readonly address: AppAddress | null;
-  /** `null` without a dashboard to build, or for a project the plan links. */
-  readonly dashboard: DashboardBuild | null;
-  /** `null` for a project the plan links. */
-  readonly storage: AppStorage | null;
-}
-
 function unreachedOf({
   address,
   dashboard,
   storage,
-}: Planned): Omit<Unreached, "notOnPlan" | "chosen"> {
+}: PlannedParts): Omit<Unreached, "notOnPlan" | "chosen"> {
   return {
     unopened:
       address === null || address.kind === "public" ? undefined : address.kind,
@@ -271,7 +263,7 @@ const PRODUCTION = "production";
 const PUBLISH_NEXT =
   "Applying the plan publishes no version: publish one from Unpublished changes, then promote it from the Environments page.";
 
-function readyText({ address, dashboard }: Planned): string {
+function readyText({ address, dashboard }: PlannedParts): string {
   if (dashboard?.kind === "public") {
     return `Its environments exist and build from the repository, the app and the dashboard each on their own address. ${PUBLISH_NEXT} Once Production is live, open its app in the AntelopeJS Cloud console and choose Create the admin account: its link carries the setup token the DMS asks for.`;
   }
@@ -283,7 +275,7 @@ function readyText({ address, dashboard }: Planned): string {
 function doneStep(
   slug: string,
   setup: Pick<StoredSetup, "environments" | "notOnPlan"> | undefined,
-  planned: Planned,
+  planned: PlannedParts,
 ): BannerContent {
   const left = leftOut({
     notOnPlan: setup?.notOnPlan ?? [],
@@ -350,10 +342,7 @@ export function applyAnswer(checklist: ApplyItem[]): ApplyAnswer {
     : { checklist, warning: notes.join(" ") };
 }
 
-/**
- * The address and the dashboard a plan gives the project it creates: both
- * `null` for a project it links, which keeps the services it has.
- */
+/** Whether the plan fills the project's environments rather than keeping existing services. */
 function fillsEnvironments({
   facts,
   setup,
@@ -363,7 +352,7 @@ function fillsEnvironments({
   return servicesPlanOf(setup?.project, managed) !== "keep";
 }
 
-function plannedOf(state: Pick<SetupState, "facts" | "setup">): Planned {
+function plannedOf(state: Pick<SetupState, "facts" | "setup">): PlannedParts {
   const { facts } = state;
   return fillsEnvironments(state)
     ? {
@@ -466,7 +455,7 @@ function stageItem(
   return {
     id: stage,
     label,
-    value: defaultBranch(stage),
+    value: environmentBranch(stage),
     type: "mono",
     detail: fills
       ? "A new environment, filled as Production is, with its own database, addresses and secrets."

@@ -2,7 +2,7 @@ import type { CloudApi } from "@antelopejs/cloud-sdk";
 import { HTTPResult } from "@antelopejs/interface-api";
 import { announce } from "./announce";
 import { type CloudFailure, callCloud } from "./cloud";
-import type { ActiveConnection } from "./current";
+import { type ActiveConnection, readConnection } from "./current";
 import { revokedError } from "./revoked";
 
 /**
@@ -45,6 +45,26 @@ export const CLOUD_UNREACHABLE: Refusal = {
 
 /** The workspace is not signed in to AntelopeJS Cloud. */
 export const NOT_CONNECTED = conflict("not_connected");
+
+const NO_PROJECT = conflict("no_project");
+
+/** A signed-in workspace and the project this DMS publishes. */
+export interface LinkedProject {
+  readonly connection: ActiveConnection;
+  readonly projectId: string;
+}
+
+/**
+ * The stored sign-in and its project, for an action that requires both.
+ *
+ * @throws The `not_connected` or `no_project` refusal.
+ */
+export async function linkedProject(tenantId: string): Promise<LinkedProject> {
+  const stored = await readConnection(tenantId);
+  if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
+  if (stored.projectId === null) throw refuse(NO_PROJECT);
+  return { connection: stored, projectId: stored.projectId };
+}
 
 /** The connection is the one AntelopeJS Cloud manages, which no one signs in to or out of here. */
 export const MANAGED_CONNECTION = conflict("managed_connection");

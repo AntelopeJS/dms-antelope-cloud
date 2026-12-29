@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import {
+  CLOUD_UNREACHABLE,
   type CloudRefusals,
   cloudRefusal,
   conflict,
+  NOT_CONNECTED,
+  refuse,
   unprocessable,
 } from "../../connection/refusals";
+import { refuseRead } from "../../pages/project-guard";
 
 const NOT_GRANTED = "cloud.errors.projects.repository_not_granted";
 
@@ -55,5 +59,59 @@ describe("the refusal of a call AntelopeJS Cloud forbids", () => {
       ),
       conflict("cloud_refused"),
     );
+  });
+
+  it("maps missing and unreachable Cloud reads to the page refusal and 502", () => {
+    assert.deepEqual(
+      cloudRefusal({ kind: "missing" }, REFUSALS),
+      unprocessable("unknown_project"),
+    );
+    assert.deepEqual(
+      cloudRefusal({ kind: "unreachable" }, REFUSALS),
+      CLOUD_UNREACHABLE,
+    );
+  });
+});
+
+describe("refuseRead and HTTP refusal formatting", () => {
+  it("turns each failed Cloud read into its HTTP status and i18n message key", () => {
+    const cases = [
+      [{ kind: "revoked", managed: false } as const, 409, "sign_in_revoked"],
+      [
+        { kind: "revoked", managed: true } as const,
+        409,
+        "environment_token_revoked",
+      ],
+      [{ kind: "missing" } as const, 422, "unknown_project"],
+      [
+        { kind: "forbidden", code: "cloud.errors.access.forbidden" } as const,
+        409,
+        "cloud_forbidden",
+      ],
+      [{ kind: "unreachable" } as const, 502, "cloud_unreachable"],
+    ] as const;
+
+    for (const [failure, status, error] of cases) {
+      const result = refuseRead(failure);
+      assert.equal(result.getStatus(), status);
+      assert.deepEqual(JSON.parse(result.getBody()), {
+        error,
+        message: `$dms_antelope_cloud.errors.${error}`,
+      });
+    }
+  });
+
+  it("formats not_connected and no_project refusals as 409 conflicts", () => {
+    for (const [refusal, error] of [
+      [NOT_CONNECTED, "not_connected"],
+      [conflict("no_project"), "no_project"],
+    ] as const) {
+      const result = refuse(refusal);
+      assert.equal(result.getStatus(), 409);
+      assert.deepEqual(JSON.parse(result.getBody()), {
+        error,
+        message: `$dms_antelope_cloud.errors.${error}`,
+      });
+    }
   });
 });

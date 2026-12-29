@@ -132,8 +132,6 @@ export type VariableRow =
     })
   | (RowBase & {
       readonly state: "missing";
-      /** The one service that is to hold it, when the row is told per service. */
-      readonly serviceId?: string;
       readonly serviceName?: string;
     });
 
@@ -184,21 +182,16 @@ function heldRow(
   return { ...held, state: "plain", value: variable.value, overridden };
 }
 
-function serviceNameOf(row: VariableRow): string {
-  return row.serviceName ?? "";
-}
-
 function rowOrder(left: VariableRow, right: VariableRow): number {
   return (
     STATE_ORDER[left.state] - STATE_ORDER[right.state] ||
     left.key.localeCompare(right.key) ||
-    serviceNameOf(left).localeCompare(serviceNameOf(right))
+    (left.serviceName ?? "").localeCompare(right.serviceName ?? "")
   );
 }
 
 type MissingRow = Extract<VariableRow, { state: "missing" }>;
 
-/** A variable one service lacks. */
 function missingOn(
   environment: CloudEnvironment,
   serviceId: string,
@@ -210,7 +203,6 @@ function missingOn(
     state: "missing",
     environmentId: environment.id,
     environmentName: environment.name,
-    serviceId,
     serviceName: nameOf(environment, serviceId),
     key,
     feeds,

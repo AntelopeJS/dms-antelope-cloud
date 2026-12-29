@@ -1,28 +1,22 @@
-import type {
-  CloudApi,
-  EnvironmentDeployment,
-  EnvironmentDetail,
-} from "@antelopejs/cloud-sdk";
+import type { CloudApi, EnvironmentDetail } from "@antelopejs/cloud-sdk";
 import { HTTPResult } from "@antelopejs/interface-api";
 import { z } from "zod";
 import { cloudSettings } from "../config";
 import { PROJECT_REFUSALS } from "../connection/actions";
 import { announceProject } from "../connection/announce";
 import { type CloudRead, readCloud } from "../connection/cloud";
-import {
-  readConnection,
-  type ActiveConnection,
-  type CurrentConnection,
-} from "../connection/current";
+import type { CurrentConnection } from "../connection/current";
 import {
   badRequest,
   callOrRefuse,
   type CloudRefusals,
   conflict,
-  NOT_CONNECTED,
+  type LinkedProject,
+  linkedProject,
   refuse,
   unprocessable,
 } from "../connection/refusals";
+import { isTerminal, parseStatus } from "../deployments/lifecycle";
 import { moveEnvironmentBranch } from "../git/promotion";
 import { type CommitId, commitId, environmentBranch } from "../git/refs";
 import { inPromotionTurn } from "../git/write-lock";
@@ -34,19 +28,8 @@ import {
   createEnvironment as createCloudEnvironment,
 } from "./copy";
 import { followPromotion, isFollowing } from "./follower";
-import {
-  defaultBranch,
-  isOutdated,
-  promotionRoute,
-  promotionTarget,
-} from "./pipeline";
+import { isOutdated, promotionRoute, promotionTarget } from "./pipeline";
 
-interface LinkedProject {
-  readonly connection: ActiveConnection;
-  readonly projectId: string;
-}
-
-const NO_PROJECT = conflict("no_project");
 const ENVIRONMENT_REQUIRED = badRequest("environment_required");
 const UNKNOWN_ENVIRONMENT = unprocessable("unknown_environment");
 const NO_NEXT_STAGE = conflict("no_next_stage");
@@ -54,12 +37,6 @@ const NOTHING_TO_PROMOTE = conflict("nothing_to_promote");
 const PROMOTION_OUTDATED = conflict("promotion_outdated");
 const ENVIRONMENT_NAME_REQUIRED = badRequest("environment_name_required");
 const ALREADY_SERVING = conflict("already_serving");
-const UNDER_WAY = new Set<EnvironmentDeployment["status"]>([
-  "queued",
-  "building",
-  "checking",
-  "switching",
-]);
 
 const ENVIRONMENT_REFUSALS: CloudRefusals = {
   missing: UNKNOWN_ENVIRONMENT,
@@ -92,13 +69,6 @@ const ENVIRONMENT_REFUSALS: CloudRefusals = {
     [LINKED_SERVICES_NOT_DEPLOYED, conflict("linked_services_not_delivered")],
   ]),
 };
-
-async function linkedProject(tenantId: string): Promise<LinkedProject> {
-  const stored = await readConnection(tenantId);
-  if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
-  if (stored.projectId === null) throw refuse(NO_PROJECT);
-  return { connection: stored, projectId: stored.projectId };
-}
 
 /**
  * The environments of the project a stored connection publishes, as
@@ -205,7 +175,7 @@ async function deployHeldCommit(
   );
   if (serving?.commit === commit) throw refuse(ALREADY_SERVING);
   if (target?.commit === commit) {
-    return UNDER_WAY.has(target.status)
+    return !isTerminal(parseStatus(target.status))
       ? { via: "under_way", deploymentId: target.id, commit }
       : deployThroughCloud(project, environmentId, commit);
   }
@@ -334,7 +304,7 @@ export async function createEnvironment(
       (api, projectId) =>
         createCloudEnvironment(api, projectId, {
           name: input.name,
-          branch: input.branch || defaultBranch(slugify(input.name)),
+          branch: input.branch || environmentBranch(slugify(input.name)),
           cloneFrom: input.cloneFrom || null,
         }),
       ENVIRONMENT_REFUSALS,

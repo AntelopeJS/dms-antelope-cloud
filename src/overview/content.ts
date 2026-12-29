@@ -71,12 +71,9 @@ const PUT_ONLINE: BannerContent = {
 };
 
 const APPLY_MANAGED_PLAN: BannerContent = {
-  tone: "primary",
-  icon: "i-ph-cloud",
-  title: "Put this project online with AntelopeJS Cloud",
+  ...PUT_ONLINE,
   description:
     "AntelopeJS Cloud connected this development environment to its project. Review the plan and apply it to give Production its services and create the environments you choose.",
-  actions: [{ label: "Open first-run setup", to: SETUP_PAGE_SLUG }],
 };
 
 /**

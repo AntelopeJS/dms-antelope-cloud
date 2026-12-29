@@ -1,12 +1,8 @@
 import type { EnvironmentDetail } from "@antelopejs/cloud-sdk";
+import { environmentBranch } from "../git/refs";
 import { invalidInput, type Refusal } from "../git/refusal";
 import { isPromotedOnly } from "../git/versions";
-import {
-  defaultBranch,
-  environmentLabel,
-  pipelineOf,
-  promotionRoute,
-} from "./pipeline";
+import { environmentLabel, pipelineOf, promotionRoute } from "./pipeline";
 
 const ENVIRONMENT_FIELD = "environment";
 const PROMOTED_ONLY = "Production only receives promoted versions.";
@@ -60,7 +56,7 @@ function projectRefusal(
   }
   return invalidInput(
     ENVIRONMENT_FIELD,
-    `AntelopeJS Cloud does not deploy ${label} from a branch of its own named ${defaultBranch(name)}, so a publish does not reach it. Choose another environment.`,
+    `AntelopeJS Cloud does not deploy ${label} from a branch of its own named ${environmentBranch(name)}, so a publish does not reach it. Choose another environment.`,
   );
 }
 

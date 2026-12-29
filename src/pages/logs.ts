@@ -15,6 +15,7 @@ import {
   RegisterPage,
 } from "@antelopejs/interface-dms/page";
 import { readCloud } from "../connection/cloud";
+import { linkedProject } from "../connection/refusals";
 import { readOwnerAccess, whileAllowed } from "../logs/access";
 import { relayLogs, startHealthRead } from "../logs/relay";
 import { navigationEntry } from "./navigation";
@@ -26,7 +27,6 @@ import {
   projectGuard,
   readProjectGate,
   refuseRead,
-  requireProject,
 } from "./project-guard";
 
 /** The routes of the Logs page, relative to it. */
@@ -78,7 +78,6 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
       }),
   );
 
-  /** The DMS workspace of the request, bound by the page's registration. */
   declare tenantId: string;
 
   @Get(LOGS_ROUTES.gate)
@@ -128,7 +127,7 @@ export class LogsPage extends PageController("logs", navigationEntry("logs")) {
     const closed = new AbortController();
     context.rawResponse.once("close", () => closed.abort());
     if (context.rawResponse.closed) closed.abort();
-    const access = await requireProject(this.tenantId);
+    const access = await linkedProject(this.tenantId);
     const namedEnvironment = queryText(environmentId);
     const health =
       namedEnvironment === undefined

@@ -17,6 +17,7 @@ import { revokedNotice } from "../connection/revoked";
 import { missingProjectText } from "../connection/missing";
 import type { ConnectionView } from "../connection/view";
 import type { Dashboards } from "../dashboard/actions";
+import { shortSha } from "../git/refs";
 import { modulePageSlug } from "../pages/slugs";
 import {
   environmentLabel,
@@ -24,7 +25,6 @@ import {
   isOutdated,
   pipelineOf,
   promotionTarget,
-  shortCommit,
 } from "./pipeline";
 
 /** The routes of the Environments page, relative to it. */
@@ -187,7 +187,7 @@ export function stageOrder(index: number): string {
 /** A deployment as pages name it: its number, and its commit when it has one. */
 export function deploymentName(deployment: EnvironmentDeployment): string {
   return deployment.commit
-    ? `#${deployment.number} · ${shortCommit(deployment.commit)}`
+    ? `#${deployment.number} · ${shortSha(deployment.commit)}`
     : `#${deployment.number}`;
 }
 
@@ -210,12 +210,6 @@ export function failureLine(
     : "";
   return { text: `#${failed.number} failed${kept}`, tone: "error" };
 }
-
-/** The dashboards of a project nobody read: no address beyond what AntelopeJS Cloud lists, none to add. */
-const NO_DASHBOARDS: Dashboards = {
-  addresses: new Map(),
-  hasDockerfile: false,
-};
 
 /**
  * Where an environment answers, as its row shows it. AntelopeJS Cloud lists
@@ -249,7 +243,8 @@ function rowAddresses(
 function row(
   environment: EnvironmentDetail,
   order: string,
-  { environments, dashboards }: Listed,
+  environments: readonly EnvironmentDetail[],
+  dashboards: Dashboards,
 ): EnvironmentRow {
   const { id, name, branch, serving, isProtected } = environment;
   const next = promotionTarget(environments, id);
@@ -272,30 +267,22 @@ function row(
   };
 }
 
-/** What the rows are drawn from: the environments, and their dashboards. */
-interface Listed {
-  readonly environments: readonly EnvironmentDetail[];
-  readonly dashboards: Dashboards;
-}
-
 /**
  * The rows of the Environments page: the pipeline's stages in order, then
  * the other durable environments.
- *
- * @param dashboards Where the app and the dashboard of each environment
- * answer; left out, each row shows the address AntelopeJS Cloud lists
  */
 export function environmentRows(
   environments: readonly EnvironmentDetail[],
-  dashboards: Dashboards = NO_DASHBOARDS,
+  dashboards: Dashboards,
 ): EnvironmentRow[] {
   const { stages, others } = pipelineOf(environments);
-  const listed: Listed = { environments, dashboards };
   return [
     ...stages.map((environment, index) =>
-      row(environment, stageOrder(index), listed),
+      row(environment, stageOrder(index), environments, dashboards),
     ),
-    ...others.map((environment) => row(environment, "", listed)),
+    ...others.map((environment) =>
+      row(environment, "", environments, dashboards),
+    ),
   ];
 }
 

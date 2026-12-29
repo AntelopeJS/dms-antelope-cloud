@@ -45,7 +45,7 @@ export function lackSentence(lack: EnvironmentLack): string {
 }
 
 /** `a`, `a and b`, `a, b and c`. */
-function listed(parts: readonly string[]): string {
+export function listed(parts: readonly string[]): string {
   const last = parts[parts.length - 1];
   return parts.length < 2
     ? (last ?? "")

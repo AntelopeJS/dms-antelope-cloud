@@ -17,13 +17,10 @@ import {
   type ReleaseTag,
   type WorkBranch,
   branchRef,
-  branchTarget,
   environmentBranch,
-  environmentTarget,
   pushArguments,
   shortSha,
   tagRef,
-  tagTarget,
   targetRef,
 } from "./refs";
 import { originObject, readOrigin } from "./repository";
@@ -60,11 +57,10 @@ export type PublishPlan = {
   readonly identity: GitIdentity | null;
 };
 
-/** How a step ended, and what the steps after it need from it. */
-export type StepOutcome<T> = {
+/** How a step ended, and its updated detail when running it revealed more than its label. */
+export type StepOutcome = {
   readonly state: "done" | "skipped";
-  readonly detail: string;
-  readonly value: T;
+  readonly detail?: string;
 };
 
 /** The detail of a commit step with nothing to commit. */
@@ -171,13 +167,9 @@ export class PushRefused extends Error {
 export async function commitChanges(
   plan: PublishPlan,
   log: StepLog,
-): Promise<StepOutcome<string>> {
+): Promise<StepOutcome & { readonly commit: string }> {
   if (plan.writes.kind !== "commit") {
-    return {
-      state: "skipped",
-      detail: NOTHING_TO_COMMIT,
-      value: plan.writes.commit,
-    };
+    return { state: "skipped", commit: plan.writes.commit };
   }
   await log.ok(["add", "--all"]);
   await log.ok(
@@ -185,7 +177,7 @@ export async function commitChanges(
     identityOptions(plan.identity),
   );
   const commit = (await git(plan.path, ["rev-parse", "HEAD"])).trim();
-  return { state: "done", detail: `on ${plan.branch}`, value: commit };
+  return { state: "done", commit };
 }
 
 /**
@@ -198,14 +190,8 @@ export async function createTag(
   plan: PublishPlan,
   commit: string,
   log: StepLog,
-): Promise<StepOutcome<undefined>> {
-  if (plan.writes.kind === "none") {
-    return {
-      state: "skipped",
-      detail: tagAlreadyMade(plan.tag),
-      value: undefined,
-    };
-  }
+): Promise<StepOutcome> {
+  if (plan.writes.kind === "none") return { state: "skipped" };
   const onOrigin = await log.ok(["ls-remote", "origin", tagRef(plan.tag)]);
   if (onOrigin.trim() !== "") {
     throw new Error(
@@ -219,11 +205,7 @@ export async function createTag(
     ["tag", "-a", "--cleanup=whitespace", "-m", message, plan.tag, commit],
     identityOptions(plan.identity),
   );
-  return {
-    state: "done",
-    detail: `annotated · ${plan.version.name}`,
-    value: undefined,
-  };
+  return { state: "done" };
 }
 
 /** Points the local environment branch at the commit. */
@@ -231,9 +213,9 @@ export async function moveEnvironment(
   plan: PublishPlan,
   commit: string,
   log: StepLog,
-): Promise<StepOutcome<undefined>> {
+): Promise<StepOutcome> {
   await log.ok(["branch", "-f", environmentBranch(plan.environment), commit]);
-  return { state: "done", detail: `to ${shortSha(commit)}`, value: undefined };
+  return { state: "done", detail: `to ${shortSha(commit)}` };
 }
 
 function refusedRefs(stdout: string): RefusedRef[] {
@@ -302,11 +284,16 @@ export async function pushVersion(
   plan: PublishPlan,
   commit: string,
   log: StepLog,
-): Promise<StepOutcome<undefined>> {
-  const targets = [
-    branchTarget(plan.branch),
-    tagTarget(plan.tag),
-    environmentTarget(plan.environment, plan.lease),
+): Promise<StepOutcome> {
+  const targets: PushTarget[] = [
+    { kind: "branch", branch: plan.branch },
+    { kind: "tag", tag: plan.tag },
+    {
+      kind: "environment",
+      environment: plan.environment,
+      lease: plan.lease,
+      commit: null,
+    },
   ];
   const output = await log.run(pushArguments(targets), {
     timeoutMs: PUSH_TIMEOUT_MS,
@@ -317,5 +304,5 @@ export async function pushVersion(
       await originReached(plan, targets, commit),
     );
   }
-  return { state: "done", detail: PUSH_DETAIL, value: undefined };
+  return { state: "done" };
 }

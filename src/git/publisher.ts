@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { plural } from "../resources/format";
 import {
   checkRepository,
   isPublished,
@@ -76,10 +77,6 @@ let latestJob: PublishJob | null = null;
 /** The latest publish of this process, running or ended. */
 export function currentJob(): PublishJob | null {
   return latestJob;
-}
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
 /** What the publish writes locally, and the version it pushes. */
@@ -207,9 +204,9 @@ async function runPublish(
   plan: PublishPlan,
   update: (event: JobEvent) => void,
 ): Promise<void> {
-  const step = async <T>(
+  const step = async <T extends StepOutcome>(
     id: StepId,
-    body: (log: StepLog) => Promise<StepOutcome<T>>,
+    body: (log: StepLog) => Promise<T>,
   ): Promise<T> => {
     update({ type: "started", step: id });
     const log = new StepLog(plan.path);
@@ -223,7 +220,7 @@ async function runPublish(
         log: log.text(),
         at: new Date().toISOString(),
       });
-      return outcome.value;
+      return outcome;
     } catch (error) {
       update({
         type: "failed",
@@ -242,7 +239,7 @@ async function runPublish(
     }
   };
   try {
-    const commit = await step("commit", (log) => commitChanges(plan, log));
+    const { commit } = await step("commit", (log) => commitChanges(plan, log));
     update({ type: "committed", commit });
     await step("tag", (log) => createTag(plan, commit, log));
     await step("move", (log) => moveEnvironment(plan, commit, log));

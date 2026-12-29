@@ -4,7 +4,6 @@ import { logDecision } from "../log";
 import { readPublishedRepository } from "../connection/repository";
 import { environmentLabel } from "../environments/pipeline";
 import {
-  environmentIncomplete,
   environmentUnconfirmed,
   type Refusal,
   unknownEnvironment,
@@ -89,10 +88,11 @@ export async function incompleteRefusal(
       : `publish ${name}: refused, it lacks ${lacks.length} that stop it`,
   );
   if (lacks.length === 0) return null;
-  return environmentIncomplete(
-    name,
-    `${label} cannot start yet: it lacks ${lacksSummary(blocked)}. Nothing was pushed. Open ${FIRST_RUN_SETUP} and apply the plan: it creates what is missing.`,
+  return {
+    code: "environment_incomplete",
+    environment: name,
+    message: `${label} cannot start yet: it lacks ${lacksSummary(blocked)}. Nothing was pushed. Open ${FIRST_RUN_SETUP} and apply the plan: it creates what is missing.`,
     lacks,
-    { label: FIRST_RUN_SETUP, to: SETUP_PAGE_SLUG },
-  );
+    fix: { label: FIRST_RUN_SETUP, to: SETUP_PAGE_SLUG },
+  };
 }

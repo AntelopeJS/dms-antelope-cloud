@@ -145,7 +145,6 @@ const PLACEMENTS = GROUPS.flatMap((group, groupOrder) => {
       description: page.description,
       module: MODULE_ID,
       category,
-      urlSlug: page.id,
       order,
     } satisfies MenuOptions,
   }));

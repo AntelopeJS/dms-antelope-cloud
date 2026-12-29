@@ -5,9 +5,12 @@ import {
 } from "../dashboard/variables";
 import { FILE_STORAGE_PACKAGE } from "../setup/storage";
 import { variableKeySchema } from "./model";
-import { moduleKeysOf, type ProjectConfig } from "./project-config";
+import {
+  API_PACKAGE,
+  moduleKeysOf,
+  type ProjectConfig,
+} from "./project-config";
 
-const API_PACKAGE = "@antelopejs/api";
 const DMS_PACKAGE = "@antelopejs/dms";
 const AUTH_JWT_PACKAGE = "@antelopejs/auth-jwt";
 const MODULE_PATH = /^modules\.([^.]+)\.config\.(.+)$/;
@@ -142,7 +145,6 @@ type PlannedContent =
   | { readonly kind: "secret"; readonly group: string }
   | { readonly kind: "setup_token" };
 
-/** A variable the plan sets on a service. */
 export interface PlannedValue {
   readonly serviceId: string;
   readonly serviceName: string;

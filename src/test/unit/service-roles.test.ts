@@ -162,7 +162,9 @@ describe("Where the rows of the Environments page say an environment answers", (
   const LISTED = "https://acme-shop.example.test";
   const environments = [environment("production", { url: LISTED })];
 
-  function shown(dashboards?: Dashboards): unknown[] {
+  function shown(
+    dashboards: Dashboards = { addresses: new Map(), hasDockerfile: false },
+  ): unknown[] {
     const [row] = environmentRows(environments, dashboards);
     return [row.address, row.dashboard, row.canAddDashboard];
   }

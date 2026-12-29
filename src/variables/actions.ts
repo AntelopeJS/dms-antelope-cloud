@@ -1,48 +1,29 @@
 import { type CloudApi, CloudApiError } from "@antelopejs/cloud-sdk";
-import { HTTPResult } from "@antelopejs/interface-api";
 import { z } from "zod";
-import { announce } from "../connection/announce";
-import { type CloudRead, readCloud } from "../connection/cloud";
+import { readCloud } from "../connection/cloud";
 import { readConnection } from "../connection/current";
-import { revokedError } from "../connection/revoked";
+import {
+  badRequest,
+  type CloudRefusals,
+  conflict,
+  NOT_CONNECTED,
+  type Refusal,
+  refuse,
+  refuseCloud,
+  unprocessable,
+} from "../connection/refusals";
 import { parseRef, type RowRef, variableKeySchema } from "./model";
 
-/** Why a route of the Variables page refuses a request. */
-export interface Refusal {
-  readonly status: number;
-  readonly error: string;
-}
-
-const MESSAGE_KEY_PREFIX = "$dms_antelope_cloud.errors.";
-
-const NOT_CONNECTED: Refusal = { status: 409, error: "not_connected" };
-const NO_PROJECT: Refusal = { status: 400, error: "project_required" };
-const INVALID: Refusal = { status: 400, error: "invalid_variable" };
+const NO_PROJECT = badRequest("project_required");
+const INVALID = badRequest("invalid_variable");
 const UNKNOWN: Refusal = { status: 404, error: "unknown_variable" };
-const EXISTS: Refusal = { status: 409, error: "variable_exists" };
-const REFUSED: Refusal = { status: 422, error: "variable_refused" };
+const EXISTS = conflict("variable_exists");
+const REFUSED = unprocessable("variable_refused");
 
-type FailedRead = Exclude<CloudRead<unknown>, { kind: "ok" }>;
-
-const CLOUD_FAILURES: Record<
-  Exclude<FailedRead["kind"], "revoked">,
-  Refusal
-> = {
-  missing: { status: 422, error: "unknown_project" },
-  forbidden: { status: 409, error: "cloud_forbidden" },
-  unreachable: { status: 502, error: "cloud_unreachable" },
+/** How the variables routes refuse a project that AntelopeJS Cloud no longer lists. */
+export const PROJECT_READ: CloudRefusals = {
+  missing: unprocessable("unknown_project"),
 };
-
-/**
- * How a route refuses once AntelopeJS Cloud gave the project no answer: a
- * refused token as a revoked sign-in, or as the refused token of a
- * development environment.
- */
-export function failedReadRefusal(read: FailedRead): Refusal {
-  return read.kind === "revoked"
-    ? { status: 409, error: revokedError(read) }
-    : CLOUD_FAILURES[read.kind];
-}
 
 const WRITE_REFUSALS = new Map<number, Refusal>([
   [400, REFUSED],
@@ -78,13 +59,6 @@ export type NewVariable = z.infer<typeof newVariableSchema>;
 export type ValueBody = z.infer<typeof valueBodySchema>;
 
 type HeldRef = Extract<RowRef, { kind: "service" }>;
-
-function refuse({ status, error }: Refusal): HTTPResult {
-  return new HTTPResult(status, {
-    error,
-    message: `${MESSAGE_KEY_PREFIX}${error}`,
-  });
-}
 
 function parseTarget(ref: string): RowRef {
   const target = parseRef(ref);
@@ -174,8 +148,9 @@ export async function write(
   const { projectId } = stored;
   if (projectId === null) throw refuse(NO_PROJECT);
   const result = await readCloud(stored, (api) => act(api, projectId));
-  if (result.kind === "revoked") await announce(tenantId);
-  if (result.kind !== "ok") throw refuse(failedReadRefusal(result));
+  if (result.kind !== "ok") {
+    throw await refuseCloud(tenantId, result, PROJECT_READ);
+  }
   if (result.value !== "written") throw refuse(result.value);
 }
 

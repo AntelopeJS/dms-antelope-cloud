@@ -41,7 +41,7 @@ export type PushTarget =
       readonly kind: "environment";
       readonly environment: EnvironmentName;
       readonly lease: string | null;
-      readonly commit: string | null;
+      readonly commit: CommitId | null;
     };
 
 function isWorkBranch(name: string): name is WorkBranch {
@@ -159,38 +159,6 @@ export function branchOfRef(ref: string): string | null {
 /** The full ref of a tag, `refs/tags/release/v16`. */
 export function tagRef(tag: string): string {
   return `${TAG_REFS}${tag}`;
-}
-
-/** A branch pushed to origin as a fast-forward. */
-export function branchTarget(name: string): PushTarget {
-  return { kind: "branch", branch: workBranch(name) };
-}
-
-/** A version tag pushed to origin as a new tag. */
-export function tagTarget(name: string): PushTarget {
-  return { kind: "tag", tag: releaseTag(name) };
-}
-
-/**
- * An environment branch pushed to origin while origin still holds `lease`:
- * to `commit`, or to the local branch of the same name.
- *
- * @throws When `commit` is not a full commit id.
- */
-export function environmentTarget(
-  name: string,
-  lease: string | null,
-  commit: string | null = null,
-): PushTarget {
-  if (commit !== null && !isCommitId(commit)) {
-    throw new Error(`"${commit}" is not a full commit id`);
-  }
-  return {
-    kind: "environment",
-    environment: environmentName(name),
-    lease,
-    commit,
-  };
 }
 
 /** The full ref a target writes on origin, `refs/heads/env/preview`. */

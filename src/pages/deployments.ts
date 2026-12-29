@@ -27,7 +27,7 @@ import {
   type ReleaseLookup,
   unavailableSteps,
   untrackedSteps,
-  waitingSteps,
+  WAITING,
 } from "../deployments/cloud-steps";
 import {
   type DeploymentRows,
@@ -219,7 +219,6 @@ export class DeploymentsPage extends PageController("deployments", {
     }),
   );
 
-  /** The DMS workspace of the request, bound by the page's registration. */
   declare tenantId: string;
 
   @Get(DEPLOYMENTS_ROUTES.gate)
@@ -279,7 +278,7 @@ export class DeploymentsPage extends PageController("deployments", {
     if (read.kind !== "ok") return unavailableSteps(READ_GAPS[read.kind]);
     const found = read.value;
     if (found.kind === "untracked") return untrackedSteps(found.branch);
-    if (found.kind === "waiting") return waitingSteps();
+    if (found.kind === "waiting") return WAITING;
     return followingSteps(
       found.followed,
       LINKS.detail(found.followed.deployment.id),

@@ -419,10 +419,10 @@ function shippedRevisions(
   snapshot: EnvironmentSnapshot,
   record: DeploymentRecord,
 ): ShippedRevision[] {
-  return snapshot.services.flatMap(({ id, name, history }) => {
+  return snapshot.services.flatMap(({ name, history }) => {
     const revision = revisionOfDeployment(history, record);
     return revision
-      ? [{ serviceId: id, serviceName: name, revisionNumber: revision.number }]
+      ? [{ serviceName: name, revisionNumber: revision.number }]
       : [];
   });
 }
@@ -541,16 +541,15 @@ export async function rollBack(
   const snapshot = await snapshotOf(found.environment, found.history);
   const plan = planRollback(snapshot, found.record);
   if (plan.kind === "refused") return plan;
-  const moved: string[] = [];
+  let moved = 0;
   for (const move of plan.moves) {
     try {
       await api.rollback(move.serviceId, move.revisionId);
     } catch (error) {
-      if (moved.length === 0) throw error;
-      const left = plan.moves.slice(moved.length).map((one) => one.serviceName);
-      return { kind: "partial", moved, left };
+      if (moved === 0) throw error;
+      return { kind: "partial" };
     }
-    moved.push(move.serviceName);
+    moved += 1;
   }
-  return { kind: "done", environmentName: plan.environmentName };
+  return { kind: "done" };
 }

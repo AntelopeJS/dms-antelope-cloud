@@ -7,10 +7,11 @@ import { readConnection } from "../connection/current";
 import {
   callOrRefuse,
   conflict,
-  NOT_CONNECTED,
+  linkedProject,
   refuse,
 } from "../connection/refusals";
 import { readPublishedRepository } from "../connection/repository";
+import { ENVIRONMENT_GONE } from "../environments/address";
 import { environmentLabel } from "../environments/pipeline";
 import {
   DASHBOARD_DOCKERFILE,
@@ -24,7 +25,6 @@ import {
   readAddresses,
 } from "./service";
 
-const NO_PROJECT = conflict("no_project");
 const NO_DOCKERFILE = conflict("dashboard_dockerfile_missing");
 const PORT_OUT_OF_RANGE = conflict("dashboard_port_out_of_range");
 const NO_GITHUB_REMOTE = conflict("no_github_remote");
@@ -78,13 +78,7 @@ export function dashboardDialog(
   name: string | undefined,
   build: DashboardBuild | null,
 ): ConfirmDialogSerialized {
-  if (name === undefined) {
-    return serializeConfirmDialog({
-      title: "This environment is gone",
-      description: "AntelopeJS Cloud no longer lists it in this project.",
-      blocked: true,
-    });
-  }
+  if (name === undefined) return ENVIRONMENT_GONE;
   const label = environmentLabel(name);
   if (build === null) {
     return serializeConfirmDialog({
@@ -122,10 +116,7 @@ export async function addDashboard(
   tenantId: string,
   environmentId: string,
 ): Promise<void> {
-  const stored = await readConnection(tenantId);
-  if (stored?.state !== "connected") throw refuse(NOT_CONNECTED);
-  const { projectId } = stored;
-  if (projectId === null) throw refuse(NO_PROJECT);
+  const { connection, projectId } = await linkedProject(tenantId);
   const [build, { remote }] = await Promise.all([
     readDashboardBuild(),
     readPublishedRepository(),
@@ -135,7 +126,7 @@ export async function addDashboard(
   if (!remote?.webUrl) throw refuse(NO_GITHUB_REMOTE);
   const source = { projectId, repository: remote.label, port: build.port };
   const outcome = await callOrRefuse(
-    stored,
+    connection,
     async (api) => {
       const environments = await api.environments.list(projectId);
       const environment = environments.find(({ id }) => id === environmentId);
