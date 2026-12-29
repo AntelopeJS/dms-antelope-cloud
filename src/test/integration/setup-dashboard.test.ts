@@ -25,7 +25,18 @@ const STARTER = 'FROM node:24-slim\nCMD ["ajs-dms", "start"]\n';
 const CREATE_SERVICE =
   /^POST \/api\/cloud\/projects\/[^/]+\/environments\/[^/]+\/services$/;
 const OPEN_APP = /^PUT \/api\/cloud\/services\/[^/]+\/network$/;
+const SERVICE_LIMIT = "cloud.errors.limits.services_per_environment";
 const CREATE_STAGE = `POST /api/cloud/projects/${PROJECT}/environments`;
+
+const FROM_DASHBOARD = [
+  "dashboard",
+  "resources",
+  "connection",
+  "variables",
+  "deploy",
+];
+const NO_MORE_SERVICES =
+  /plan of the workspace includes no more services in this environment/;
 
 const answerSchema = z.object({
   checklist: z.array(
@@ -285,6 +296,63 @@ describe("First-run setup leaves out a dashboard it cannot or need not create", 
     assert.deepEqual(before, ["app"]);
     assert.deepEqual(dashboardOutcomes(checklist), [
       ["production", 3000, "created"],
+    ]);
+  });
+
+  it("applies the databases, their connection, the variables and the stage when the plan's service limit refuses the dashboard, says so, and creates it once there is room", async () => {
+    await writeProjectConfig({ api: apiModule(API_PORT) }, {});
+    await signIn(cloud());
+    await planNewProject(false);
+    await apply();
+    await writeProjectConfig(
+      { ...PROJECT_MODULES, api: apiModule(API_PORT) },
+      {
+        MONGODB_URL: "modules.mongodb.config.url",
+        PUBLIC_BASE_URL: "modules.api.config.publicBaseUrl",
+      },
+    );
+    await writeFiles(repository.path, { [DOCKERFILE]: STARTER });
+    await postTo("setup", "/plan/stages", { preview: false, staging: true });
+    cloud().refuseExposure(SERVICE_LIMIT);
+
+    const limited = await apply();
+    const banner = await readRoute("setup", "/step", bannerSchema);
+    cloud().refuseExposure(null);
+    const { checklist } = await apply();
+
+    assert.deepEqual(
+      limited.checklist
+        .filter(
+          ({ step, name }) =>
+            name === "production" && FROM_DASHBOARD.includes(step),
+        )
+        .map(({ step, outcome, code, after }) => [
+          step,
+          outcome,
+          code ?? after,
+        ]),
+      [
+        ["dashboard", "failed", SERVICE_LIMIT],
+        ["resources", "created", undefined],
+        ["connection", "connected", undefined],
+        ["variables", "set", undefined],
+        ["deploy", "skipped", "dashboard"],
+      ],
+    );
+    assert.deepEqual(
+      limited.checklist
+        .filter(({ step }) => step === "environment")
+        .map(({ name, outcome }) => [name, outcome]),
+      [
+        ["production", "existing"],
+        ["staging", "created"],
+      ],
+    );
+    assert.match(limited.warning ?? "", NO_MORE_SERVICES);
+    assert.match(banner?.description ?? "", NO_MORE_SERVICES);
+    assert.deepEqual(dashboardOutcomes(checklist), [
+      ["production", 3000, "created"],
+      ["staging", 3000, "created"],
     ]);
   });
 });
