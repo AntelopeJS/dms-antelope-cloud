@@ -60,7 +60,7 @@ Keep the key. The module encrypts the stored AntelopeJS Cloud token with it, and
 | `@antelopejs/cloud-sdk`                     | `~0.3.0`  | `0.3.2`     |
 | `@antelopejs/core`                          | `~1.27.0` | `1.27.2`    |
 | `@antelopejs/interface-api`                 | `~0.5.0`  | `0.5.0`     |
-| `@antelopejs/interface-core`                | `~0.5.5`  | `0.5.7`     |
+| `@antelopejs/interface-core`                | `~0.5.5`  | `0.5.8`     |
 | `@antelopejs/interface-database`            | `~0.5.0`  | `0.5.0`     |
 | `@antelopejs/interface-database-decorators` | `~0.7.0`  | `0.7.1`     |
 | `@antelopejs/interface-dms`                 | `~0.24.0` | `0.24.0`    |
