@@ -92,7 +92,7 @@
     "@antelopejs/core": "~1.27.0",
     "@antelopejs/dms": "~0.34.0",
     "@antelopejs/dms-frontend": "~0.16.0",
-    "@antelopejs/tooling-configs": "~0.13.0",
+    "@antelopejs/tooling-configs": "~0.14.0",
     "@playwright/test": "~1.66.0",
     "@types/mocha": "^10",
     "@types/node": "^24.19.5",
