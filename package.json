@@ -97,7 +97,7 @@
     "@types/mocha": "^10",
     "@types/node": "^24.19.5",
     "@types/semver": "^7.7.1",
-    "dotenv": "^17.4.2",
+    "dotenv": "^18.0.0",
     "knip": "^6.34.0",
     "lefthook": "^2.2.2",
     "mocha": "^11.8.0",
